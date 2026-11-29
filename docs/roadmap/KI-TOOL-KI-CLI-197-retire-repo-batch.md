@@ -1,0 +1,39 @@
+---
+id: KI-TOOL-KI-CLI-197
+area: CLI
+title: Retire repo batch
+priority: low
+size: s
+assignee: work/ki.tools
+status: triage
+blocks: []
+blocked_by: []
+baseline_ref: null
+created_at: 2026-11-29T02:08:00Z
+updated_at: 2026-11-29T02:08:00Z
+---
+
+# KI-TOOL-KI-CLI-197: Retire repo batch
+
+## Goal
+
+`ki repo batch` and its user guide are gone from tools-ki, now that the `ki-batch` skill that used them is retired.
+
+## Context
+
+`ki-batch` was retired under BATCH-RETIRE a, and at ki-agent-backpack's current main no skill names `ki repo batch`. At tools-ki d8ee2f3a the command is `createRepoBatchCommand` in `src/commands/batch/`, mounted under `ki repo`, with `src/core/batch/`, its tests and `docs/guides/user/batch-records.md`.
+
+ki.summit's Tools veneer layout (29), gap 4, found it outlived its skill and set its retirement at Tools veneer's step 11, after a check on terra ([ki.summit's 29 at store b82b54c1](https://github.com/krisb/ki-cairn-store/blob/b82b54c1/work/ki/ki.summit/29-tools-veneer-layout.change.md#72-gaps)). That gap says no checkout on sol holds a `+/_BATCHES/` folder; at capture on 29 November 2026, fifteen checkouts on sol do. Fourteen hold only a scaffold `README.md`, and one, in another territory, holds a single batch record.
+
+## Boundary
+
+- **In:** removing `ki repo batch`, `src/core/batch/`, their tests, completion grammar and the user guide; saying in the release notes what replaces it, if anything.
+- **Out:** `ki-repo-kb`'s batch delegation and the migration file, which the backpack removes; the `+/_BATCHES/` folders and the one batch record, which their repositories' owners decide on.
+
+## Dependencies / blocks
+
+At Tools veneer's step 11, after the same check on terra and a word with the owner of the one batch record.
+
+## Discussion
+
+Planning settles where the scaffold `+/_BATCHES/README.md` files come from, since nothing in tools-ki's `src/` outside `src/core/batch/` names the folder at d8ee2f3a, and so who removes them. Captured as triage for Kris to adopt or cancel.
