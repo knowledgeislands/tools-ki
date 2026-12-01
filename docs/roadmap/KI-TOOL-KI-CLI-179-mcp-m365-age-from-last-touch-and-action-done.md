@@ -4,13 +4,13 @@ area: CLI
 title: mcp-m365 last-touch ageing
 priority: medium
 size: m
-assignee: work/ki.sop.main
+assignee: work/ki.tools
 status: triage
 blocks: []
 blocked_by: []
 baseline_ref: null
 created_at: 2026-11-05T21:28:00Z
-updated_at: 2026-11-05T21:28:00Z
+updated_at: 2026-12-01T18:01:00Z
 ---
 
 # Age from last touch and ACTION-DONE in mcp-m365
