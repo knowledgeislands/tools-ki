@@ -876,8 +876,8 @@ then groups items by lane: open adopted records by horizon \fBnow\fR,
 intake, then \fBdone\fR and \fBcancelled\fR records last. Within a lane,
 items run from \fBawaiting-review\fR through \fBdraft\fR, with identifiers
 breaking ties. The summary line counts the \fBnow\fR lane as a signal with no
-cap. Records still in the old shape (an \fBinitiative\fR, a \fBwaiting-for\fR,
-\fBparked\fR or \fBtriage\fR horizon, \fBwaiting_on_trades\fR or
+cap. Records still in the old shape (an \fBinitiative\fR, a \fBwaiting-for\fR
+or \fBtriage\fR horizon, \fBwaiting_on_trades\fR or
 \fBintake_disposition\fR, or an adopted open record without \fBkind\fR) are
 listed in the lane they migrate to, marked \fBlegacy\fR, and counted as
 \fBLEGACY\fR; they are tolerated until migration. A \fBcomponent\fR must be
@@ -1051,7 +1051,7 @@ requires
 .B --reason
 .RB ( waiting-for
 or
-.BR parked )
+.BR pre-empted )
 and a
 .B --condition
 naming the release condition, with an optional ISO
@@ -1070,8 +1070,6 @@ horizon on a draft to
 .BR "status: triage" ;
 a
 .B waiting-for
-or
-.B parked
 horizon on an open record to
 .B horizon: hold
 with a hold reason and a condition lifted from the record prose, or a

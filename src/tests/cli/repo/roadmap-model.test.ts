@@ -311,7 +311,7 @@ describe('[ki repo roadmap] model fields', () => {
       ['hold without mapping', { horizon: 'hold' }, 'must carry a hold mapping exactly when its horizon is hold'],
       [
         'mapping without hold',
-        { hold: '\n  reason: parked\n  condition: Later' },
+        { hold: '\n  reason: pre-empted\n  condition: Later' },
         'must carry a hold mapping exactly when its horizon is hold'
       ],
       ['scalar hold', { horizon: 'hold', hold: 'parked' }, 'hold must be a mapping with reason and condition'],
@@ -323,23 +323,33 @@ describe('[ki repo roadmap] model fields', () => {
       ],
       [
         'extra hold key',
-        { horizon: 'hold', hold: '\n  reason: parked\n  condition: Later\n  owner: me' },
+        { horizon: 'hold', hold: '\n  reason: pre-empted\n  condition: Later\n  owner: me' },
         'hold may contain only reason, condition and review'
       ],
       ['hold reason', { horizon: 'hold', hold: '\n  reason: bored\n  condition: Later' }, 'hold.reason must be one of'],
       [
+        'parked hold reason',
+        { horizon: 'hold', hold: '\n  reason: parked\n  condition: Later' },
+        'hold.reason parked is retired; unpark the record: hold it as waiting-for or pre-empted, or move it to now or next'
+      ],
+      [
+        'parked horizon',
+        { horizon: 'parked' },
+        'horizon parked is retired; unpark the record: hold it as waiting-for or pre-empted, or move it to now or next'
+      ],
+      [
         'hold condition',
-        { horizon: 'hold', hold: '\n  reason: parked\n  condition: "  "' },
+        { horizon: 'hold', hold: '\n  reason: pre-empted\n  condition: "  "' },
         'hold.condition must name the release condition'
       ],
       [
         'hold review',
-        { horizon: 'hold', hold: '\n  reason: parked\n  condition: Later\n  review: soon' },
+        { horizon: 'hold', hold: '\n  reason: pre-empted\n  condition: Later\n  review: soon' },
         'hold.review must be an ISO date'
       ],
       [
         'hold trades',
-        { horizon: 'hold', hold: '\n  reason: parked\n  condition: Later\n  trades: [TRD-0000000a]' },
+        { horizon: 'hold', hold: '\n  reason: pre-empted\n  condition: Later\n  trades: [TRD-0000000a]' },
         'hold may contain only reason, condition and review'
       ],
       ['missing resolution', { horizon: undefined, status: 'cancelled' }, 'must carry a resolution exactly when'],
@@ -388,7 +398,7 @@ describe('[ki repo roadmap] model fields', () => {
       box,
       'repo',
       'KI-TOOL-KI-CLI-005',
-      record({ id: 'KI-TOOL-KI-CLI-005', horizon: 'parked', kind: undefined })
+      record({ id: 'KI-TOOL-KI-CLI-005', horizon: 'waiting-for', kind: undefined })
     )
     await roadmapFile(box, 'repo', 'KI-TOOL-KI-CLI-006', record({ id: 'KI-TOOL-KI-CLI-006', kind: undefined }))
     await roadmapFile(
@@ -402,7 +412,7 @@ describe('[ki repo roadmap] model fields', () => {
     expect(JSON.parse(legacy.output).items.map((entry: { legacy: string[] }) => entry.legacy)).toEqual([
       ['horizon triage', 'intake_disposition'],
       ['horizon on done'],
-      ['horizon parked'],
+      ['horizon waiting-for'],
       ['missing kind'],
       []
     ])
@@ -922,19 +932,19 @@ describe('[ki repo roadmap migrate]', () => {
       box,
       'repo',
       'KI-TOOL-KI-CLI-005',
-      record({ id: 'KI-TOOL-KI-CLI-005', horizon: 'parked' }, 'Plain context. Parked until the spring review!\n')
+      record({ id: 'KI-TOOL-KI-CLI-005', horizon: 'waiting-for' }, 'Plain context. Held until the spring review!\n')
     )
     await roadmapFile(
       box,
       'repo',
       'KI-TOOL-KI-CLI-006',
-      record({ id: 'KI-TOOL-KI-CLI-006', horizon: 'parked', project: 'other/host', theme: 'other/rig' })
+      record({ id: 'KI-TOOL-KI-CLI-006', horizon: 'waiting-for', project: 'other/host', theme: 'other/rig' })
     )
     await roadmapFile(
       box,
       'repo',
       'KI-TOOL-KI-CLI-007',
-      record({ id: 'KI-TOOL-KI-CLI-007', status: 'done', horizon: 'parked' })
+      record({ id: 'KI-TOOL-KI-CLI-007', status: 'done', horizon: 'waiting-for' })
     )
     await roadmapFile(
       box,
@@ -975,7 +985,7 @@ describe('[ki repo roadmap migrate]', () => {
     expect(output).toContain('name the trade it waited on in the hold condition')
     expect(output).toContain('+ condition: "Blocked by the slow upstream dependency')
     expect(output).toContain('..."')
-    expect(output).toContain('+ condition: "Parked until the spring review!"')
+    expect(output).toContain('+ condition: "Held until the spring review!"')
     expect(output).toContain('+ condition: "REVIEW: name the release condition"')
     expect(output).toContain('review the hold condition lifted from the record prose')
     expect(output).toContain('state the hold release condition')
@@ -1007,7 +1017,7 @@ describe('[ki repo roadmap migrate]', () => {
     expect(applied.output).toContain('summary: MIGRATED=6 REPOSITORIES=1')
     expect(again.output).toContain('summary: MIGRATED=0 REPOSITORIES=1')
     expect(await box.project.read('repo/docs/roadmap/KI-TOOL-KI-CLI-005-item.md')).toContain(
-      'horizon: hold\nhold:\n  reason: parked\n  condition: "Parked until the spring review!"\nstatus: draft'
+      'horizon: hold\nhold:\n  reason: waiting-for\n  condition: "Held until the spring review!"\nstatus: draft'
     )
     const cancelled = await box.project.read('repo/docs/roadmap/KI-TOOL-KI-CLI-002-item.md')
     expect(cancelled).toContain('status: cancelled\nresolution: duplicate\nresolution_target: KI-TOOL-KI-CLI-001\n')
@@ -1032,7 +1042,7 @@ describe('[ki repo roadmap migrate]', () => {
   test('reports unreadable records and refuses to apply around them', async () => {
     const box = await sandbox()
     await box.project.write('repo/.ki.toml', declaration())
-    await roadmapFile(box, 'repo', 'KI-TOOL-KI-CLI-001', record({ id: 'KI-TOOL-KI-CLI-001', horizon: 'parked' }))
+    await roadmapFile(box, 'repo', 'KI-TOOL-KI-CLI-001', record({ id: 'KI-TOOL-KI-CLI-001', horizon: 'waiting-for' }))
     await roadmapFile(box, 'repo', 'KI-TOOL-KI-CLI-002', record({ id: 'KI-TOOL-KI-CLI-002', status: 'closed' }))
     const before = await box.project.read('repo/docs/roadmap/KI-TOOL-KI-CLI-001-item.md')
 

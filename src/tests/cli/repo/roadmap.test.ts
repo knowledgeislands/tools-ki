@@ -952,7 +952,7 @@ describe('[ki repo roadmap]', () => {
       'repo/.ki.toml',
       '[repo]\nbackpacks = ["example/backpack"]\n\n[skills.ki-repo-project]\n\n[skills.ki-work]\nadapter = "roadmap"\n\n[skills.ki-work-roadmap]\n\n[skills.ki-repo]\nrepo_type = "project"\nprimary_shape = "ki-repo-project"\n'
     )
-    const hold = '\n  reason: parked\n  condition: "After the release"'
+    const hold = '\n  reason: pre-empted\n  condition: "After the release"'
     const items: readonly Record<string, string | undefined>[] = [
       { id: 'KI-TOOL-KI-CLI-006', title: 'Now draft', horizon: 'now', status: 'draft' },
       { id: 'KI-TOOL-KI-CLI-005', title: 'Now in progress', horizon: 'now', status: 'in-progress' },
@@ -1803,7 +1803,7 @@ describe('[ki repo roadmap]', () => {
       'demote',
       'KI-TOOL-KI-CLI-003',
       '--reason',
-      'parked',
+      'pre-empted',
       '--condition',
       '  After the release  ',
       '--review',
@@ -1815,13 +1815,13 @@ describe('[ki repo roadmap]', () => {
     const released = await box.run('ki repo --repo repo roadmap promote KI-TOOL-KI-CLI-003 next')
     const releasedRecord = await box.project.read('repo/docs/roadmap/KI-TOOL-KI-CLI-003-next.md')
     const holdOptionsElsewhere = await box.run(
-      'ki repo --repo repo roadmap demote KI-TOOL-KI-CLI-003 soon --reason parked --condition Later'
+      'ki repo --repo repo roadmap demote KI-TOOL-KI-CLI-003 soon --reason pre-empted --condition Later'
     )
     const reviewOnly = await box.run('ki repo --repo repo roadmap demote KI-TOOL-KI-CLI-003 hold --review 2026-12-01')
     const badReason = await box.run('ki repo --repo repo roadmap demote KI-TOOL-KI-CLI-003 hold --reason bogus')
-    const noCondition = await box.run('ki repo --repo repo roadmap demote KI-TOOL-KI-CLI-003 hold --reason parked')
+    const noCondition = await box.run('ki repo --repo repo roadmap demote KI-TOOL-KI-CLI-003 hold --reason pre-empted')
     const badReview = await box.run(
-      'ki repo --repo repo roadmap demote KI-TOOL-KI-CLI-003 hold --reason parked --condition Later --review soon'
+      'ki repo --repo repo roadmap demote KI-TOOL-KI-CLI-003 hold --reason pre-empted --condition Later --review soon'
     )
     const readyToSoon = await box.run('ki repo --repo repo roadmap demote KI-TOOL-KI-CLI-007')
     const done = await box.run('ki repo --repo repo roadmap promote KI-TOOL-KI-CLI-008')
@@ -1860,7 +1860,7 @@ describe('[ki repo roadmap]', () => {
     expect(unheld.output).toContain('moving KI-TOOL-KI-CLI-003 to hold requires --reason and --condition')
     expect(hold).toEqual({ exitCode: 0, output: 'ki repo roadmap demote: KI-TOOL-KI-CLI-003 future -> hold\n' })
     expect(held).toContain(
-      'horizon: hold\nhold:\n  reason: parked\n  condition: "After the release"\n  review: "2026-12-01"\n'
+      'horizon: hold\nhold:\n  reason: pre-empted\n  condition: "After the release"\n  review: "2026-12-01"\n'
     )
     expect(demoteLimit.output).toContain('work item KI-TOOL-KI-CLI-003 is already at the demote limit')
     expect(leaveHold.output).toContain(
@@ -1871,7 +1871,7 @@ describe('[ki repo roadmap]', () => {
     expect(releasedRecord).not.toContain('hold:')
     expect(releasedRecord).not.toContain('After the release')
     expect(holdOptionsElsewhere.output).toContain('--reason, --condition and --review apply only to a move to hold')
-    expect(reviewOnly.output).toContain('roadmap --reason must be one of waiting-for, parked')
+    expect(reviewOnly.output).toContain('roadmap --reason must be one of waiting-for, pre-empted')
     expect(badReason.output).toContain("argument 'bogus' is invalid")
     expect(noCondition.output).toContain('roadmap --condition must name the release condition')
     expect(badReview.output).toContain('roadmap --review must be an ISO date (YYYY-MM-DD)')

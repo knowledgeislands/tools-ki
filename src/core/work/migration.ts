@@ -1,4 +1,4 @@
-import { advancedTimestamp, type HoldReason, renderHold, type WorkItem, type WorkItemHold } from './items.ts'
+import { advancedTimestamp, renderHold, type WorkItem, type WorkItemHold } from './items.ts'
 
 /** The record's frontmatter lines before and after the mechanical pass, for a reviewed comparison. */
 export interface WorkItemMigration {
@@ -68,9 +68,9 @@ export const migrateWorkItem = (
     const target = field(before, 'intake_disposition_target')
     resolution = [`resolution: ${disposition}`, ...(target ? [`resolution_target: ${target}`] : [])]
     notes.push('add a ## Cancelled section recording the approved disposition')
-  } else if ((item.horizon === 'waiting-for' || item.horizon === 'parked') && item.status !== 'done') {
+  } else if (item.horizon === 'waiting-for' && item.status !== 'done') {
     const lifted = liftHoldCondition(contents)
-    hold = { reason: item.horizon as HoldReason, condition: lifted ?? HOLD_CONDITION_PLACEHOLDER }
+    hold = { reason: 'waiting-for', condition: lifted ?? HOLD_CONDITION_PLACEHOLDER }
     notes.push(lifted ? 'review the hold condition lifted from the record prose' : 'state the hold release condition')
     // Trades were dropped (TRADES-DROP a): a trade the record waited on now belongs in the hold condition.
     if (field(before, 'waiting_on_trades')) notes.push('name the trade it waited on in the hold condition')

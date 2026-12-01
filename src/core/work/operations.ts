@@ -288,7 +288,7 @@ const selectedItem = async (repository: string, planning: RepositoryPlanningSour
   return items[0] as WorkItem
 }
 
-const legacyHorizons = new Set<string>(['waiting-for', 'parked'] satisfies LegacyWorkItemHorizon[])
+const legacyHorizons = new Set<string>(['waiting-for'] satisfies LegacyWorkItemHorizon[])
 
 const moveHorizon = (
   item: WorkItem,

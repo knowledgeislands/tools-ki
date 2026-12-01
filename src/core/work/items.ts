@@ -57,8 +57,11 @@ const kbStreamsKnownFields: ReadonlySet<string> = new Set([...allowedFields, ...
 /** Horizons in selection order. */
 export const workItemHorizons = ['now', 'next', 'soon', 'future', 'hold'] as const
 export type WorkItemHorizon = (typeof workItemHorizons)[number]
-/** Former horizons read during the migration tolerance window and reported as legacy. */
-export const legacyWorkItemHorizons = ['waiting-for', 'parked', 'triage'] as const
+/**
+ * Former horizons read during the migration tolerance window and reported as legacy. The former `parked` horizon is
+ * not among them: a record still carrying it fails until its keeper unparks it.
+ */
+export const legacyWorkItemHorizons = ['waiting-for', 'triage'] as const
 export type LegacyWorkItemHorizon = (typeof legacyWorkItemHorizons)[number]
 const horizons = new Set<string>([...workItemHorizons, ...legacyWorkItemHorizons])
 export const workItemStatuses = [
@@ -90,7 +93,9 @@ export const workItemSizes = ['s', 'm', 'l', 'xl'] as const
 export type WorkItemSize = (typeof workItemSizes)[number]
 /** The work model's holder values a record's `assignee` takes: `owner`, `work/<id>`, `run/<name>`, `person/<handle>` or `repo/<name>`. */
 export const WORK_ITEM_ASSIGNEE = /^(?:owner|(?:work|run|person|repo)\/[A-Za-z0-9][A-Za-z0-9._-]*)$/
-export const holdReasons = ['waiting-for', 'parked'] as const
+export const holdReasons = ['waiting-for', 'pre-empted'] as const
+/** What a record still carrying the retired `parked` hold reason or horizon is told to do. */
+export const UNPARK = 'unpark the record: hold it as waiting-for or pre-empted, or move it to now or next'
 export type HoldReason = (typeof holdReasons)[number]
 /** Why a cancelled record ended; `returned` work went back to ideas, which is not the same as being declined. */
 export const workItemResolutions = ['obsolete', 'rejected', 'duplicate', 'merged', 'superseded', 'returned'] as const
@@ -278,6 +283,7 @@ const parseHold = (lines: readonly string[], file: string): WorkItemHold => {
   const record = hold as Record<string, unknown>
   if (Object.keys(record).some((key) => !['reason', 'condition', 'review'].includes(key)))
     throw itemError(file, 'hold may contain only reason, condition and review')
+  if (record['reason'] === 'parked') throw itemError(file, `hold.reason parked is retired; ${UNPARK}`)
   if (!holdReasons.includes(record['reason'] as HoldReason))
     throw itemError(file, `hold.reason must be one of ${holdReasons.join(', ')}`)
   if (typeof record['condition'] !== 'string' || !record['condition'].trim())
@@ -415,9 +421,8 @@ const legacyShapes = (fields: Readonly<WorkItemFields>, status: WorkItemStatus):
 ]
 
 const retiredHorizonUse: Readonly<Record<LegacyWorkItemHorizon, string>> = {
-  triage: 'status triage without a horizon',
-  'waiting-for': 'horizon hold with a hold mapping',
-  parked: 'horizon hold with a hold mapping'
+  triage: 'use status triage without a horizon',
+  'waiting-for': 'use horizon hold with a hold mapping'
 }
 
 /**
@@ -441,7 +446,7 @@ const migrationGaps = (fields: Readonly<WorkItemFields>, status: WorkItemStatus)
   return [
     // The backpack checker already fails a retired horizon; ki lists it as a gap until the window closes.
     ...(retired
-      ? [`retired: horizon '${fields.horizon}'; use ${retiredHorizonUse[fields.horizon as LegacyWorkItemHorizon]}`]
+      ? [`retired: horizon '${fields.horizon}'; ${retiredHorizonUse[fields.horizon as LegacyWorkItemHorizon]}`]
       : []),
     ...window.map((gap) => `migration window: ${gap}`),
     // The assignee window, opened on 2026-11-05, runs on the same terms as the field migration window.
@@ -465,6 +470,7 @@ export const parseWorkItem = (
   const id = fields.id as string
   if (!WORK_ITEM_ID.test(id) || !file.startsWith(`${id}-`))
     throw itemError(file, 'must use a matching work-item identifier')
+  if (fields.horizon === 'parked') throw itemError(file, `horizon parked is retired; ${UNPARK}`)
   if (!fields.title || (fields.horizon !== undefined && !horizons.has(fields.horizon)))
     throw itemError(file, 'has an invalid title or horizon')
   if (!statuses.has(fields.status as string)) throw itemError(file, 'has an invalid lifecycle status')
@@ -556,11 +562,11 @@ export const parseWorkItem = (
   }
 }
 
-/** Reads a record into the model: a legacy Triage horizon is intake, and Waiting for and Parked are Hold. */
+/** Reads a record into the model: a legacy Triage horizon is intake, and Waiting for is Hold. */
 export const workItemLane = (item: WorkItem): WorkItemLane => {
   if (item.status === 'done' || item.status === 'cancelled') return item.status
   if (item.status === 'triage' || item.horizon === 'triage') return 'triage'
-  if (item.horizon === 'waiting-for' || item.horizon === 'parked') return 'hold'
+  if (item.horizon === 'waiting-for') return 'hold'
   return item.horizon as WorkItemHorizon
 }
 
