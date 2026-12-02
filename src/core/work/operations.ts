@@ -14,6 +14,7 @@ import {
   readWorkItemRecordInventory,
   readWorkItems,
   removeWorkItemRecords,
+  roadmapPositionWarnings,
   selectTerminalWorkItems,
   updateWorkItemHorizon,
   type WorkItem,
@@ -103,7 +104,7 @@ interface RoadmapItemEvidence {
   readonly items?: readonly WorkItem[]
   readonly projectedItems?: readonly RoadmapListItem[]
   readonly faults?: readonly WorkItemFault[]
-  /** Unknown KB Streams record fields; they never change the exit status. */
+  /** Retired roadmap positions, then a Knowledge Base's unknown record fields; they never change the exit status. */
   readonly warnings?: readonly string[]
   readonly roadmap?: 'absent'
   readonly diagnostic?: string
@@ -348,6 +349,7 @@ export const listRoadmapItems = async (
           : undefined
         projection = repositoryUrl ? { repositoryIdentity: repositoryIdentity(repositoryUrl), repositoryUrl } : {}
         const planning = await readDeclaredPlanningSource(repository.declaration)
+        const positions = planning ? await roadmapPositionWarnings(repository.root) : []
         const inventory = planning && (await readWorkItemInventoryIfPresent(repository.root, planning))
         const items = inventory === undefined ? undefined : filterItems(inventory.items, options)
         const grouping =
@@ -360,7 +362,7 @@ export const listRoadmapItems = async (
           repository: repository.root,
           ...projection,
           ...(planning === undefined || inventory === undefined
-            ? { roadmap: 'absent' as const }
+            ? { roadmap: 'absent' as const, ...(positions.length ? { warnings: positions } : {}) }
             : {
                 items,
                 ...(options.includeProjection
@@ -375,7 +377,7 @@ export const listRoadmapItems = async (
                     }
                   : {}),
                 faults: inventory.faults,
-                warnings: inventory.warnings,
+                warnings: [...positions, ...inventory.warnings],
                 ...(grouping ? { grouping } : {})
               })
         }

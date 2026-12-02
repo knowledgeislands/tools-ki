@@ -36,7 +36,7 @@ const upstreamDefaultBranch = async (
   return undefined
 }
 
-const TERMINAL_STATUS = /^status:\s*['"]?(done|cancelled)['"]?\s*$/m
+const TERMINAL_STATUS = /^ki-status:\s*['"]?(done|cancelled)['"]?\s*$/m
 
 const isTerminal = (contents: string): boolean => {
   const frontmatter = /^---\r?\n([\s\S]*?)\r?\n---/.exec(contents)?.[1]

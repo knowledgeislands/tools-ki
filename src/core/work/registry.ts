@@ -13,17 +13,23 @@ export interface ProjectRegistry {
   /** Each registered Project's declared `lifecycle`, such as `active` or `paused`. */
   readonly lifecycles: ReadonlyMap<string, string>
   readonly themes: ReadonlySet<string>
-  /** One line per thread-model shape still read during the tolerance window, naming its new home. */
+  /** One line per retired registry position or field form, warned on and never read, naming its new home. */
   readonly legacy: readonly string[]
 }
 
 export type ProjectRegistryLookup = { readonly registry: ProjectRegistry } | { readonly unavailable: string }
 
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
-const PROJECTS_DIRECTORY = join('Streams', 'Projects')
-const THEMES_DIRECTORY = join('Streams', 'Themes')
-const INITIATIVES_DIRECTORY = join('Streams', 'Initiatives')
-const INDEX_NOTES = new Set(['Projects.md', 'Themes.md', 'Initiatives.md'])
+/** A Capital's registry sits in its roadmap folder (STREAMS-PLACE a): one note per Project, one page per theme. */
+const PROJECTS_DIRECTORY = 'docs/roadmap/projects'
+const THEMES_DIRECTORY = 'docs/roadmap/themes'
+/** The registry's retired homes in the retired `Streams/` zone, warned on and never read. */
+const RETIRED_DIRECTORIES = [
+  ['Streams/Projects', PROJECTS_DIRECTORY],
+  ['Streams/Themes', THEMES_DIRECTORY]
+] as const
+/** The folder pages the registry folders opened on before every folder's page became `_index.md` (INDEX-PAGE). */
+const RETIRED_FOLDER_PAGES: ReadonlySet<string> = new Set(['Projects.md', 'Themes.md'])
 
 const declaredIdentity = async (root: string): Promise<{ repository?: unknown; capital?: unknown } | undefined> => {
   try {
@@ -73,52 +79,40 @@ const frontmatter = (text: string): Record<string, unknown> | undefined => {
 const isDirectory = async (path: string): Promise<boolean> =>
   (await lstat(path).catch(() => undefined))?.isDirectory() === true
 
-const isFile = async (path: string): Promise<boolean> => (await lstat(path).catch(() => undefined))?.isFile() === true
-
 interface RegistryNote {
   readonly name: string
-  readonly text: string
   readonly values?: Record<string, unknown>
-  /** Set for a thread-model folder note, `<slug>/<slug>.md`, read under the name `<slug>.md`. */
-  readonly folder?: true
 }
 
 /**
- * Regular Markdown notes directly inside one registry folder, in name order, as name and frontmatter. A thread-model
- * folder note `<slug>/<slug>.md` stays readable during the tolerance window, under the name `<slug>.md`.
+ * Regular Markdown notes directly inside one registry folder, in name order, as name and frontmatter, and the
+ * folders beside them, which are not read. The folder's own page, `_index.md`, and anything else leading with `_` is
+ * not a registry note.
  */
-const registryNotes = async (directory: string): Promise<readonly RegistryNote[]> => {
-  if (!(await isDirectory(directory))) return []
-  const entries = await readdir(directory, { withFileTypes: true })
-  const notes = [
-    ...entries
-      .filter((entry) => entry.isFile() && entry.name.endsWith('.md'))
-      .map(({ name }) => ({ name, path: join(directory, name) })),
-    ...(
-      await Promise.all(
-        entries
-          .filter((entry) => entry.isDirectory())
-          .map(async ({ name }) => {
-            const path = join(directory, name, `${name}.md`)
-            return (await isFile(path)) ? [{ name: `${name}.md`, path, folder: true as const }] : []
-          })
-      )
-    ).flat()
-  ].sort((left, right) => left.name.localeCompare(right.name))
-  return Promise.all(
-    notes.map(async ({ name, path, ...rest }) => {
-      const text = await readFile(path, 'utf8')
-      const values = frontmatter(text)
-      return { name, text, ...(values ? { values } : {}), ...('folder' in rest ? { folder: true as const } : {}) }
+const registryNotes = async (
+  directory: string
+): Promise<{ readonly notes: readonly RegistryNote[]; readonly folders: readonly string[] }> => {
+  if (!(await isDirectory(directory))) return { notes: [], folders: [] }
+  const entries = (await readdir(directory, { withFileTypes: true })).sort((left, right) =>
+    left.name.localeCompare(right.name)
+  )
+  const names = entries
+    .filter((entry) => entry.isFile() && entry.name.endsWith('.md') && !entry.name.startsWith('_'))
+    .map(({ name }) => name)
+  const notes = await Promise.all(
+    names.map(async (name) => {
+      const values = frontmatter(await readFile(join(directory, name), 'utf8'))
+      return { name, ...(values ? { values } : {}) }
     })
   )
+  return { notes, folders: entries.filter((entry) => entry.isDirectory()).map(({ name }) => name) }
 }
 
 /**
- * Reads the Capital's `Streams/Projects/` and `Streams/Themes/` registry through runtime registry discovery. Any
- * missing step is returned as an unavailable reason for the caller to report as a warning; it never fails a listing.
- * The thread-model shapes, `Streams/Initiatives/`, Project folder notes, `initiative:` and the retired
- * `Streams/Projects/Initiatives.md` index, stay readable with a warning during the work model's tolerance window.
+ * Reads the Capital's `docs/roadmap/projects/` and `docs/roadmap/themes/` registry through runtime registry discovery.
+ * Any missing step is returned as an unavailable reason for the caller to report as a warning; it never fails a
+ * listing. The registry's retired positions, `Streams/Projects/` and `Streams/Themes/`, a `Projects.md` or `Themes.md`
+ * folder page, and a note naming its slug without the `ki-` prefix, are warned on and never read.
  */
 export const loadProjectRegistry = async (
   repository: string,
@@ -137,59 +131,57 @@ export const loadTerritoryRegistry = async (
   return typeof root === 'string' ? readRegistry(root) : root
 }
 
+/**
+ * One registry folder's slugs, with a warning for each retired folder page, for the folders inside it, which once held
+ * a Project's folder note, and for notes naming an unprefixed slug.
+ */
+const readRegistryFolder = async (
+  root: string,
+  directory: string,
+  legacy: string[]
+): Promise<readonly { readonly slug: string; readonly values: Record<string, unknown> }[]> => {
+  const { notes, folders } = await registryNotes(join(root, directory))
+  if (folders.length)
+    legacy.push(
+      `${directory}/ ${folders.map((name) => `${name}/`).join(', ')} not read; each entry is one note, ${directory}/<slug>.md`
+    )
+  for (const { name } of notes)
+    if (RETIRED_FOLDER_PAGES.has(name))
+      legacy.push(`${directory}/${name} is a retired folder page; a folder opens on _index.md`)
+  const unprefixed = notes.filter(({ values }) => values?.['ki-slug'] === undefined && values?.['slug'] !== undefined)
+  if (unprefixed.length)
+    legacy.push(
+      `${directory}/ ${unprefixed.map(({ name }) => name).join(', ')} name slug without the ki- prefix, not read; fields are ki- and kebab case`
+    )
+  return notes.flatMap(({ name, values }) => {
+    const slug = RETIRED_FOLDER_PAGES.has(name) ? undefined : values?.['ki-slug']
+    return values && typeof slug === 'string' && SLUG.test(slug) ? [{ slug, values }] : []
+  })
+}
+
 const readRegistry = async (root: string): Promise<ProjectRegistryLookup> => {
-  const projectsDirectory = join(root, PROJECTS_DIRECTORY)
-  const themesDirectory = join(root, THEMES_DIRECTORY)
-  const initiativesDirectory = join(root, INITIATIVES_DIRECTORY)
-  const directories = [projectsDirectory, themesDirectory, initiativesDirectory]
-  if (!(await Promise.all(directories.map(isDirectory))).some(Boolean))
-    return { unavailable: `the capital has no ${PROJECTS_DIRECTORY}/ or ${THEMES_DIRECTORY}/ registry` }
+  const retired = (
+    await Promise.all(
+      RETIRED_DIRECTORIES.map(async ([from, to]) =>
+        (await isDirectory(join(root, from))) ? [`${from}/ is retired and not read; the registry sits in ${to}/`] : []
+      )
+    )
+  ).flat()
+  if (!(await isDirectory(join(root, PROJECTS_DIRECTORY))) && !(await isDirectory(join(root, THEMES_DIRECTORY))))
+    return {
+      unavailable: `the capital has no ${PROJECTS_DIRECTORY}/ or ${THEMES_DIRECTORY}/ registry${retired.length ? '; its Streams/ registry is retired and not read' : ''}`
+    }
   const projects = new Map<string, string | undefined>()
   const lifecycles = new Map<string, string>()
   const themes = new Set<string>()
-  const legacy: string[] = []
-  const folderNotes: string[] = []
-  const initiativeKeys: string[] = []
-  for (const { name, text, values, folder } of await registryNotes(projectsDirectory)) {
-    if (name === 'Initiatives.md') {
-      legacy.push('Streams/Projects/Initiatives.md is retired; keep one theme page per theme in Streams/Themes/')
-      const declared = Array.isArray(values?.['initiatives']) ? (values['initiatives'] as unknown[]) : []
-      for (const slug of declared) if (typeof slug === 'string' && SLUG.test(slug)) themes.add(slug)
-      for (const match of text.matchAll(/^Slug `([a-z0-9]+(?:-[a-z0-9]+)*)`\./gm)) themes.add(match[1] as string)
-      continue
-    }
-    if (INDEX_NOTES.has(name) || values?.['note_type'] !== 'streams/project') continue
-    const slug = values['slug']
-    if (typeof slug !== 'string' || !SLUG.test(slug)) continue
-    const declared = typeof values['theme'] === 'string' ? values['theme'] : undefined
-    const initiative = typeof values['initiative'] === 'string' ? values['initiative'] : undefined
-    if (initiative !== undefined) initiativeKeys.push(slug)
-    if (folder) folderNotes.push(slug)
-    const theme = declared ?? initiative
+  const legacy: string[] = [...retired]
+  for (const { slug, values } of await readRegistryFolder(root, PROJECTS_DIRECTORY, legacy)) {
+    const theme = typeof values['ki-theme'] === 'string' ? values['ki-theme'] : undefined
     projects.set(slug, theme)
-    if (typeof values['lifecycle'] === 'string') lifecycles.set(slug, values['lifecycle'])
+    if (typeof values['ki-lifecycle'] === 'string') lifecycles.set(slug, values['ki-lifecycle'])
     if (theme) themes.add(theme)
   }
-  for (const { name, values } of await registryNotes(themesDirectory)) {
-    if (INDEX_NOTES.has(name) || values?.['note_type'] !== 'streams/theme') continue
-    const slug = values['slug']
-    if (typeof slug === 'string' && SLUG.test(slug)) themes.add(slug)
-  }
-  const initiatives: string[] = []
-  for (const { name, values } of await registryNotes(initiativesDirectory)) {
-    if (INDEX_NOTES.has(name) || values?.['note_type'] !== 'streams/initiative') continue
-    const slug = values['slug']
-    if (typeof slug !== 'string' || !SLUG.test(slug)) continue
-    themes.add(slug)
-    initiatives.push(slug)
-  }
-  if (initiatives.length)
-    legacy.push(
-      `Streams/Initiatives/ is the thread-model registry; move ${initiatives.join(', ')} to theme pages in Streams/Themes/`
-    )
-  if (folderNotes.length)
-    legacy.push(`Project folder notes ${folderNotes.join(', ')}; make each a flat Streams/Projects/<slug>.md`)
-  if (initiativeKeys.length) legacy.push(`Project notes ${initiativeKeys.join(', ')} name initiative; rename it theme`)
+  for (const { slug } of await readRegistryFolder(root, THEMES_DIRECTORY, legacy)) themes.add(slug)
   return { registry: { root, projects, lifecycles, themes, legacy } }
 }
 

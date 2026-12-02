@@ -5,6 +5,8 @@ import { REPOSITORY_DECLARATION_FILE, readRepositoryDeclaration } from '../confi
 import type { Environment } from '../paths.ts'
 import type { Runner } from '../runtime/runner.ts'
 import { type LocalRegistryEntry, requiredLocalRegistry } from '../storage/local-registry.ts'
+import { describeRetiredLedgerFields, retiredLedgerFields } from './fields.ts'
+import { ROADMAP_DIRECTORY, WORK_ITEM_DIRECTORY } from './planning.ts'
 
 export interface RecordLinkContext {
   readonly stateDirectory: string
@@ -19,9 +21,10 @@ export type RecordLink = { readonly link: string } | { readonly reason: string }
 /** `KI-TOOL-KI-CLI-127`: an uppercase repository code, an issuing area and an issue number. */
 const recordIdentifier = /^[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)*-\d+$/
 const areaAndNumber = /^([A-Z][A-Z0-9]*)-(\d+)$/
-const roadmapDirectories = ['docs/roadmap', 'Streams/Roadmap'] as const
-/** The roadmap folder's ledger, preferred first: `_index.md`, then `_ISSUES.md`, its name until renamed (INDEX-ENTRY). */
-const LEDGERS = ['_index.md', '_ISSUES.md'] as const
+/** The roadmap folder's page, which holds the issue-allocation ledger (INDEX-ENTRY a). */
+const LEDGER = `${ROADMAP_DIRECTORY}/_index.md`
+/** The ledger's retired name, warned on and never read. */
+const RETIRED_LEDGER = `${ROADMAP_DIRECTORY}/_ISSUES.md`
 
 const repositoryCode = async (repository: string): Promise<string | undefined> => {
   try {
@@ -33,51 +36,42 @@ const repositoryCode = async (repository: string): Promise<string | undefined> =
   }
 }
 
-/** The live record file, as a path relative to the repository. */
+/** The live record file in `docs/roadmap/items/`, the only place records are read, relative to the repository. */
 const liveRecord = async (repository: string, identifier: string): Promise<string | undefined> => {
-  for (const directory of roadmapDirectories) {
-    const files = await readdir(join(repository, directory)).catch(() => [] as string[])
-    const file = files.find((name) => name.startsWith(`${identifier}-`) && name.endsWith('.md'))
-    if (file) return `${directory}/${file}`
-  }
-  return undefined
+  const files = await readdir(join(repository, WORK_ITEM_DIRECTORY)).catch(() => [] as string[])
+  const file = files.find((name) => name.startsWith(`${identifier}-`) && name.endsWith('.md'))
+  return file === undefined ? undefined : `${WORK_ITEM_DIRECTORY}/${file}`
 }
 
-/** The ledger's text in a roadmap directory, `_index.md` read before `_ISSUES.md`, or undefined where it holds neither. */
-const ledger = async (repository: string, directory: string): Promise<string | undefined> => {
-  for (const name of LEDGERS) {
-    const text = await readFile(join(repository, directory, name), 'utf8').catch(() => undefined)
-    if (text !== undefined) return text
-  }
-  return undefined
-}
-
-/** The issuing area's high-water mark in the repository's roadmap ledger, with its roadmap directory. */
-const issued = async (
-  repository: string,
-  area: string
-): Promise<{ readonly directory: string; readonly mark: number } | undefined> => {
-  for (const directory of roadmapDirectories) {
-    const text = await ledger(repository, directory)
-    if (text === undefined) continue
-    const front = /^---\r?\n([\s\S]*?)\r?\n---/.exec(text)?.[1]
-    const areas = (front === undefined ? undefined : (parse(front) as { areas?: unknown })?.areas) as
-      | Record<string, unknown>
-      | undefined
-    const mark = areas?.[area]
-    return typeof mark === 'number' ? { directory, mark } : undefined
-  }
-  return undefined
+/**
+ * The issuing area's high-water mark in the ledger's `ki-areas`, or why it cannot be read: a ledger kept only under its
+ * retired name, or one whose fields keep their retired names (`last_id`, `areas`, `work`), is named rather than read.
+ */
+const issued = async (repository: string, area: string): Promise<number | { readonly retired: string } | undefined> => {
+  const text = await readFile(join(repository, LEDGER), 'utf8').catch(() => undefined)
+  if (text === undefined)
+    return (await readFile(join(repository, RETIRED_LEDGER), 'utf8').catch(() => undefined)) === undefined
+      ? undefined
+      : { retired: `its ledger is ${RETIRED_LEDGER}, a retired name not read; the ledger is ${LEDGER}` }
+  const front = /^---\r?\n([\s\S]*?)\r?\n---/.exec(text)?.[1]
+  const fields = (front === undefined ? undefined : parse(front)) as Record<string, unknown> | null | undefined
+  const retired = retiredLedgerFields(fields)
+  if (fields?.['ki-areas'] === undefined && retired.length)
+    return { retired: `its ledger ${LEDGER} ${describeRetiredLedgerFields(retired)}` }
+  const mark = (fields?.['ki-areas'] as Record<string, unknown> | undefined)?.[area]
+  return typeof mark === 'number' ? mark : undefined
 }
 
 const git = (context: RecordLinkContext, repository: string, arguments_: readonly string[]) =>
   context.runner('git', ['-C', repository, ...arguments_], context.environment)
 
-/** The record's path and the last revision holding it: the first parent of the newest commit that deleted it. */
+/**
+ * The record's path and the last revision holding it: the first parent of the newest commit that deleted it from the
+ * roadmap folder, its history taken as one folder so a record pruned before its move to `items/` still links.
+ */
 const lastRevision = async (
   context: RecordLinkContext,
   repository: string,
-  directory: string,
   identifier: string
 ): Promise<{ readonly path: string; readonly revision: string } | undefined> => {
   const log = await git(context, repository, [
@@ -86,14 +80,19 @@ const lastRevision = async (
     '--format=%H %P',
     '--name-only',
     '--',
-    directory
+    ROADMAP_DIRECTORY
   ])
   if (log.exitCode !== 0) return undefined
   let parent: string | undefined
   for (const line of log.output.split('\n')) {
     const commit = /^[0-9a-f]{40} ([0-9a-f]{40})/.exec(line)
     if (commit) parent = commit[1]
-    else if (parent && line.startsWith(`${directory}/${identifier}-`) && line.endsWith('.md'))
+    else if (
+      parent &&
+      line.startsWith(`${ROADMAP_DIRECTORY}/`) &&
+      line.slice(line.lastIndexOf('/') + 1).startsWith(`${identifier}-`) &&
+      line.endsWith('.md')
+    )
       return { path: line, revision: parent }
   }
   return undefined
@@ -108,9 +107,10 @@ const linkInScope = async (
 ): Promise<RecordLink> => {
   const live = await liveRecord(entry.path, identifier)
   if (live) return { link: `[${identifier}](${join(entry.path, live)})` }
-  const ledger = await issued(entry.path, area)
-  if (!ledger || number > ledger.mark) return { reason: `${identifier} has not been issued in ${entry.key}` }
-  const pruned = await lastRevision(context, entry.path, ledger.directory, identifier)
+  const mark = await issued(entry.path, area)
+  if (typeof mark === 'object') return { reason: `${identifier} cannot be checked in ${entry.key}: ${mark.retired}` }
+  if (mark === undefined || number > mark) return { reason: `${identifier} has not been issued in ${entry.key}` }
+  const pruned = await lastRevision(context, entry.path, identifier)
   if (!pruned) return { reason: `${identifier} has no record in ${entry.key} and no commit there deleted one` }
   return { link: `[${identifier} (pruned)](${entry.repository}/blob/${pruned.revision}/${pruned.path})` }
 }

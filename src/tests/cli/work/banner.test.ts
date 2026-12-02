@@ -84,14 +84,14 @@ const declaration = (work: boolean): string =>
 const record = (number: number, fields: readonly string[]): string =>
   [
     '---',
-    `id: EX-00${number}`,
-    `title: Record ${number}`,
+    `ki-id: EX-00${number}`,
+    `ki-title: Record ${number}`,
     ...fields,
-    'blocks: []',
-    'blocked_by: []',
-    'baseline_ref: null',
-    'created_at: 2026-11-01T00:00:00Z',
-    'updated_at: 2026-11-01T00:00:00Z',
+    'ki-blocks: []',
+    'ki-blocked-by: []',
+    'ki-baseline-ref: null',
+    'ki-created-at: 2026-11-01T00:00:00Z',
+    'ki-updated-at: 2026-11-01T00:00:00Z',
     '---',
     '',
     `# EX-00${number}: Record ${number}`,
@@ -185,9 +185,12 @@ const setup = async (fields: Fields = {}): Promise<Sandbox> => {
   await box.project.write('store/meetings/elsewhere/broken/_index.md', '---\nkey: [unclosed\n---\n')
   await box.project.write('store/meetings/elsewhere/listed/_index.md', '---\n- a list\n---\n')
   await box.project.write('principal/.ki.toml', declaration(true))
-  await box.project.write('principal/docs/roadmap/EX-001-open.md', record(1, ['horizon: next', 'status: draft']))
-  await box.project.write('principal/docs/roadmap/EX-002-idea.md', record(2, ['status: triage']))
-  await box.project.write('principal/docs/roadmap/EX-003-done.md', record(3, ['status: done']))
+  await box.project.write(
+    'principal/docs/roadmap/items/EX-001-open.md',
+    record(1, ['ki-horizon: next', 'ki-status: draft'])
+  )
+  await box.project.write('principal/docs/roadmap/items/EX-002-idea.md', record(2, ['ki-status: triage']))
+  await box.project.write('principal/docs/roadmap/items/EX-003-done.md', record(3, ['ki-status: done']))
   await registry(box, ['principal'])
   return box
 }
@@ -561,8 +564,14 @@ describe('ki work banner', () => {
       'store/work/ex/ex.summit/_index.md',
       entry({ 'ki-repositories': '\n  - ex/plain\n  - ex/principal', 'ki-label': 'Example' })
     )
-    await box.project.write('principal/docs/roadmap/EX-002-idea.md', record(2, ['horizon: next', 'status: ready']))
-    await box.project.write('principal/docs/roadmap/EX-003-done.md', record(3, ['horizon: next', 'status: ready']))
+    await box.project.write(
+      'principal/docs/roadmap/items/EX-002-idea.md',
+      record(2, ['ki-horizon: next', 'ki-status: ready'])
+    )
+    await box.project.write(
+      'principal/docs/roadmap/items/EX-003-done.md',
+      record(3, ['ki-horizon: next', 'ki-status: ready'])
+    )
     expect((await banner(box, 'ex.summit --no-art')).stdout).toContain(
       '🗺️ roadmap · 3 records · 3 open · 0 done awaiting prune · 0 ideas\n'
     )
@@ -712,10 +721,10 @@ describe('ki work banner', () => {
     await box.project.write('store/roster/roles/governor/_index.md', markdown({ 'ki-glyph': "''" }, '#\n'))
     expect((await banner(box, 'ex.summit --short')).stderr).toContain('governor/_index.md: ki-glyph is missing')
     await box.project.write('store/roster/roles/governor/_index.md', markdown({ 'ki-glyph': '🏛️' }, '#\n'))
-    await box.project.write('principal/docs/roadmap/EX-004-broken.md', '---\nid: EX-004\n---\n')
+    await box.project.write('principal/docs/roadmap/items/EX-004-broken.md', '---\nki-id: EX-004\n---\n')
     const fault = await banner(box, 'ex.summit --short')
     expect(fault.exitCode).toBe(1)
-    expect(fault.stderr).toContain(`${box.project.path}/principal/docs/roadmap/EX-004-broken.md: `)
+    expect(fault.stderr).toContain(`${box.project.path}/principal/docs/roadmap/items/EX-004-broken.md: `)
   })
 
   test('refuses a malformed Cairn configuration, naming it', async () => {

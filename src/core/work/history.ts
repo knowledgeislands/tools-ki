@@ -43,7 +43,7 @@ export const readWorkItemsAtCommit = async (
     .split('\0')
     .filter(Boolean)
     .map(treeEntry)
-    .filter(({ file }) => isWorkItemFile(file, planning.adapter))
+    .filter(({ file }) => isWorkItemFile(file))
     .sort((left, right) => left.file.localeCompare(right.file))
   const items = await Promise.all(
     entries.map(async ({ file, regular }) => {

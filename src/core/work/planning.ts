@@ -2,11 +2,17 @@ import { dirname } from 'node:path'
 import { declaredRepositoryKind, readRepositoryDeclaration } from '../configuration/index.ts'
 import { KiError } from '../errors.ts'
 
-export type WorkItemDirectory = 'docs/roadmap' | 'Streams/Roadmap'
-export type RepositoryPlanningAdapter = 'roadmap' | 'kb-streams'
+/** The roadmap folder in every repository, holding the ledger, with the records in `items/` (STREAMS-PLACE a). */
+export const ROADMAP_DIRECTORY = 'docs/roadmap'
+/** Where every repository's records sit, flat, in both shapes; no other folder is read for records. */
+export const WORK_ITEM_DIRECTORY = 'docs/roadmap/items'
+export type WorkItemDirectory = typeof WORK_ITEM_DIRECTORY
+export type RepositoryPlanningAdapter = 'roadmap'
 
 export interface RepositoryPlanningSource {
   readonly adapter: RepositoryPlanningAdapter
+  /** The declared `repo_type`: a Knowledge Base's records may carry its note fields, warned on when unknown. */
+  readonly kind: 'project' | 'kb'
   readonly directory: WorkItemDirectory
   readonly repositoryCode?: string | undefined
   /** The `[skills.ki-work-roadmap].components` vocabulary; empty when undeclared, so no `component` is valid. */
@@ -15,17 +21,18 @@ export interface RepositoryPlanningSource {
   readonly areas: ReadonlyMap<string, string | undefined>
 }
 
-// A Knowledge Base's Streams roadmap records belong to ki-work-roadmap since ki-repo-kb-streams was split (KB-FOLD b).
+// The one local `roadmap` adapter serves both repository shapes (Repository shapes (11), 4.6).
 const adapterSkills = {
   roadmap: 'ki-work-roadmap',
-  'kb-streams': 'ki-work-roadmap',
   linear: 'ki-work-linear'
 } as const
 
-// ki-work-github-issues folded into ki-work-linear, the one remote-tracker skill (REMOTE-TRACKERS a).
 const RETIRED_ADAPTERS: Readonly<Record<string, string>> = {
+  // ki-work-github-issues folded into ki-work-linear, the one remote-tracker skill (REMOTE-TRACKERS a).
   'github-issues':
-    'ki-work-github-issues folded into ki-work-linear; declare "linear" with [skills.ki-work-linear], or "roadmap" for a local roadmap'
+    'ki-work-github-issues folded into ki-work-linear; declare "linear" with [skills.ki-work-linear], or "roadmap" for a local roadmap',
+  // `Streams/` retired and a Knowledge Base's records joined every repository's in docs/roadmap/items/ (STREAMS-PLACE a).
+  'kb-streams': `the Knowledge Base adapter gave way to the one roadmap adapter; declare "roadmap", with records in ${WORK_ITEM_DIRECTORY}/`
 }
 
 type DeclaredAdapter = keyof typeof adapterSkills
@@ -96,16 +103,15 @@ export const readDeclaredPlanningSource = async (
       2
     )
   const kind = declaredRepositoryKind(declaration)
-  if ((adapter === 'roadmap' && kind !== 'project') || (adapter === 'kb-streams' && kind !== 'kb'))
-    throw new KiError(`[skills.ki-work].adapter = "${adapter}" does not apply to repo_type = "${kind}"`, 2)
   const skill = adapterSkills[adapter]
   if (!declaration.skills.some(({ name }) => name === skill))
     throw new KiError(`[skills.ki-work].adapter = "${adapter}" requires [skills.${skill}]`, 2)
-  if (adapter !== 'roadmap' && adapter !== 'kb-streams') return undefined
+  if (adapter !== 'roadmap') return undefined
   const roadmap = declaration.skills.find(({ name }) => name === 'ki-work-roadmap')?.configuration
   return {
     adapter,
-    directory: adapter === 'roadmap' ? 'docs/roadmap' : 'Streams/Roadmap',
+    kind,
+    directory: WORK_ITEM_DIRECTORY,
     repositoryCode: declaration.skills.find(({ name }) => name === 'ki-repo')?.configuration['repo_code'] as
       | string
       | undefined,

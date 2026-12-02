@@ -34,7 +34,6 @@ const configuration = [
 const knowledgeBaseConfiguration = configuration
   .replace('repo_type = "project"', 'repo_type = "kb"')
   .replaceAll('ki-repo-project', 'ki-repo-kb')
-  .replace('adapter = "roadmap"', 'adapter = "kb-streams"')
 
 const item = (
   id: string,
@@ -43,16 +42,16 @@ const item = (
 ): string =>
   [
     '---',
-    `id: ${id}`,
-    `title: ${id === 'EXAMPLE-001' ? 'First item' : 'Second item'}`,
-    'theme: cli',
-    'horizon: next',
-    `status: ${status}`,
-    'blocks: []',
-    `blocked_by: [${blockedBy.join(', ')}]`,
-    `baseline_ref: ${status === 'ready' ? 'null' : baseline}`,
-    'created_at: 2026-09-15T07:00:00Z',
-    'updated_at: 2026-09-15T07:00:00Z',
+    `ki-id: ${id}`,
+    `ki-title: ${id === 'EXAMPLE-001' ? 'First item' : 'Second item'}`,
+    'ki-theme: cli',
+    'ki-horizon: next',
+    `ki-status: ${status}`,
+    'ki-blocks: []',
+    `ki-blocked-by: [${blockedBy.join(', ')}]`,
+    `ki-baseline-ref: ${status === 'ready' ? 'null' : baseline}`,
+    'ki-created-at: 2026-09-15T07:00:00Z',
+    'ki-updated-at: 2026-09-15T07:00:00Z',
     '---',
     '',
     `# ${id}`,
@@ -77,8 +76,8 @@ const item = (
 
 const knowledgeBaseItem = (status: 'ready' | 'awaiting-review' = 'ready'): string =>
   item('EXAMPLE-001', status).replace(
-    'updated_at: 2026-09-15T07:00:00Z',
-    'updated_at: 2026-09-15T07:00:00Z\nsequence:\n  priority: 1'
+    'ki-updated-at: 2026-09-15T07:00:00Z',
+    'ki-updated-at: 2026-09-15T07:00:00Z\nki-sequence:\n  priority: 1'
   )
 
 interface GitSnapshotEntry {
@@ -136,9 +135,9 @@ const gitObjectRunner = (snapshots: GitSnapshots = {}): TestRunner => {
 const setup = async () => {
   const box = await sandbox()
   await box.project.write('repository/.ki.toml', configuration)
-  await box.project.write('repository/docs/roadmap/EXAMPLE-001-first.md', item('EXAMPLE-001'))
+  await box.project.write('repository/docs/roadmap/items/EXAMPLE-001-first.md', item('EXAMPLE-001'))
   await box.project.write(
-    'repository/docs/roadmap/EXAMPLE-002-second.md',
+    'repository/docs/roadmap/items/EXAMPLE-002-second.md',
     item('EXAMPLE-002', 'ready', ['EXAMPLE-001'])
   )
   box.setRunner(gitObjectRunner())
@@ -213,7 +212,7 @@ describe('[ki repo batch]', () => {
 
   test('prepares, validates, starts, records, and closes one exact batch without changing work items', async () => {
     const box = await setup()
-    const firstBefore = await box.project.read('repository/docs/roadmap/EXAMPLE-001-first.md')
+    const firstBefore = await box.project.read('repository/docs/roadmap/items/EXAMPLE-001-first.md')
     const prepared = await box.run(prepare(), { now: () => now })
     expect(prepared.exitCode, prepared.output).toBe(0)
     expect(prepared.stdout).toContain('Batch prepared: EXAMPLE-BATCH-001')
@@ -224,7 +223,7 @@ describe('[ki repo batch]', () => {
     expect(payload).toBe('512f0b5937c2899262a6bac5a5bc637b5a08b6b4f84d48835e3aa5f812dc80c0')
     expect(initial).toContain('policy: safe-local-v1')
     expect(initial).not.toContain('run_id:')
-    expect(await box.project.read('repository/docs/roadmap/EXAMPLE-001-first.md')).toBe(firstBefore)
+    expect(await box.project.read('repository/docs/roadmap/items/EXAMPLE-001-first.md')).toBe(firstBefore)
 
     const valid = await box.run('ki repo batch validate EXAMPLE-BATCH-001', { now: () => now })
     expect(valid.exitCode, valid.output).toBe(0)
@@ -236,9 +235,12 @@ describe('[ki repo batch]', () => {
       `<!-- ki-batch-run: EXAMPLE-BATCH-001-RUN-001 ${payload} -->`
     )
 
-    await box.project.write('repository/docs/roadmap/EXAMPLE-001-first.md', item('EXAMPLE-001', 'awaiting-review'))
     await box.project.write(
-      'repository/docs/roadmap/EXAMPLE-002-second.md',
+      'repository/docs/roadmap/items/EXAMPLE-001-first.md',
+      item('EXAMPLE-001', 'awaiting-review')
+    )
+    await box.project.write(
+      'repository/docs/roadmap/items/EXAMPLE-002-second.md',
       item('EXAMPLE-002', 'awaiting-review', ['EXAMPLE-001'])
     )
     const firstResult = await box.run(
@@ -255,8 +257,8 @@ describe('[ki repo batch]', () => {
     box.setRunner(
       gitObjectRunner({
         [evidenceCommit]: {
-          'docs/roadmap/EXAMPLE-001-first.md': item('EXAMPLE-001', 'awaiting-review', ['EXAMPLE-002']),
-          'docs/roadmap/EXAMPLE-002-second.md': item('EXAMPLE-002', 'awaiting-review')
+          'docs/roadmap/items/EXAMPLE-001-first.md': item('EXAMPLE-001', 'awaiting-review', ['EXAMPLE-002']),
+          'docs/roadmap/items/EXAMPLE-002-second.md': item('EXAMPLE-002', 'awaiting-review')
         }
       })
     )
@@ -269,8 +271,8 @@ describe('[ki repo batch]', () => {
     box.setRunner(
       gitObjectRunner({
         [evidenceCommit]: {
-          'docs/roadmap/EXAMPLE-001-first.md': item('EXAMPLE-001', 'awaiting-review'),
-          'docs/roadmap/EXAMPLE-002-second.md': item('EXAMPLE-002', 'awaiting-review', ['EXAMPLE-001'])
+          'docs/roadmap/items/EXAMPLE-001-first.md': item('EXAMPLE-001', 'awaiting-review'),
+          'docs/roadmap/items/EXAMPLE-002-second.md': item('EXAMPLE-002', 'awaiting-review', ['EXAMPLE-001'])
         }
       })
     )
@@ -293,15 +295,15 @@ describe('[ki repo batch]', () => {
       ).stdout
     ).toContain('Write: none')
 
-    await rm(join(box.project.path, 'repository/docs/roadmap/EXAMPLE-001-first.md'))
-    await rm(join(box.project.path, 'repository/docs/roadmap/EXAMPLE-002-second.md'))
+    await rm(join(box.project.path, 'repository/docs/roadmap/items/EXAMPLE-001-first.md'))
+    await rm(join(box.project.path, 'repository/docs/roadmap/items/EXAMPLE-002-second.md'))
     const archival = await box.run('ki repo batch validate EXAMPLE-BATCH-001', {
       now: () => Date.parse('2026-09-16T08:00:00Z')
     })
     expect(archival.exitCode, archival.output).toBe(0)
 
-    await box.project.write('repository/docs/roadmap/EXAMPLE-001-first.md', item('EXAMPLE-001'))
-    await box.project.write('repository/docs/roadmap/EXAMPLE-002-second.md', item('EXAMPLE-002'))
+    await box.project.write('repository/docs/roadmap/items/EXAMPLE-001-first.md', item('EXAMPLE-001'))
+    await box.project.write('repository/docs/roadmap/items/EXAMPLE-002-second.md', item('EXAMPLE-002'))
     const second = await box.run(prepare('EXAMPLE-001'), { now: () => now })
     expect(second.stdout).toContain('Batch prepared: EXAMPLE-BATCH-002')
   })
@@ -309,15 +311,15 @@ describe('[ki repo batch]', () => {
   test('validates a closed Knowledge Base batch from its selected adapter snapshot after pruning', async () => {
     const box = await sandbox()
     await box.project.write('repository/.ki.toml', knowledgeBaseConfiguration)
-    await box.project.write('repository/Streams/Roadmap/Roadmap.md', '# Roadmap\n')
-    await box.project.write('repository/Streams/Roadmap/_ISSUES.md', '# Issues\n')
-    await box.project.write('repository/Streams/Roadmap/EXAMPLE-001-first.md', knowledgeBaseItem())
+    await box.project.write('repository/docs/roadmap/items/_index.md', '# Roadmap\n')
+    await box.project.write('repository/docs/roadmap/_index.md', '---\nki-areas: { EXAMPLE: 1 }\n---\n')
+    await box.project.write('repository/docs/roadmap/items/EXAMPLE-001-first.md', knowledgeBaseItem())
     box.setRunner(gitObjectRunner())
     box.cd('repository')
 
     expect((await box.run(prepare('EXAMPLE-001'), { now: () => now })).exitCode).toBe(0)
     expect((await box.run('ki repo batch run EXAMPLE-BATCH-001', { now: () => now })).exitCode).toBe(0)
-    await box.project.write('repository/Streams/Roadmap/EXAMPLE-001-first.md', knowledgeBaseItem('awaiting-review'))
+    await box.project.write('repository/docs/roadmap/items/EXAMPLE-001-first.md', knowledgeBaseItem('awaiting-review'))
     expect(
       (
         await box.run(
@@ -330,9 +332,8 @@ describe('[ki repo batch]', () => {
     box.setRunner(
       gitObjectRunner({
         [evidenceCommit]: {
-          'Streams/Roadmap/Roadmap.md': '# Roadmap\n',
-          'Streams/Roadmap/_ISSUES.md': '# Issues\n',
-          'Streams/Roadmap/EXAMPLE-001-first.md': knowledgeBaseItem('awaiting-review')
+          'docs/roadmap/items/_index.md': '# Roadmap\n',
+          'docs/roadmap/items/EXAMPLE-001-first.md': knowledgeBaseItem('awaiting-review')
         }
       })
     )
@@ -342,7 +343,7 @@ describe('[ki repo batch]', () => {
     )
     expect(closed.exitCode, closed.output).toBe(0)
 
-    await rm(join(box.project.path, 'repository/Streams/Roadmap/EXAMPLE-001-first.md'))
+    await rm(join(box.project.path, 'repository/docs/roadmap/items/EXAMPLE-001-first.md'))
     const archival = await box.run('ki repo batch validate EXAMPLE-BATCH-001', {
       now: () => Date.parse('2026-09-16T08:00:00Z')
     })
@@ -574,7 +575,7 @@ describe('[ki repo batch]', () => {
     )
     expect(malformed.stderr).toContain('--expires-at must be a canonical UTC timestamp')
 
-    await box.project.write('repository/docs/roadmap/EXAMPLE-001-first.md', item('EXAMPLE-001', 'in-progress'))
+    await box.project.write('repository/docs/roadmap/items/EXAMPLE-001-first.md', item('EXAMPLE-001', 'in-progress'))
     const notReady = await box.run(prepare('EXAMPLE-001'), { now: () => now })
     expect(notReady.stderr).toContain('batch item EXAMPLE-001 is not ready')
     const missing = await box.run(prepare('EXAMPLE-099'), { now: () => now })
@@ -597,7 +598,7 @@ describe('[ki repo batch]', () => {
     expect(await box.project.read(`repository/${batchPath}`)).toContain('authority_evidence: "approved-now"')
 
     await box.project.write(
-      'repository/docs/roadmap/EXAMPLE-002-second.md',
+      'repository/docs/roadmap/items/EXAMPLE-002-second.md',
       item('EXAMPLE-002', 'ready', ['EXAMPLE-099'])
     )
     const blocked = await box.run(prepare('EXAMPLE-002'), { now: () => now })
@@ -608,21 +609,14 @@ describe('[ki repo batch]', () => {
       configuration.replace('adapter = "roadmap"', 'adapter = "linear"\n\n[skills.ki-work-linear]')
     )
     const remote = await box.run(prepare('EXAMPLE-001'), { now: () => now })
-    expect(remote.stderr).toContain('requires a locally executable roadmap or kb-streams adapter')
+    expect(remote.stderr).toContain('requires the locally executable roadmap adapter')
 
     await box.project.write(
       'repository/.ki.toml',
       configuration.replace('adapter = "roadmap"', 'adapter = "kb-streams"')
     )
-    const wrongLocalAdapter = await box.run(prepare('EXAMPLE-001'), { now: () => now })
-    expect(wrongLocalAdapter.stderr).toContain('cannot use kb-streams for this repository kind')
-
-    await box.project.write(
-      'repository/.ki.toml',
-      configuration.replace('repo_type = "project"', 'repo_type = "kb"').replaceAll('ki-repo-project', 'ki-repo-kb')
-    )
-    const wrongKnowledgeBaseAdapter = await box.run(prepare('EXAMPLE-001'), { now: () => now })
-    expect(wrongKnowledgeBaseAdapter.stderr).toContain('cannot use roadmap for this repository kind')
+    const retiredAdapter = await box.run(prepare('EXAMPLE-001'), { now: () => now })
+    expect(retiredAdapter.stderr).toContain('requires the locally executable roadmap adapter')
 
     await box.project.write('repository/.ki.toml', configuration.replace('repo_code = "EXAMPLE"', 'repo_code = "bad"'))
     expect((await box.run('ki repo batch validate EXAMPLE-BATCH-001', { now: () => now })).stderr).toContain(
@@ -719,7 +713,10 @@ describe('[ki repo batch]', () => {
     )
 
     await box.project.write(`repository/${batchPath}`, started)
-    await box.project.write('repository/docs/roadmap/EXAMPLE-001-first.md', item('EXAMPLE-001', 'awaiting-review'))
+    await box.project.write(
+      'repository/docs/roadmap/items/EXAMPLE-001-first.md',
+      item('EXAMPLE-001', 'awaiting-review')
+    )
     expect(
       (
         await box.run(
@@ -894,7 +891,10 @@ describe('[ki repo batch]', () => {
     const box = await setup()
     expect((await box.run(prepare('EXAMPLE-001'), { now: () => now })).exitCode).toBe(0)
     expect((await box.run('ki repo batch run EXAMPLE-BATCH-001', { now: () => now })).exitCode).toBe(0)
-    await box.project.write('repository/docs/roadmap/EXAMPLE-001-first.md', item('EXAMPLE-001', 'awaiting-review'))
+    await box.project.write(
+      'repository/docs/roadmap/items/EXAMPLE-001-first.md',
+      item('EXAMPLE-001', 'awaiting-review')
+    )
     expect(
       (
         await box.run(
@@ -903,13 +903,16 @@ describe('[ki repo batch]', () => {
         )
       ).exitCode
     ).toBe(0)
-    await box.project.write('repository/docs/roadmap/EXAMPLE-001-first.md', item('EXAMPLE-001'))
+    await box.project.write('repository/docs/roadmap/items/EXAMPLE-001-first.md', item('EXAMPLE-001'))
     const wrongItemStatus = await box.run(
       `ki repo batch close EXAMPLE-BATCH-001 --completion-target awaiting-review --evidence-commit ${evidenceCommit}`,
       { now: () => now }
     )
     expect(wrongItemStatus.stderr).toContain('batch item EXAMPLE-001 is not awaiting-review')
-    await box.project.write('repository/docs/roadmap/EXAMPLE-001-first.md', item('EXAMPLE-001', 'awaiting-review'))
+    await box.project.write(
+      'repository/docs/roadmap/items/EXAMPLE-001-first.md',
+      item('EXAMPLE-001', 'awaiting-review')
+    )
     box.setRunner(async () => ({ exitCode: 1, output: 'missing' }))
     const missingEvidence = await box.run(
       `ki repo batch close EXAMPLE-BATCH-001 --completion-target awaiting-review --evidence-commit ${evidenceCommit}`,
@@ -923,12 +926,12 @@ describe('[ki repo batch]', () => {
       `ki repo batch close EXAMPLE-BATCH-001 --completion-target awaiting-review --evidence-commit ${evidenceCommit}`,
       { now: () => now }
     )
-    expect(missingSnapshot.stderr).toContain('has no selected docs/roadmap work-item snapshot')
+    expect(missingSnapshot.stderr).toContain('has no selected docs/roadmap/items work-item snapshot')
 
     box.setRunner(
       gitObjectRunner({
         [evidenceCommit]: {
-          'docs/roadmap/EXAMPLE-001-first.md': {
+          'docs/roadmap/items/EXAMPLE-001-first.md': {
             contents: item('EXAMPLE-001', 'awaiting-review'),
             mode: '120000',
             type: 'blob'
@@ -944,7 +947,7 @@ describe('[ki repo batch]', () => {
 
     box.setRunner(
       gitObjectRunner({
-        [evidenceCommit]: { 'docs/roadmap/EXAMPLE-001-first.md': undefined }
+        [evidenceCommit]: { 'docs/roadmap/items/EXAMPLE-001-first.md': undefined }
       })
     )
     const unreadableSnapshot = await box.run(
@@ -955,7 +958,7 @@ describe('[ki repo batch]', () => {
 
     box.setRunner(
       gitObjectRunner({
-        [evidenceCommit]: { 'docs/roadmap/EXAMPLE-001-first.md': item('EXAMPLE-001') }
+        [evidenceCommit]: { 'docs/roadmap/items/EXAMPLE-001-first.md': item('EXAMPLE-001') }
       })
     )
     const mismatchedSnapshot = await box.run(
@@ -967,7 +970,7 @@ describe('[ki repo batch]', () => {
     box.setRunner(
       gitObjectRunner({
         [evidenceCommit]: {
-          'docs/roadmap/EXAMPLE-001-first.md': item('EXAMPLE-001', 'awaiting-review')
+          'docs/roadmap/items/EXAMPLE-001-first.md': item('EXAMPLE-001', 'awaiting-review')
         }
       })
     )
@@ -982,7 +985,7 @@ describe('[ki repo batch]', () => {
 
     box.setRunner(
       gitObjectRunner({
-        [evidenceCommit]: { 'docs/roadmap/EXAMPLE-001-first.md': item('EXAMPLE-001') }
+        [evidenceCommit]: { 'docs/roadmap/items/EXAMPLE-001-first.md': item('EXAMPLE-001') }
       })
     )
     const invalidOutcome = await box.run('ki repo batch validate EXAMPLE-BATCH-001', { now: () => now })
@@ -1012,7 +1015,7 @@ describe('[ki repo batch]', () => {
     )
     expect(prepared.exitCode, prepared.output).toBe(0)
     expect((await box.run('ki repo batch run EXAMPLE-BATCH-001', { now: () => now })).exitCode).toBe(0)
-    await box.project.write('repository/docs/roadmap/EXAMPLE-001-first.md', item('EXAMPLE-001', 'done'))
+    await box.project.write('repository/docs/roadmap/items/EXAMPLE-001-first.md', item('EXAMPLE-001', 'done'))
     expect(
       (
         await box.run(
@@ -1023,7 +1026,7 @@ describe('[ki repo batch]', () => {
     ).toBe(0)
     box.setRunner(
       gitObjectRunner({
-        [evidenceCommit]: { 'docs/roadmap/EXAMPLE-001-first.md': item('EXAMPLE-001', 'done') }
+        [evidenceCommit]: { 'docs/roadmap/items/EXAMPLE-001-first.md': item('EXAMPLE-001', 'done') }
       })
     )
     const closed = await box.run(

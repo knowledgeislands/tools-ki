@@ -26,20 +26,27 @@ afterEach(() => {
   roadmapStatFailure.path = undefined
 })
 
+/** A field's written name: the `ki-` kebab form, bar a name already prefixed and an outside tool's (OUTSIDE-FIELDS a). */
+const written = (key: string): string =>
+  key.startsWith('ki-') || ['tags', 'aliases', 'cssclasses'].includes(key) ? key : `ki-${key.replaceAll('_', '-')}`
+
+/** A record whose fields are named in the short form here and written in their `ki-` kebab form. */
 const item = (overrides: Record<string, string | undefined> = {}): string => {
-  const fields = {
-    id: 'KI-TOOL-KI-CLI-003',
-    title: 'Inspect governed work',
-    kind: 'deliver',
-    horizon: 'next',
-    status: 'draft',
-    blocks: '[]',
-    blocked_by: '[]',
-    baseline_ref: 'null',
-    created_at: '2026-09-01T00:00:00Z',
-    updated_at: '2026-09-01T00:00:00Z',
-    ...overrides
-  }
+  const fields = Object.fromEntries(
+    Object.entries({
+      id: 'KI-TOOL-KI-CLI-003',
+      title: 'Inspect governed work',
+      kind: 'deliver',
+      horizon: 'next',
+      status: 'draft',
+      blocks: '[]',
+      blocked_by: '[]',
+      baseline_ref: 'null',
+      created_at: '2026-09-01T00:00:00Z',
+      updated_at: '2026-09-01T00:00:00Z',
+      ...overrides
+    }).map(([key, value]) => [written(key), value])
+  )
   return `---\n${Object.entries(fields)
     .filter((entry): entry is [string, string] => entry[1] !== undefined)
     .map(([key, value]) => `${key}:${value.startsWith('\n') ? value : ` ${value}`}`)
@@ -99,7 +106,7 @@ repo_type = "kb"
 store_roles = ["notes"]
 
 [skills.ki-work]
-adapter = "kb-streams"
+adapter = "roadmap"
 
 [skills.ki-work-roadmap]
 
@@ -134,22 +141,22 @@ describe('[ki repo roadmap]', () => {
     const configuration = knowledgeBaseConfiguration()
     for (const repository of ['knowledge', 'delivery', 'empty', 'absent'])
       await box.project.write(`${repository}/.ki.toml`, configuration)
-    await box.project.mkdir('empty/Streams/Roadmap')
+    await box.project.mkdir('empty/docs/roadmap/items')
     await box.project.write(
-      'knowledge/Streams/Roadmap/KBS-001-now.md',
+      'knowledge/docs/roadmap/items/KBS-001-now.md',
       item({ id: 'KBS-001', title: 'First item', horizon: 'now', status: 'ready' })
     )
     await box.project.write(
-      'knowledge/Streams/Roadmap/KBS-002-next.md',
+      'knowledge/docs/roadmap/items/KBS-002-next.md',
       item({ id: 'KBS-002', title: 'Second item', horizon: 'next', status: 'draft' })
     )
     await box.project.write(
-      'knowledge/Streams/Roadmap/KBS-003-triage.md',
+      'knowledge/docs/roadmap/items/KBS-003-triage.md',
       item({ id: 'KBS-003', title: 'Third item', horizon: 'triage', status: 'draft' })
     )
     for (const [index, status] of ['in-progress', 'awaiting-review', 'done'].entries())
       await box.project.write(
-        `delivery/Streams/Roadmap/KBS-00${index + 4}-item.md`,
+        `delivery/docs/roadmap/items/KBS-00${index + 4}-item.md`,
         item({ id: `KBS-00${index + 4}`, horizon: 'next', status })
       )
 
@@ -192,8 +199,8 @@ describe('[ki repo roadmap]', () => {
   test('summarizes valid items but diagnoses malformed roadmap records', async () => {
     const box = await sandbox()
     await box.project.write('repo/.ki.toml', knowledgeBaseConfiguration())
-    await box.project.write('repo/Streams/Roadmap/KBS-001-valid.md', item({ id: 'KBS-001' }))
-    await box.project.write('repo/Streams/Roadmap/KBS-002-invalid.md', item({ id: 'KBS-002', status: 'closed' }))
+    await box.project.write('repo/docs/roadmap/items/KBS-001-valid.md', item({ id: 'KBS-001' }))
+    await box.project.write('repo/docs/roadmap/items/KBS-002-invalid.md', item({ id: 'KBS-002', status: 'closed' }))
 
     const result = await box.run('ki repo --repo repo roadmap summary')
 
@@ -204,10 +211,15 @@ describe('[ki repo roadmap]', () => {
     expect(result.output).toContain('counts include valid items only')
     expect(result.output).not.toContain('Inspect governed work')
 
-    await box.project.write('misconfigured/.ki.toml', knowledgeBaseConfiguration().replace('kb-streams', 'roadmap'))
+    await box.project.write(
+      'misconfigured/.ki.toml',
+      knowledgeBaseConfiguration().replace('adapter = "roadmap"', 'adapter = "kb-streams"')
+    )
     const unavailable = await box.run('ki repo --repo misconfigured roadmap summary')
     expect(unavailable.exitCode).toBe(1)
-    expect(unavailable.output).toContain('[skills.ki-work].adapter = "roadmap" does not apply to repo_type = "kb"')
+    expect(unavailable.output).toContain(
+      '[skills.ki-work].adapter = "kb-streams" is no longer supported: the Knowledge Base adapter gave way to the one roadmap adapter; declare "roadmap", with records in docs/roadmap/items/'
+    )
     expect(unavailable.output).toMatch(/│ misconfigured\s+│\s+\? │/)
     expect(unavailable.output).not.toContain('No roadmap:')
   })
@@ -224,17 +236,14 @@ describe('[ki repo roadmap]', () => {
     expect(result.output).toContain(await realpath(`${box.project.path}/second/repo`))
   })
 
-  test('lists flat Knowledge Base work items from the declared Streams roadmap and ignores its ledger', async () => {
+  test('lists flat Knowledge Base work items from docs/roadmap/items/ and reads past its folder pages', async () => {
     const box = await sandbox()
     await box.project.write('knowledge/.ki.toml', knowledgeBaseConfiguration())
-    await box.project.write('knowledge/Streams/Roadmap/_ISSUES.md', 'last_id: 2\n')
-    await box.project.write('knowledge/Streams/Roadmap/_IDEAS.md', '# Ideas\n\n- Not a record.\n')
+    await box.project.write('knowledge/docs/roadmap/_index.md', '---\nki-areas: { KBS: 2 }\n---\n\n# Roadmap\n')
+    await box.project.write('knowledge/docs/roadmap/_IDEAS.md', '# Ideas\n\n- Not a record.\n')
+    await box.project.write('knowledge/docs/roadmap/items/_index.md', '---\nki-note-type: index\n---\n\n# Items\n')
     await box.project.write(
-      'knowledge/Streams/Roadmap/Roadmap.md',
-      '---\nnote_type: stream-roadmap-index\ntitle: Roadmap\n---\n\n# Roadmap\n'
-    )
-    await box.project.write(
-      'knowledge/Streams/Roadmap/KBS-001-native-proposal.md',
+      'knowledge/docs/roadmap/items/KBS-001-native-proposal.md',
       item({
         id: 'KBS-001',
         title: 'Native proposal',
@@ -244,12 +253,11 @@ describe('[ki repo roadmap]', () => {
       })
     )
     await box.project.write(
-      'knowledge/Streams/Roadmap/KBS-002-later-proposal.md',
+      'knowledge/docs/roadmap/items/KBS-002-later-proposal.md',
       item({ id: 'KBS-002', title: 'Later proposal', horizon: 'future' })
     )
-    const before = await box.project.read('knowledge/Streams/Roadmap/KBS-001-native-proposal.md')
-    const ledger = await box.project.read('knowledge/Streams/Roadmap/_ISSUES.md')
-    const index = await box.project.read('knowledge/Streams/Roadmap/Roadmap.md')
+    const before = await box.project.read('knowledge/docs/roadmap/items/KBS-001-native-proposal.md')
+    const ledger = await box.project.read('knowledge/docs/roadmap/_index.md')
 
     const result = await box.run('ki repo --repo knowledge roadmap list')
 
@@ -258,49 +266,143 @@ describe('[ki repo roadmap]', () => {
     expect(result.output).toContain('KBS-001 [awaiting-review] Native proposal')
     expect(result.output).toContain('KBS-002 [draft] Later proposal')
     expect(result.output).toContain('╰─ summary: ITEMS=2 NOW=1 NOT_DONE=2 DONE=0 GAPS=2')
-    expect(result.output).not.toContain('_ISSUES')
+    expect(result.output).not.toContain('_index')
     expect(result.output).not.toContain('_IDEAS')
-    expect(result.output).not.toContain('Roadmap.md')
-    expect(await box.project.read('knowledge/Streams/Roadmap/KBS-001-native-proposal.md')).toBe(before)
-    expect(await box.project.read('knowledge/Streams/Roadmap/_ISSUES.md')).toBe(ledger)
-    expect(await box.project.read('knowledge/Streams/Roadmap/Roadmap.md')).toBe(index)
-    await expect(box.project.read('knowledge/docs/roadmap')).rejects.toThrow()
+    expect(result.output).not.toContain('retired')
+    expect(await box.project.read('knowledge/docs/roadmap/items/KBS-001-native-proposal.md')).toBe(before)
+    expect(await box.project.read('knowledge/docs/roadmap/_index.md')).toBe(ledger)
+  })
+
+  test('warns on retired roadmap positions without reading them or changing the exit status', async () => {
+    const box = await sandbox()
+    await box.project.write('knowledge/.ki.toml', knowledgeBaseConfiguration())
+    await box.project.write('knowledge/Streams/Roadmap/KBS-001-stranded.md', item({ id: 'KBS-001' }))
+    await box.project.write('knowledge/docs/roadmap/_ISSUES.md', '---\nareas: { KBS: 3 }\n---\n')
+    await box.project.write(
+      'knowledge/docs/roadmap/_index.md',
+      '---\nlast_id: 3\nareas: { KBS: 3 }\nki-work: ki.sop.tools\nwork: ki.sop.tools\n---\n'
+    )
+    await box.project.write('knowledge/docs/roadmap/README.md', '# Roadmap\n')
+    await box.project.write('knowledge/docs/roadmap/KBS-002-stranded.md', item({ id: 'KBS-002' }))
+    await box.project.write('knowledge/docs/roadmap/KBS-003-stranded.md', item({ id: 'KBS-003' }))
+    await box.project.write('knowledge/docs/roadmap/items/Roadmap.md', '# Roadmap\n')
+    await box.project.write('knowledge/graph/KBS-004-graph-node.md', item({ id: 'KBS-004' }))
+    await box.project.write('knowledge/knowledge/KBS-005-graph-node.md', item({ id: 'KBS-005' }))
+    await box.project.write(
+      'absent/.ki.toml',
+      knowledgeBaseConfiguration().replace('example/knowledge', 'example/absent')
+    )
+    await box.project.write('absent/docs/roadmap/KBS-001-stranded.md', item({ id: 'KBS-001' }))
+
+    const result = await box.run('ki repo --repo knowledge roadmap list')
+
+    expect(result.exitCode).toBe(0)
+    expect(result.output).toContain('├─ roadmap (0)')
+    expect(result.output).toContain(
+      'docs/roadmap/ holds 2 records directly, not read; records sit in docs/roadmap/items/'
+    )
+    expect(result.output).toContain(
+      "docs/roadmap/_ISSUES.md is the ledger's retired name, not read; the ledger is docs/roadmap/_index.md"
+    )
+    expect(result.output).toContain(
+      'docs/roadmap/_index.md names last_id, areas, work, retired field names not read; ledger fields are ki- and kebab case, as ki-last-id, ki-areas, ki-work'
+    )
+    expect(result.output).toContain('docs/roadmap/README.md is a retired folder page; a folder opens on _index.md')
+    expect(result.output).toContain(
+      'docs/roadmap/items/Roadmap.md is a retired folder page; a folder opens on _index.md'
+    )
+    expect(result.output).toContain('Streams/Roadmap/ is retired and not read; records sit in docs/roadmap/items/')
+    expect(result.output).not.toContain('graph')
+    expect(result.output).not.toContain('KBS-00')
+
+    const absent = await box.run('ki repo --repo absent roadmap list --format json')
+    expect(absent.exitCode).toBe(0)
+    expect(JSON.parse(absent.output).repositories).toEqual([
+      expect.objectContaining({
+        roadmap: 'absent',
+        warnings: ['docs/roadmap/ holds 1 record directly, not read; records sit in docs/roadmap/items/']
+      })
+    ])
+  })
+
+  test('names a single retired ledger field and passes over a ledger it cannot read or parse', async () => {
+    const box = await sandbox()
+    const ledgers = {
+      single: '---\nwork: ex.tools\n---\n',
+      broken: '---\nki-areas: [unclosed\n---\n',
+      listed: '---\n- one\n---\n',
+      bare: '# Ledger\n'
+    }
+    for (const [name, ledger] of Object.entries(ledgers)) {
+      await box.project.write(
+        `${name}/.ki.toml`,
+        knowledgeBaseConfiguration().replace('example/knowledge', `example/${name}`)
+      )
+      await box.project.write(`${name}/docs/roadmap/_index.md`, ledger)
+    }
+    await box.project.write(
+      'folder/.ki.toml',
+      knowledgeBaseConfiguration().replace('example/knowledge', 'example/folder')
+    )
+    await box.project.mkdir('folder/docs/roadmap/_index.md')
+
+    const result = await box.run(
+      'ki repo --repo single --repo broken --repo listed --repo bare --repo folder roadmap list --format json'
+    )
+
+    expect(result.exitCode).toBe(0)
+    expect(
+      Object.fromEntries(
+        JSON.parse(result.output).repositories.map((entry: { identity: string; warnings?: string[] }) => [
+          entry.identity,
+          entry.warnings ?? []
+        ])
+      )
+    ).toEqual({
+      'example/single': [
+        'docs/roadmap/_index.md names work, retired field name not read; ledger fields are ki- and kebab case, as ki-work'
+      ],
+      'example/broken': [],
+      'example/listed': [],
+      'example/bare': [],
+      'example/folder': []
+    })
   })
 
   test('projects adapter-owned KB metadata alongside a strict project roadmap in one selection', async () => {
     const box = await sandbox()
     await box.project.write('knowledge/.ki.toml', knowledgeBaseConfiguration())
     await box.project.write(
-      'knowledge/Streams/Roadmap/KBS-001-native-proposal.md',
+      'knowledge/docs/roadmap/items/KBS-001-native-proposal.md',
       item({ id: 'KBS-001', title: 'Native proposal', ...knowledgeBaseMetadata })
     )
     await box.project.write(
       'project/.ki.toml',
       '[repo]\nbackpacks = ["example/backpack"]\n\n[skills.ki-repo-project]\n\n[skills.ki-work]\nadapter = "roadmap"\n\n[skills.ki-work-roadmap]\n\n[skills.ki-repo]\nrepo_type = "project"\nprimary_shape = "ki-repo-project"\n'
     )
-    await box.project.write('project/docs/roadmap/KI-TOOL-KI-CLI-003-project-item.md', item())
+    await box.project.write('project/docs/roadmap/items/KI-TOOL-KI-CLI-003-project-item.md', item())
 
     const result = await box.run('ki repo --repo project --repo knowledge roadmap list --horizon next --status draft')
 
     expect(result.exitCode).toBe(0)
     expect(result.output).toContain('KI-TOOL-KI-CLI-003 [draft] Inspect governed work')
     expect(result.output).toContain('KBS-001 [draft] Native proposal')
-    expect(result.output).not.toContain('unsupported or repeated field note_type')
+    expect(result.output).not.toContain('unsupported or repeated field ki-note-type')
   })
 
-  test('warns on each unknown KB Streams record field without changing the exit status', async () => {
+  test('warns on each unknown Knowledge Base record field without changing the exit status', async () => {
     const box = await sandbox()
     await box.project.write('knowledge/.ki.toml', knowledgeBaseConfiguration())
     await box.project.write(
-      'knowledge/Streams/Roadmap/KBS-001-prioritised.md',
+      'knowledge/docs/roadmap/items/KBS-001-prioritised.md',
       item({ id: 'KBS-001', priority: 'high', size: 's', note_type: 'roadmap', tags: '\n  - roadmap\n  - delivery' })
     )
     await box.project.write(
-      'knowledge/Streams/Roadmap/KBS-002-owned.md',
+      'knowledge/docs/roadmap/items/KBS-002-owned.md',
       item({ id: 'KBS-002', owner: 'x', aliases: '\n  - Owned\n  - Claimed', audience: 'Delivery' })
     )
     await box.project.write(
-      'knowledge/Streams/Roadmap/KBS-003-known.md',
+      'knowledge/docs/roadmap/items/KBS-003-known.md',
       item({
         id: 'KBS-003',
         note_type: 'roadmap',
@@ -315,41 +417,63 @@ describe('[ki repo roadmap]', () => {
 
     expect(result.exitCode).toBe(0)
     expect(result.output).toContain('├─ roadmap (3)')
-    expect(result.output).toContain('├─ warnings (3)')
+    expect(result.output).toContain('├─ warnings (2)')
     expect(result.output).not.toContain('KBS-001-prioritised.md')
-    expect(result.output).toContain('KBS-002-owned.md: unknown field owner\n')
-    expect(result.output).toContain('KBS-002-owned.md: unknown field aliases\n')
-    expect(result.output).toContain('KBS-002-owned.md: unknown field audience\n')
+    expect(result.output).toContain('KBS-002-owned.md: unknown field ki-owner\n')
+    expect(result.output).toContain('KBS-002-owned.md: unknown field ki-audience\n')
     expect(result.output).not.toContain('KBS-003-known.md')
-    expect(result.output).not.toMatch(/unknown field (tags|note_type|author|created|ki-document-type)/)
+    expect(result.output).not.toMatch(/unknown field (tags|aliases|ki-note-type|ki-author|ki-created|ki-document-type)/)
 
     const summary = await box.run('ki repo --repo knowledge roadmap summary')
     expect(summary.exitCode).toBe(0)
-    expect(summary.output).toContain('Warnings\n  KBS-002-owned.md: unknown field owner')
+    expect(summary.output).toContain('Warnings\n  KBS-002-owned.md: unknown field ki-owner')
 
     const json = await box.run('ki repo --repo knowledge roadmap list --format json')
     expect(json.exitCode).toBe(0)
     expect(JSON.parse(json.output).repositories[0].warnings).toEqual([
-      'KBS-002-owned.md: unknown field owner',
-      'KBS-002-owned.md: unknown field aliases',
-      'KBS-002-owned.md: unknown field audience'
+      'KBS-002-owned.md: unknown field ki-owner',
+      'KBS-002-owned.md: unknown field ki-audience'
     ])
 
     await box.project.write(
       'project/.ki.toml',
       '[repo]\nbackpacks = ["example/backpack"]\n\n[skills.ki-repo-project]\n\n[skills.ki-work]\nadapter = "roadmap"\n\n[skills.ki-work-roadmap]\n\n[skills.ki-repo]\nrepo_type = "project"\nprimary_shape = "ki-repo-project"\n'
     )
-    await box.project.write('project/docs/roadmap/KI-TOOL-KI-CLI-003-owned.md', item({ owner: 'x' }))
+    await box.project.write('project/docs/roadmap/items/KI-TOOL-KI-CLI-003-owned.md', item({ owner: 'x' }))
     const strict = await box.run('ki repo --repo project roadmap list')
     expect(strict.exitCode).toBe(1)
-    expect(strict.output).toContain('has unsupported or repeated field owner')
-    expect(strict.output).not.toContain('unknown field owner')
+    expect(strict.output).toContain('has unsupported or repeated field ki-owner')
+    expect(strict.output).not.toContain('unknown field ki-owner')
   })
 
-  test('pins the KB Streams known fields to the backpack Streams checker', async () => {
+  test('names retired field forms in a record rather than reading them', async () => {
+    const box = await sandbox()
+    await box.project.write('knowledge/.ki.toml', knowledgeBaseConfiguration())
+    await box.project.write(
+      'knowledge/docs/roadmap/items/KBS-001-unprefixed.md',
+      '---\nid: KBS-001\ntitle: Unprefixed\nstatus: triage\nblocks: []\nblocked_by: []\nbaseline_ref: null\ncreated_at: 2026-09-01T00:00:00Z\nupdated_at: 2026-09-01T00:00:00Z\nnote_type: roadmap\ntags: [roadmap]\n---\n'
+    )
+    await box.project.write(
+      'knowledge/docs/roadmap/items/KBS-002-snake.md',
+      item({ id: 'KBS-002', created_at: undefined, 'ki-created_at': '2026-09-01T00:00:00Z' })
+    )
+
+    const result = await box.run('ki repo --repo knowledge roadmap list')
+
+    expect(result.exitCode).toBe(1)
+    expect(result.output).toContain(
+      'work item KBS-001-unprefixed.md uses retired field names id, title, status, blocks, blocked_by, baseline_ref, created_at, updated_at, note_type; fields are ki- and kebab case, as ki-id, ki-title, ki-status, ki-blocks, ki-blocked-by, ki-baseline-ref, ki-created-at, ki-updated-at, ki-note-type'
+    )
+    expect(result.output).toContain(
+      'work item KBS-002-snake.md uses retired field names ki-created_at; fields are ki- and kebab case, as ki-created-at'
+    )
+  })
+
+  test('pins the Knowledge Base record known fields to the backpack roadmap checker', async () => {
     // Mirrors RECORD_FIELDS plus KB_NOTE_FIELDS in ki-agent-backpack
     // skills/work/ki-work-roadmap/scripts/rubric/contexts/kb-roadmap.ts, where ki-repo-kb-streams' record checks
-    // went under KB-FOLD b.
+    // went under KB-FOLD b, each written in its ki- kebab form under Repository shapes (11) (FM-PREFIX,
+    // FIELD-CASE a, FIELD-VOCAB b), and Obsidian's fields, which keep their names (OUTSIDE-FIELDS a).
     // A change to either list needs the matching change on the other side.
     const known = [
       'id',
@@ -382,20 +506,24 @@ describe('[ki repo roadmap]', () => {
       'updated',
       'reviewed',
       'created',
+      'author',
       'tags',
-      'author'
+      'aliases',
+      'cssclasses'
     ]
     const box = await sandbox()
     await box.project.write('knowledge/.ki.toml', knowledgeBaseConfiguration())
     for (const [index, field] of [...known, 'owner'].entries()) {
       const id = `KBS-${String(index + 1).padStart(3, '0')}`
-      await box.project.write(`knowledge/Streams/Roadmap/${id}-probe.md`, item({ id, [field]: 'probe' }))
+      await box.project.write(`knowledge/docs/roadmap/items/${id}-probe.md`, item({ id, [field]: 'probe' }))
     }
 
     const result = await box.run('ki repo --repo knowledge roadmap list --format json')
 
     // A known field may fail its own validation, but only the field outside the set is unknown.
-    expect(JSON.parse(result.output).repositories[0].warnings).toEqual(['KBS-033-probe.md: unknown field owner'])
+    expect(JSON.parse(result.output).repositories[0].warnings).toEqual([
+      `KBS-${String(known.length + 1).padStart(3, '0')}-probe.md: unknown field ki-owner`
+    ])
   })
 
   test('resolves roadmaps only from the declared work adapter and its adapter table', async () => {
@@ -403,18 +531,18 @@ describe('[ki repo roadmap]', () => {
     const project =
       '[repo]\nbackpacks = ["example/backpack"]\n\n[skills.ki-repo-project]\n\n[skills.ki-repo]\nrepo_type = "project"\nprimary_shape = "ki-repo-project"\n'
     await box.project.write('undeclared/.ki.toml', project)
-    await box.project.write('undeclared/docs/roadmap/KI-TOOL-KI-CLI-003-done.md', item({ status: 'done' }))
+    await box.project.write('undeclared/docs/roadmap/items/KI-TOOL-KI-CLI-003-done.md', item({ status: 'done' }))
     await box.project.write(
       'remote/.ki.toml',
       `${project}\n[skills.ki-work]\nadapter = "linear"\n\n[skills.ki-work-linear]\n`
     )
-    await box.project.write('remote/docs/roadmap/KI-TOOL-KI-CLI-003-done.md', item({ status: 'done' }))
+    await box.project.write('remote/docs/roadmap/items/KI-TOOL-KI-CLI-003-done.md', item({ status: 'done' }))
     await box.project.write('untabled/.ki.toml', `${project}\n[skills.ki-work]\nadapter = "roadmap"\n`)
     await box.project.write('unknown/.ki.toml', `${project}\n[skills.ki-work]\nadapter = "jira"\n`)
     await box.project.write('retired/.ki.toml', `${project}\n[skills.ki-work]\nadapter = "github-issues"\n`)
     await box.project.write(
       'inapplicable/.ki.toml',
-      `${project}\n[skills.ki-work]\nadapter = "kb-streams"\n\n[skills.ki-work-roadmap]\n`
+      `${project}\n[skills.ki-work]\nadapter = "kb-streams"\n\n[skills.ki-work-kb-streams]\n`
     )
     const undeclared = await realpath(`${box.project.path}/undeclared`)
 
@@ -440,42 +568,45 @@ describe('[ki repo roadmap]', () => {
     expect(untabled.exitCode).toBe(1)
     expect(untabled.output).toContain('[skills.ki-work].adapter = "roadmap" requires [skills.ki-work-roadmap]')
     expect(unknown.exitCode).toBe(2)
-    expect(unknown.output).toContain('[skills.ki-work].adapter must be one of "roadmap", "kb-streams", "linear"\n')
+    expect(unknown.output).toContain('[skills.ki-work].adapter must be one of "roadmap", "linear"\n')
     expect(retired.exitCode).toBe(2)
     expect(retired.output).toContain(
       '[skills.ki-work].adapter = "github-issues" is no longer supported: ki-work-github-issues folded into ki-work-linear'
     )
     expect(inapplicable.exitCode).toBe(1)
     expect(inapplicable.output).toContain(
-      '[skills.ki-work].adapter = "kb-streams" does not apply to repo_type = "project"'
+      '[skills.ki-work].adapter = "kb-streams" is no longer supported: the Knowledge Base adapter gave way to the one roadmap adapter'
     )
-    await expect(box.project.read('undeclared/docs/roadmap/KI-TOOL-KI-CLI-003-done.md')).resolves.toContain(
+    await expect(box.project.read('undeclared/docs/roadmap/items/KI-TOOL-KI-CLI-003-done.md')).resolves.toContain(
       'status: done'
     )
-    await expect(box.project.read('remote/docs/roadmap/KI-TOOL-KI-CLI-003-done.md')).resolves.toContain('status: done')
+    await expect(box.project.read('remote/docs/roadmap/items/KI-TOOL-KI-CLI-003-done.md')).resolves.toContain(
+      'status: done'
+    )
   })
 
-  test('treats absent Knowledge Base roadmaps as empty but diagnoses malformed and misconfigured ones', async () => {
+  test('treats absent Knowledge Base roadmaps as empty but diagnoses malformed ones', async () => {
     const box = await sandbox()
     const configuration = knowledgeBaseConfiguration()
     await box.project.write('missing/.ki.toml', configuration)
-    await box.project.write('missing/docs/roadmap/KI-TOOL-KI-CLI-003-project-item.md', item())
+    await box.project.write('missing/Streams/Roadmap/KI-TOOL-KI-CLI-003-project-item.md', item())
     await box.project.write('malformed/.ki.toml', configuration)
-    await box.project.write('malformed/Streams/Roadmap/KBS-001-valid.md', item({ id: 'KBS-001', title: 'Valid' }))
-    await box.project.write('malformed/Streams/Roadmap/KBS-002-invalid.md', item({ id: 'KBS-002', status: 'closed' }))
-    await box.project.write('misconfigured/.ki.toml', configuration.replace('kb-streams', 'roadmap'))
-    await box.project.write('misconfigured/docs/roadmap/KI-TOOL-KI-CLI-003-project-item.md', item())
+    await box.project.write('malformed/docs/roadmap/items/KBS-001-valid.md', item({ id: 'KBS-001', title: 'Valid' }))
+    await box.project.write(
+      'malformed/docs/roadmap/items/KBS-002-invalid.md',
+      item({ id: 'KBS-002', status: 'closed' })
+    )
     await box.project.write('repeated/.ki.toml', configuration)
     await box.project.write(
-      'repeated/Streams/Roadmap/KBS-001-repeated.md',
+      'repeated/docs/roadmap/items/KBS-001-repeated.md',
       item({ id: 'KBS-001', ...knowledgeBaseMetadata }).replace(
         'title: Inspect governed work',
-        'title: Inspect governed work\ntitle: Repeated title'
+        'title: Inspect governed work\nki-title: Repeated title'
       )
     )
     await box.project.write('structured-common/.ki.toml', configuration)
     await box.project.write(
-      'structured-common/Streams/Roadmap/KBS-001-structured-common.md',
+      'structured-common/docs/roadmap/items/KBS-001-structured-common.md',
       item({ id: 'KBS-001', ...knowledgeBaseMetadata }).replace(
         'title: Inspect governed work',
         'title:\n  - Invalid common structure'
@@ -484,7 +615,6 @@ describe('[ki repo roadmap]', () => {
 
     const missing = await box.run('ki repo --repo missing roadmap list')
     const malformed = await box.run('ki repo --repo malformed roadmap list')
-    const misconfigured = await box.run('ki repo --repo misconfigured roadmap list')
     const repeated = await box.run('ki repo --repo repeated roadmap list')
     const structuredCommon = await box.run('ki repo --repo structured-common roadmap list')
 
@@ -493,10 +623,8 @@ describe('[ki repo roadmap]', () => {
     expect(missing.output).not.toContain('KI-TOOL-KI-CLI-003')
     expect(malformed.exitCode).toBe(1)
     expect(malformed.output).toContain('has an invalid lifecycle status')
-    expect(misconfigured.exitCode).toBe(1)
-    expect(misconfigured.output).toContain('[skills.ki-work].adapter = "roadmap" does not apply to repo_type = "kb"')
     expect(repeated.exitCode).toBe(1)
-    expect(repeated.output).toContain('has unsupported or repeated field title')
+    expect(repeated.output).toContain('has unsupported or repeated field ki-title')
     expect(structuredCommon.exitCode).toBe(1)
     expect(structuredCommon.output).toContain('frontmatter must contain simple key-value fields')
     await expect(box.project.read('malformed/docs/roadmap')).rejects.toThrow()
@@ -505,17 +633,17 @@ describe('[ki repo roadmap]', () => {
   test('promotes and prunes flat Knowledge Base work items without changing the ledger', async () => {
     const box = await sandbox()
     await box.project.write('knowledge/.ki.toml', knowledgeBaseConfiguration())
-    await box.project.write('knowledge/Streams/Roadmap/_ISSUES.md', 'last_id: 2\n')
+    await box.project.write('knowledge/docs/roadmap/items/_index.md', 'last_id: 2\n')
     await box.project.write(
-      'knowledge/Streams/Roadmap/KBS-001-next.md',
+      'knowledge/docs/roadmap/items/KBS-001-next.md',
       item({ id: 'KBS-001', ...knowledgeBaseMetadata })
     )
     await box.project.write(
-      'knowledge/Streams/Roadmap/KBS-002-done.md',
+      'knowledge/docs/roadmap/items/KBS-002-done.md',
       item({ id: 'KBS-002', title: 'Done item', status: 'done' })
     )
 
-    const before = await box.project.read('knowledge/Streams/Roadmap/KBS-001-next.md')
+    const before = await box.project.read('knowledge/docs/roadmap/items/KBS-001-next.md')
     expect(
       (
         await box.run('ki repo --repo knowledge roadmap promote KBS-001', {
@@ -524,13 +652,13 @@ describe('[ki repo roadmap]', () => {
       ).exitCode
     ).toBe(0)
     expect((await box.run('ki repo --repo knowledge roadmap prune --no-commit KBS-002')).exitCode).toBe(0)
-    await expect(box.project.read('knowledge/Streams/Roadmap/KBS-001-next.md')).resolves.toBe(
+    await expect(box.project.read('knowledge/docs/roadmap/items/KBS-001-next.md')).resolves.toBe(
       before
         .replace('horizon: next', 'horizon: now')
-        .replace('updated_at: 2026-09-01T00:00:00Z', 'updated_at: 2026-09-02T00:00:00Z')
+        .replace('ki-updated-at: 2026-09-01T00:00:00Z', 'ki-updated-at: 2026-09-02T00:00:00Z')
     )
-    await expect(box.project.read('knowledge/Streams/Roadmap/KBS-002-done.md')).rejects.toThrow()
-    await expect(box.project.read('knowledge/Streams/Roadmap/_ISSUES.md')).resolves.toBe('last_id: 2\n')
+    await expect(box.project.read('knowledge/docs/roadmap/items/KBS-002-done.md')).rejects.toThrow()
+    await expect(box.project.read('knowledge/docs/roadmap/items/_index.md')).resolves.toBe('last_id: 2\n')
     await expect(box.project.read('knowledge/docs/roadmap')).rejects.toThrow()
   })
 
@@ -540,9 +668,12 @@ describe('[ki repo roadmap]', () => {
       'repo/.ki.toml',
       '[repo]\nbackpacks = ["example/backpack"]\n\n[skills.ki-repo-project]\n\n[skills.ki-work]\nadapter = "roadmap"\n\n[skills.ki-work-roadmap]\n\n[skills.ki-repo]\nrepo_type = "project"\nprimary_shape = "ki-repo-project"\nrepository = "https://github.com/example/repo"\ncapital = "https://github.com/example/capital"\n'
     )
-    await box.project.write('repo/docs/roadmap/KI-TOOL-KI-CLI-003-inspect.md', item({ blocked_by: '[KI-OTHER-999]' }))
     await box.project.write(
-      'repo/docs/roadmap/KI-TOOL-KI-CLI-010-cleanup.md',
+      'repo/docs/roadmap/items/KI-TOOL-KI-CLI-003-inspect.md',
+      item({ blocked_by: '[KI-OTHER-999]' })
+    )
+    await box.project.write(
+      'repo/docs/roadmap/items/KI-TOOL-KI-CLI-010-cleanup.md',
       item({
         id: 'KI-TOOL-KI-CLI-010',
         title: 'Cleanup',
@@ -552,7 +683,7 @@ describe('[ki repo roadmap]', () => {
       })
     )
     await box.project.write(
-      'repo/docs/roadmap/KI-TOOL-KI-CLI-011-done.md',
+      'repo/docs/roadmap/items/KI-TOOL-KI-CLI-011-done.md',
       item({ id: 'KI-TOOL-KI-CLI-011', title: 'Done', status: 'done' })
     )
     const root = await realpath(`${box.project.path}/repo`)
@@ -571,7 +702,7 @@ describe('[ki repo roadmap]', () => {
 
     expect(text).toEqual({
       exitCode: 0,
-      output: `╭─ KI REPO ROADMAP\n│  ╰─ 📁 repo (${root})\n├─ roadmap (1)\n│  ╰─ next (1)\n│     ╰─ KI-TOOL-KI-CLI-003 [draft] Inspect governed work\n├─ gaps (2)\n│  ├─ ! KI-TOOL-KI-CLI-003: migration window: a record should declare size: s, m, l or xl\n│  ╰─ ! KI-TOOL-KI-CLI-003: assignee window: an open record should declare an assignee: owner, work/<id>, run/<name>, person/<handle> or repo/<name>\n╰─ summary: ITEMS=1 NOW=0 NOT_DONE=1 DONE=0 GAPS=1\n`
+      output: `╭─ KI REPO ROADMAP\n│  ╰─ 📁 repo (${root})\n├─ roadmap (1)\n│  ╰─ next (1)\n│     ╰─ KI-TOOL-KI-CLI-003 [draft] Inspect governed work\n├─ gaps (2)\n│  ├─ ! KI-TOOL-KI-CLI-003: migration window: a record should declare ki-size: s, m, l or xl\n│  ╰─ ! KI-TOOL-KI-CLI-003: assignee window: an open record should declare ki-assignee: owner, work/<id>, run/<name>, person/<handle> or repo/<name>\n╰─ summary: ITEMS=1 NOW=0 NOT_DONE=1 DONE=0 GAPS=1\n`
     })
     expect(accepted.output).toContain('KI-TOOL-KI-CLI-010 [awaiting-review] Cleanup')
     expect(accepted.output).toContain('summary: ITEMS=1 NOW=0 NOT_DONE=1 DONE=0')
@@ -614,14 +745,14 @@ describe('[ki repo roadmap]', () => {
           assignee: null,
           legacy: [],
           gaps: [
-            'migration window: a record should declare size: s, m, l or xl',
-            'assignee window: an open record should declare an assignee: owner, work/<id>, run/<name>, person/<handle> or repo/<name>'
+            'migration window: a record should declare ki-size: s, m, l or xl',
+            'assignee window: an open record should declare ki-assignee: owner, work/<id>, run/<name>, person/<handle> or repo/<name>'
           ],
           blocks: [],
           blockedBy: ['KI-OTHER-999'],
           createdAt: '2026-09-01T00:00:00Z',
           updatedAt: '2026-09-01T00:00:00Z',
-          record: 'https://github.com/example/repo/blob/HEAD/docs/roadmap/KI-TOOL-KI-CLI-003-inspect.md'
+          record: 'https://github.com/example/repo/blob/HEAD/docs/roadmap/items/KI-TOOL-KI-CLI-003-inspect.md'
         }
       ])
     })
@@ -638,8 +769,8 @@ describe('[ki repo roadmap]', () => {
       'repo/.ki.toml',
       '[repo]\nbackpacks = ["example/backpack"]\n\n[skills.ki-repo-project]\n\n[skills.ki-work]\nadapter = "roadmap"\n\n[skills.ki-work-roadmap]\n\n[skills.ki-repo]\nrepo_type = "project"\nprimary_shape = "ki-repo-project"\n'
     )
-    await box.project.write('repo/docs/roadmap/_ISSUES.md', 'last_id: 3\n')
-    await box.project.write('repo/docs/roadmap/KI-TOOL-KI-CLI-003-inspect.md', item())
+    await box.project.write('repo/docs/roadmap/_index.md', '---\nki-areas: { CLI: 3 }\n---\n')
+    await box.project.write('repo/docs/roadmap/items/KI-TOOL-KI-CLI-003-inspect.md', item())
 
     const result = await box.run('ki repo --repo repo roadmap list')
 
@@ -654,9 +785,9 @@ describe('[ki repo roadmap]', () => {
       'repo/.ki.toml',
       '[repo]\nbackpacks = ["example/backpack"]\n\n[skills.ki-repo-project]\n\n[skills.ki-work]\nadapter = "roadmap"\n\n[skills.ki-work-roadmap]\n\n[skills.ki-repo]\nrepo_type = "project"\nprimary_shape = "ki-repo-project"\n'
     )
-    await box.project.write('repo/docs/roadmap/_index.md', '---\nareas: { CLI: 3 }\n---\n')
+    await box.project.write('repo/docs/roadmap/_index.md', '---\nki-areas: { CLI: 3 }\n---\n')
     await box.project.write(
-      'repo/docs/roadmap/KI-TOOL-KI-CLI-003-inspect.md',
+      'repo/docs/roadmap/items/KI-TOOL-KI-CLI-003-inspect.md',
       item({ 'ki-document-type': 'roadmap-record@2026-11-01' })
     )
 
@@ -666,7 +797,7 @@ describe('[ki repo roadmap]', () => {
     expect(result.output).toContain('roadmap (1)')
     expect(result.output).toContain('KI-TOOL-KI-CLI-003 [draft] Inspect governed work')
 
-    await box.project.write('repo/docs/roadmap/KI-TOOL-KI-CLI-003-inspect.md', item({ 'ki-document-type': '' }))
+    await box.project.write('repo/docs/roadmap/items/KI-TOOL-KI-CLI-003-inspect.md', item({ 'ki-document-type': '' }))
     const empty = await box.run('ki repo --repo repo roadmap list')
     expect(empty.exitCode).not.toBe(0)
     expect(empty.output).toContain('ki-document-type must name a document type')
@@ -678,13 +809,13 @@ describe('[ki repo roadmap]', () => {
       'first/.ki.toml',
       '[repo]\nbackpacks = ["example/backpack"]\n\n[skills.ki-repo-project]\n\n[skills.ki-work]\nadapter = "roadmap"\n\n[skills.ki-work-roadmap]\n\n[skills.ki-repo]\nrepo_type = "project"\nprimary_shape = "ki-repo-project"\nrepository = "https://github.com/example/first"\n'
     )
-    await box.project.write('first/docs/roadmap/KI-TOOL-KI-CLI-003-now.md', item({ horizon: 'now' }))
+    await box.project.write('first/docs/roadmap/items/KI-TOOL-KI-CLI-003-now.md', item({ horizon: 'now' }))
     await box.project.write(
       'second/.ki.toml',
       '[repo]\nbackpacks = ["example/backpack"]\n\n[skills.ki-repo-project]\n\n[skills.ki-work]\nadapter = "roadmap"\n\n[skills.ki-work-roadmap]\n\n[skills.ki-repo]\nrepo_type = "project"\nprimary_shape = "ki-repo-project"\nrepository = "https://github.com/example/second"\n'
     )
     await box.project.write(
-      'second/docs/roadmap/KI-TOOL-KI-CLI-004-next.md',
+      'second/docs/roadmap/items/KI-TOOL-KI-CLI-004-next.md',
       item({ id: 'KI-TOOL-KI-CLI-004', title: 'Next work' })
     )
     await box.project.write(
@@ -737,7 +868,7 @@ describe('[ki repo roadmap]', () => {
         expect.objectContaining({
           identity: 'example/second',
           id: 'KI-TOOL-KI-CLI-004',
-          record: 'https://github.com/example/second/blob/HEAD/docs/roadmap/KI-TOOL-KI-CLI-004-next.md'
+          record: 'https://github.com/example/second/blob/HEAD/docs/roadmap/items/KI-TOOL-KI-CLI-004-next.md'
         })
       ]
     })
@@ -750,11 +881,11 @@ describe('[ki repo roadmap]', () => {
       'file/.ki.toml',
       '[repo]\nbackpacks = ["example/backpack"]\n\n[skills.ki-repo-project]\n\n[skills.ki-work]\nadapter = "roadmap"\n\n[skills.ki-work-roadmap]\n\n[skills.ki-repo]\nrepo_type = "project"\nprimary_shape = "ki-repo-project"\nrepository = "https://github.com/example/file"\n'
     )
-    await box.project.write('file/docs/roadmap', 'not a directory\n')
+    await box.project.write('file/docs/roadmap/items', 'not a directory\n')
     await box.project.write('unreadable/.ki.toml', knowledgeBaseConfiguration())
     await box.project.write('unidentified/.ki.toml', 'not = [valid toml\n')
     const unreadable = await box.project.mkdir('unreadable')
-    roadmapStatFailure.path = `${unreadable}/Streams/Roadmap`
+    roadmapStatFailure.path = `${unreadable}/docs/roadmap/items`
 
     const result = await box.run('ki repo --repo file --repo unreadable roadmap list --aggregate')
     const json = await box.run(
@@ -802,7 +933,7 @@ describe('[ki repo roadmap]', () => {
       '[repo]\nbackpacks = ["example/backpack"]\n\n[skills.ki-repo-project]\n\n[skills.ki-work]\nadapter = "roadmap"\n\n[skills.ki-work-roadmap]\n\n[skills.ki-repo]\nrepo_type = "project"\nprimary_shape = "ki-repo-project"\n'
     )
     await box.project.write(
-      'valid/docs/roadmap/KI-TOOL-KI-CLI-003-inspect.md',
+      'valid/docs/roadmap/items/KI-TOOL-KI-CLI-003-inspect.md',
       item({ blocks: '[KI-TOOL-KI-CLI-010]', transferred_from: 'example/source' })
     )
     await box.project.write(
@@ -813,15 +944,18 @@ describe('[ki repo roadmap]', () => {
       'invalid-status/.ki.toml',
       '[repo]\nbackpacks = ["example/backpack"]\n\n[skills.ki-repo-project]\n\n[skills.ki-work]\nadapter = "roadmap"\n\n[skills.ki-work-roadmap]\n\n[skills.ki-repo]\nrepo_type = "project"\nprimary_shape = "ki-repo-project"\n'
     )
-    await box.project.write('invalid-status/docs/roadmap/KI-TOOL-KI-CLI-003-inspect.md', item({ status: 'closed' }))
+    await box.project.write(
+      'invalid-status/docs/roadmap/items/KI-TOOL-KI-CLI-003-inspect.md',
+      item({ status: 'closed' })
+    )
     await box.project.write(
       'unsafe/.ki.toml',
       '[repo]\nbackpacks = ["example/backpack"]\n\n[skills.ki-repo-project]\n\n[skills.ki-work]\nadapter = "roadmap"\n\n[skills.ki-work-roadmap]\n\n[skills.ki-repo]\nrepo_type = "project"\nprimary_shape = "ki-repo-project"\nrepository = "https://github.com/example/unsafe"\n'
     )
-    await box.project.write('unsafe/docs/roadmap/target.md', item())
+    await box.project.write('unsafe/docs/roadmap/items/target.md', item())
     await symlink(
-      `${box.project.path}/unsafe/docs/roadmap/target.md`,
-      `${box.project.path}/unsafe/docs/roadmap/KI-TOOL-KI-CLI-003-inspect.md`
+      `${box.project.path}/unsafe/docs/roadmap/items/target.md`,
+      `${box.project.path}/unsafe/docs/roadmap/items/KI-TOOL-KI-CLI-003-inspect.md`
     )
     const valid = await realpath(`${box.project.path}/valid`)
     const missing = await realpath(`${box.project.path}/missing`)
@@ -849,7 +983,7 @@ describe('[ki repo roadmap]', () => {
       `│  ╰─ 📁 valid (${valid})\n├─ roadmap (1)\n│  ╰─ next (1)\n│     ╰─ KI-TOOL-KI-CLI-003 [draft] Inspect governed work`
     )
     expect(result.output).toContain(`│  ╰─ ○ no roadmap`)
-    expect(result.output).not.toContain(`repository ${missing} has no physical docs/roadmap directory`)
+    expect(result.output).not.toContain(`repository ${missing} has no physical docs/roadmap/items directory`)
     expect(result.output).toContain(`│  ╰─ ❌ work item KI-TOOL-KI-CLI-003-inspect.md has an invalid lifecycle status`)
     expect(result.output).toContain(
       `├─ roadmap (0)\n│  ├─ ❌ work item KI-TOOL-KI-CLI-003-inspect.md must be a regular file\n│  ╰─ ❌ work item target.md must use a matching work-item identifier`
@@ -866,18 +1000,21 @@ describe('[ki repo roadmap]', () => {
     const project =
       '[repo]\nbackpacks = ["example/backpack"]\n\n[skills.ki-repo-project]\n\n[skills.ki-work]\nadapter = "roadmap"\n\n[skills.ki-work-roadmap]\n\n[skills.ki-repo]\nrepo_type = "project"\nprimary_shape = "ki-repo-project"\n'
     await box.project.write('project/.ki.toml', project)
-    await box.project.write('project/docs/roadmap/_ISSUES.md', 'last_id: 4\n')
-    await box.project.write('project/docs/roadmap/KI-TOOL-KI-CLI-003-first.md', item())
-    await box.project.write('project/docs/roadmap/KI-TOOL-KI-CLI-003-second.md', item({ title: 'Duplicate item' }))
-    await box.project.write('project/docs/roadmap/KI-TOOL-KI-CLI-003-third.md', item({ title: 'Third holder' }))
-    await box.project.write('project/docs/roadmap/KI-TOOL-KI-CLI-004-bare.md', '# No frontmatter\n')
+    await box.project.write('project/docs/roadmap/_index.md', '---\nki-areas: { CLI: 4 }\n---\n')
+    await box.project.write('project/docs/roadmap/items/KI-TOOL-KI-CLI-003-first.md', item())
+    await box.project.write(
+      'project/docs/roadmap/items/KI-TOOL-KI-CLI-003-second.md',
+      item({ title: 'Duplicate item' })
+    )
+    await box.project.write('project/docs/roadmap/items/KI-TOOL-KI-CLI-003-third.md', item({ title: 'Third holder' }))
+    await box.project.write('project/docs/roadmap/items/KI-TOOL-KI-CLI-004-bare.md', '# No frontmatter\n')
     await box.project.write('knowledge/.ki.toml', knowledgeBaseConfiguration())
-    await box.project.write('knowledge/Streams/Roadmap/_ISSUES.md', 'last_id: 3\n')
-    await box.project.write('knowledge/Streams/Roadmap/Roadmap.md', '---\nnote_type: index\n---\n\n# Roadmap\n')
-    await box.project.write('knowledge/Streams/Roadmap/KBS-001-valid.md', item({ id: 'KBS-001' }))
-    await box.project.write('knowledge/Streams/Roadmap/KBS-002-first.md', item({ id: 'KBS-002' }))
-    await box.project.write('knowledge/Streams/Roadmap/KBS-002-second.md', item({ id: 'KBS-002' }))
-    await box.project.write('knowledge/Streams/Roadmap/KBS-003-bare.md', '# No frontmatter\n')
+    await box.project.write('knowledge/docs/roadmap/items/_index.md', 'last_id: 3\n')
+    await box.project.write('knowledge/docs/roadmap/items/Roadmap.md', '---\nnote_type: index\n---\n\n# Roadmap\n')
+    await box.project.write('knowledge/docs/roadmap/items/KBS-001-valid.md', item({ id: 'KBS-001' }))
+    await box.project.write('knowledge/docs/roadmap/items/KBS-002-first.md', item({ id: 'KBS-002' }))
+    await box.project.write('knowledge/docs/roadmap/items/KBS-002-second.md', item({ id: 'KBS-002' }))
+    await box.project.write('knowledge/docs/roadmap/items/KBS-003-bare.md', '# No frontmatter\n')
 
     const list = await box.run('ki repo --repo project --repo knowledge roadmap list')
     const summary = await box.run('ki repo --repo project --repo knowledge roadmap summary')
@@ -893,18 +1030,18 @@ describe('[ki repo roadmap]', () => {
       expect(result.output).toContain('work item KBS-002-second.md shares identifier KBS-002 with KBS-002-first.md')
       expect(result.output).toContain('work item KI-TOOL-KI-CLI-004-bare.md must declare canonical frontmatter')
       expect(result.output).toContain('work item KBS-003-bare.md must declare canonical frontmatter')
-      expect(result.output).not.toContain('_ISSUES.md')
-      expect(result.output).not.toContain('Roadmap.md')
+      expect(result.output).not.toContain('work item _index.md')
+      expect(result.output).not.toContain('work item Roadmap.md')
     }
     expect(list.output).toContain('├─ roadmap (0)')
     expect(list.output).toContain('├─ roadmap (1)')
     expect(list.output).not.toContain('Duplicate item')
 
-    await box.project.write('project/docs/roadmap/KI-TOOL-KI-CLI-004-bare.md', item({ id: 'KI-TOOL-KI-CLI-004' }))
-    await rm(`${box.project.path}/project/docs/roadmap/KI-TOOL-KI-CLI-003-second.md`)
-    await rm(`${box.project.path}/project/docs/roadmap/KI-TOOL-KI-CLI-003-third.md`)
-    await box.project.write('knowledge/Streams/Roadmap/KBS-003-bare.md', item({ id: 'KBS-003' }))
-    await rm(`${box.project.path}/knowledge/Streams/Roadmap/KBS-002-second.md`)
+    await box.project.write('project/docs/roadmap/items/KI-TOOL-KI-CLI-004-bare.md', item({ id: 'KI-TOOL-KI-CLI-004' }))
+    await rm(`${box.project.path}/project/docs/roadmap/items/KI-TOOL-KI-CLI-003-second.md`)
+    await rm(`${box.project.path}/project/docs/roadmap/items/KI-TOOL-KI-CLI-003-third.md`)
+    await box.project.write('knowledge/docs/roadmap/items/KBS-003-bare.md', item({ id: 'KBS-003' }))
+    await rm(`${box.project.path}/knowledge/docs/roadmap/items/KBS-002-second.md`)
 
     for (const command of ['list', 'summary']) {
       const repaired = await box.run(`ki repo --repo project --repo knowledge roadmap ${command}`)
@@ -919,13 +1056,13 @@ describe('[ki repo roadmap]', () => {
       'repo/.ki.toml',
       '[repo]\nbackpacks = ["example/backpack"]\n\n[skills.ki-repo-project]\n\n[skills.ki-work]\nadapter = "roadmap"\n\n[skills.ki-work-roadmap]\n\n[skills.ki-repo]\nrepo_type = "project"\nprimary_shape = "ki-repo-project"\n'
     )
-    await box.project.write('repo/docs/roadmap/KI-TOOL-KI-CLI-003-inspect.md', item())
+    await box.project.write('repo/docs/roadmap/items/KI-TOOL-KI-CLI-003-inspect.md', item())
     await box.project.write(
-      'repo/docs/roadmap/KI-TOOL-KI-CLI-004-future.md',
+      'repo/docs/roadmap/items/KI-TOOL-KI-CLI-004-future.md',
       item({ id: 'KI-TOOL-KI-CLI-004', horizon: 'future' })
     )
     await box.project.write(
-      'repo/docs/roadmap/KI-TOOL-KI-CLI-005-candidate.md',
+      'repo/docs/roadmap/items/KI-TOOL-KI-CLI-005-candidate.md',
       item({ id: 'KI-TOOL-KI-CLI-005', candidate: 'true' })
     )
 
@@ -936,13 +1073,13 @@ describe('[ki repo roadmap]', () => {
     expect(result.output).toContain('roadmap (2)')
     expect(result.output).toContain('KI-TOOL-KI-CLI-003 [draft] Inspect governed work')
     expect(result.output).toContain('KI-TOOL-KI-CLI-004 [draft] Inspect governed work')
-    expect(result.output).toContain('KI-TOOL-KI-CLI-005-candidate.md has unsupported or repeated field candidate')
+    expect(result.output).toContain('KI-TOOL-KI-CLI-005-candidate.md has unsupported or repeated field ki-candidate')
     expect(result.output).toContain('summary: ITEMS=2 NOW=0 NOT_DONE=2 DONE=0')
     expect(aggregate.exitCode).toBe(1)
     expect(aggregate.output).toContain('KI-TOOL-KI-CLI-003 [draft] Inspect governed work')
     expect(aggregate.output).toContain('KI-TOOL-KI-CLI-004 [draft] Inspect governed work')
     expect(aggregate.output).toContain(
-      'repo: work item KI-TOOL-KI-CLI-005-candidate.md has unsupported or repeated field candidate'
+      'repo: work item KI-TOOL-KI-CLI-005-candidate.md has unsupported or repeated field ki-candidate'
     )
   })
 
@@ -968,7 +1105,7 @@ describe('[ki repo roadmap]', () => {
       { id: 'KI-TOOL-KI-CLI-009', title: 'Done', horizon: undefined, status: 'done' },
       { id: 'KI-TOOL-KI-CLI-010', title: 'Cancelled', horizon: undefined, status: 'cancelled', resolution: 'obsolete' }
     ]
-    for (const fields of items) await box.project.write(`repo/docs/roadmap/${fields['id']}-item.md`, item(fields))
+    for (const fields of items) await box.project.write(`repo/docs/roadmap/items/${fields['id']}-item.md`, item(fields))
 
     const result = await box.run('ki repo --repo repo roadmap list')
 
@@ -1024,7 +1161,7 @@ describe('[ki repo roadmap]', () => {
       { id: 'KI-TOOL-KI-CLI-007', title: 'Next high', priority: 'high', size: 'xl', assignee: 'run/roadmap-assignee' },
       { id: 'KI-TOOL-KI-CLI-008', title: 'Next unsized', priority: 'high', assignee: 'person/krisb' }
     ]
-    for (const fields of items) await box.project.write(`repo/docs/roadmap/${fields['id']}-item.md`, item(fields))
+    for (const fields of items) await box.project.write(`repo/docs/roadmap/items/${fields['id']}-item.md`, item(fields))
 
     const result = await box.run('ki repo --repo repo roadmap list')
     const json = await box.run('ki repo --repo repo roadmap list --format json')
@@ -1040,7 +1177,7 @@ describe('[ki repo roadmap]', () => {
       'KI-TOOL-KI-CLI-005 [draft] Next medium large · size l · owner',
       'KI-TOOL-KI-CLI-004 [draft] Next blocked high · high · size s · work/ki.sop.main',
       'gaps (1)',
-      '! KI-TOOL-KI-CLI-008: migration window: a record should declare size: s, m, l or xl'
+      '! KI-TOOL-KI-CLI-008: migration window: a record should declare ki-size: s, m, l or xl'
     ]
     let previous = -1
     for (const line of expectedOrder) {
@@ -1057,7 +1194,7 @@ describe('[ki repo roadmap]', () => {
     expect(parsed.items[5]).toMatchObject({
       priority: 'high',
       size: null,
-      gaps: ['migration window: a record should declare size: s, m, l or xl']
+      gaps: ['migration window: a record should declare ki-size: s, m, l or xl']
     })
   })
 
@@ -1067,17 +1204,17 @@ describe('[ki repo roadmap]', () => {
       'repo/.ki.toml',
       '[repo]\nbackpacks = ["example/backpack"]\n\n[skills.ki-repo-project]\n\n[skills.ki-work]\nadapter = "roadmap"\n\n[skills.ki-work-roadmap]\n\n[skills.ki-repo]\nrepo_type = "project"\nprimary_shape = "ki-repo-project"\n'
     )
-    await box.project.write('repo/docs/roadmap/KI-TOOL-KI-CLI-003-item.md', item({ priority: '1', size: 's' }))
+    await box.project.write('repo/docs/roadmap/items/KI-TOOL-KI-CLI-003-item.md', item({ priority: '1', size: 's' }))
     await box.project.write(
-      'repo/docs/roadmap/KI-TOOL-KI-CLI-004-item.md',
+      'repo/docs/roadmap/items/KI-TOOL-KI-CLI-004-item.md',
       item({ id: 'KI-TOOL-KI-CLI-004', size: 'huge' })
     )
     await box.project.write(
-      'repo/docs/roadmap/KI-TOOL-KI-CLI-005-item.md',
+      'repo/docs/roadmap/items/KI-TOOL-KI-CLI-005-item.md',
       item({ id: 'KI-TOOL-KI-CLI-005', status: 'ready', size: 'xl' })
     )
     await box.project.write(
-      'repo/docs/roadmap/KI-TOOL-KI-CLI-006-item.md',
+      'repo/docs/roadmap/items/KI-TOOL-KI-CLI-006-item.md',
       item({ id: 'KI-TOOL-KI-CLI-006', status: 'in-progress', size: 'xl' })
     )
 
@@ -1086,8 +1223,8 @@ describe('[ki repo roadmap]', () => {
     expect(result.exitCode).toBe(1)
     expect(result.output).toContain('roadmap (1)')
     expect(result.output).toContain('KI-TOOL-KI-CLI-006 [in-progress] Inspect governed work · size xl · legacy')
-    expect(result.output).toContain('work item KI-TOOL-KI-CLI-003-item.md priority must be high, medium or low')
-    expect(result.output).toContain('work item KI-TOOL-KI-CLI-004-item.md size must be s, m, l or xl')
+    expect(result.output).toContain('work item KI-TOOL-KI-CLI-003-item.md ki-priority must be high, medium or low')
+    expect(result.output).toContain('work item KI-TOOL-KI-CLI-004-item.md ki-size must be s, m, l or xl')
     expect(result.output).toContain(
       'work item KI-TOOL-KI-CLI-005-item.md a ready record must not be size xl; split it before Ready'
     )
@@ -1109,7 +1246,7 @@ describe('[ki repo roadmap]', () => {
       { id: 'KI-TOOL-KI-CLI-009', horizon: undefined, status: 'done', kind: undefined },
       { id: 'KI-TOOL-KI-CLI-010', horizon: undefined, status: 'cancelled', resolution: 'obsolete' }
     ]
-    for (const fields of items) await box.project.write(`repo/docs/roadmap/${fields['id']}-item.md`, item(fields))
+    for (const fields of items) await box.project.write(`repo/docs/roadmap/items/${fields['id']}-item.md`, item(fields))
 
     const result = await box.run('ki repo --repo repo roadmap list')
     const summary = await box.run('ki repo --repo repo roadmap summary')
@@ -1117,21 +1254,21 @@ describe('[ki repo roadmap]', () => {
 
     expect(result.exitCode).toBe(0)
     expect(result.output).toContain('gaps (6)')
-    expect(result.output).toContain('! KI-TOOL-KI-CLI-003: migration window: an adopted record should declare kind')
+    expect(result.output).toContain('! KI-TOOL-KI-CLI-003: migration window: an adopted record should declare ki-kind')
     expect(result.output).toContain(
-      '! KI-TOOL-KI-CLI-004: migration window: initiative is retired; name the theme in theme'
+      '! KI-TOOL-KI-CLI-004: migration window: ki-initiative is retired; name the theme in ki-theme'
     )
     expect(result.output).toContain(
       '! KI-TOOL-KI-CLI-005: migration window: the theme comes from the project; do not name it beside the project'
     )
     expect(result.output).toContain(
-      '! KI-TOOL-KI-CLI-006: migration window: purpose adoption is retired; use capability or upkeep'
+      '! KI-TOOL-KI-CLI-006: migration window: ki-purpose adoption is retired; use capability or upkeep'
     )
     expect(result.output).toContain(
       "! KI-TOOL-KI-CLI-007: retired: horizon 'waiting-for'; use horizon hold with a hold mapping"
     )
     expect(result.output).toContain(
-      '! KI-TOOL-KI-CLI-008: migration window: a record should declare size: s, m, l or xl'
+      '! KI-TOOL-KI-CLI-008: migration window: a record should declare ki-size: s, m, l or xl'
     )
     expect(result.output).not.toMatch(/! KI-TOOL-KI-CLI-00(8: .*kind|9)|! KI-TOOL-KI-CLI-010/)
     expect(result.output).toContain(' GAPS=6\n')
@@ -1151,7 +1288,7 @@ describe('[ki repo roadmap]', () => {
       { id: 'KI-TOOL-KI-CLI-005', title: 'Unassigned work', size: 's' },
       { id: 'KI-TOOL-KI-CLI-006', title: 'Closed work', horizon: undefined, status: 'done' }
     ]
-    for (const fields of items) await box.project.write(`repo/docs/roadmap/${fields['id']}-item.md`, item(fields))
+    for (const fields of items) await box.project.write(`repo/docs/roadmap/items/${fields['id']}-item.md`, item(fields))
 
     const all = await box.run('ki repo --repo repo roadmap list')
     const held = await box.run('ki repo --repo repo roadmap list --assignee work/personal.reg.household-terra')
@@ -1164,7 +1301,7 @@ describe('[ki repo roadmap]', () => {
     expect(all.output).toContain('KI-TOOL-KI-CLI-004 [draft] Package work · size s · work/personal.reg.household-terra')
     expect(all.output).toContain('gaps (1)')
     expect(all.output).toContain(
-      '! KI-TOOL-KI-CLI-005: assignee window: an open record should declare an assignee: owner, work/<id>, run/<name>, person/<handle> or repo/<name>'
+      '! KI-TOOL-KI-CLI-005: assignee window: an open record should declare ki-assignee: owner, work/<id>, run/<name>, person/<handle> or repo/<name>'
     )
     expect(all.output).not.toMatch(/! KI-TOOL-KI-CLI-006/)
     expect(held.output).toContain('KI-TOOL-KI-CLI-004')
@@ -1187,13 +1324,13 @@ describe('[ki repo roadmap]', () => {
       'repo/.ki.toml',
       '[repo]\nbackpacks = ["example/backpack"]\n\n[skills.ki-repo-project]\n\n[skills.ki-work]\nadapter = "roadmap"\n\n[skills.ki-work-roadmap]\n\n[skills.ki-repo]\nrepo_type = "project"\nprimary_shape = "ki-repo-project"\n'
     )
-    await box.project.write('repo/docs/roadmap/KI-TOOL-KI-CLI-003-item.md', item({ size: 's', assignee: 'Kris' }))
+    await box.project.write('repo/docs/roadmap/items/KI-TOOL-KI-CLI-003-item.md', item({ size: 's', assignee: 'Kris' }))
 
     const result = await box.run('ki repo --repo repo roadmap list')
 
     expect(result.exitCode).toBe(1)
     expect(result.output).toContain(
-      'work item KI-TOOL-KI-CLI-003-item.md assignee must be owner, work/<id>, run/<name>, person/<handle> or repo/<name>'
+      'work item KI-TOOL-KI-CLI-003-item.md ki-assignee must be owner, work/<id>, run/<name>, person/<handle> or repo/<name>'
     )
   })
 
@@ -1202,32 +1339,36 @@ describe('[ki repo roadmap]', () => {
     const cases = [
       ['absent.md', 'no frontmatter\n', 'must declare canonical frontmatter'],
       ['invalid.md', '---\nwrong\n---\n', 'frontmatter must contain simple key-value fields'],
-      ['missing.md', '---\nid: KI-TOOL-KI-CLI-003\n---\n', 'must declare title'],
-      ['extra.md', item({ extra: 'field' }), 'has unsupported or repeated field extra'],
+      ['missing.md', '---\nki-id: KI-TOOL-KI-CLI-003\n---\n', 'must declare ki-title'],
+      ['extra.md', item({ extra: 'field' }), 'has unsupported or repeated field ki-extra'],
       [
         'repeated.md',
-        item().replace('title: Inspect governed work', 'title: Inspect governed work\ntitle: Repeated title'),
-        'has unsupported or repeated field title'
+        item().replace('title: Inspect governed work', 'title: Inspect governed work\nki-title: Repeated title'),
+        'has unsupported or repeated field ki-title'
       ],
       ['id.md', item({ id: 'wrong' }), 'must use a matching work-item identifier'],
-      ['KI-TOOL-KI-CLI-003-invalid.md', item({ theme: 'Wrong' }), 'theme must be a lowercase kebab-case slug'],
+      ['KI-TOOL-KI-CLI-003-invalid.md', item({ theme: 'Wrong' }), 'ki-theme must be a lowercase kebab-case slug'],
       [
         'KI-TOOL-KI-CLI-003-baseline.md',
         item({ baseline_ref: 'wrong' }),
-        'baseline_ref must be null or a full commit ID'
+        'ki-baseline-ref must be null or a full commit ID'
       ],
-      ['KI-TOOL-KI-CLI-003-candidate.md', item({ candidate: 'true' }), 'has unsupported or repeated field candidate'],
+      [
+        'KI-TOOL-KI-CLI-003-candidate.md',
+        item({ candidate: 'true' }),
+        'has unsupported or repeated field ki-candidate'
+      ],
       [
         'KI-TOOL-KI-CLI-003-housekeeping.md',
-        item({ 'housekeeping-template': 'HK-001' }),
-        'has unsupported or repeated field housekeeping-template'
+        item({ 'ki-housekeeping_template': 'HK-001' }),
+        'uses retired field names ki-housekeeping_template; fields are ki- and kebab case, as ki-housekeeping-template'
       ],
       [
         'KI-TOOL-KI-CLI-003-scheduled.md',
-        item({ 'scheduled-for': '2026-08-09' }),
-        'has unsupported or repeated field scheduled-for'
+        item({ 'ki-scheduled_for': '2026-08-09' }),
+        'uses retired field names ki-scheduled_for; fields are ki- and kebab case, as ki-scheduled-for'
       ],
-      ['KI-TOOL-KI-CLI-003-list.md', item({ blocks: '[wrong]' }), 'blocks must be an identifier array']
+      ['KI-TOOL-KI-CLI-003-list.md', item({ blocks: '[wrong]' }), 'ki-blocks must be an identifier array']
     ] as const
     for (const [index, [name, contents, message]] of cases.entries()) {
       const repository = `repo-${index}`
@@ -1235,9 +1376,9 @@ describe('[ki repo roadmap]', () => {
         `${repository}/.ki.toml`,
         '[repo]\nbackpacks = ["example/backpack"]\n\n[skills.ki-repo-project]\n\n[skills.ki-work]\nadapter = "roadmap"\n\n[skills.ki-work-roadmap]\n\n[skills.ki-repo]\nrepo_type = "project"\nprimary_shape = "ki-repo-project"\n'
       )
-      await box.project.write(`${repository}/docs/roadmap/${name}`, contents)
+      await box.project.write(`${repository}/docs/roadmap/items/${name}`, contents)
       const result = await box.run(`ki repo --repo ${repository} roadmap list`)
-      expect(result.exitCode).toBe(1)
+      expect(result.exitCode, name).toBe(1)
       expect(result.output).toContain(message)
     }
   })
@@ -1249,7 +1390,7 @@ describe('[ki repo roadmap]', () => {
       '[repo]\nbackpacks = ["example/backpack"]\n\n[skills.ki-repo-project]\n\n[skills.ki-work]\nadapter = "roadmap"\n\n[skills.ki-work-roadmap]\n\n[skills.ki-repo]\nrepo_type = "project"\nprimary_shape = "ki-repo-project"\n'
     )
     await box.project.write(
-      'repo/docs/roadmap/KI-TOOL-KI-CLI-003-inspect.md',
+      'repo/docs/roadmap/items/KI-TOOL-KI-CLI-003-inspect.md',
       item({ id: "'KI-TOOL-KI-CLI-003'", title: '"Inspect governed work"', theme: "'cli'" })
     )
 
@@ -1266,7 +1407,7 @@ describe('[ki repo roadmap]', () => {
       '[repo]\nbackpacks = ["example/backpack"]\n\n[skills.ki-repo-project]\n\n[skills.ki-work]\nadapter = "roadmap"\n\n[skills.ki-work-roadmap]\n\n[skills.ki-repo]\nrepo_type = "project"\nprimary_shape = "ki-repo-project"\n'
     )
     await box.project.write(
-      'repo/docs/roadmap/5GE-P2-HK-0017-inspect.md',
+      'repo/docs/roadmap/items/5GE-P2-HK-0017-inspect.md',
       item({ id: '5GE-P2-HK-0017', theme: 'housekeeping' })
     )
 
@@ -1283,7 +1424,7 @@ describe('[ki repo roadmap]', () => {
       '[repo]\nbackpacks = ["example/backpack"]\n\n[skills.ki-repo-project]\n\n[skills.ki-work]\nadapter = "roadmap"\n\n[skills.ki-work-roadmap]\n\n[skills.ki-repo]\nrepo_type = "project"\nprimary_shape = "ki-repo-project"\n'
     )
     await box.project.write(
-      'repo/docs/roadmap/KI-TOOL-KI-CLI-003-inspect.md',
+      'repo/docs/roadmap/items/KI-TOOL-KI-CLI-003-inspect.md',
       item({
         area: 'CLI',
         waiting_on_trades: '[TRD-12345678]',
@@ -1314,9 +1455,12 @@ describe('[ki repo roadmap]', () => {
     await box.project.write('knowledge/.ki.toml', knowledgeBaseConfiguration())
     const linked = item({ task_links: taskLinks })
     const kbLinked = item({ id: 'KBS-001', task_links: taskLinks, ...knowledgeBaseMetadata })
-    await box.project.write('project/docs/roadmap/KI-TOOL-KI-CLI-003-linked.md', linked)
-    await box.project.write('project/docs/roadmap/KI-TOOL-KI-CLI-004-unlinked.md', item({ id: 'KI-TOOL-KI-CLI-004' }))
-    await box.project.write('knowledge/Streams/Roadmap/KBS-001-linked.md', kbLinked)
+    await box.project.write('project/docs/roadmap/items/KI-TOOL-KI-CLI-003-linked.md', linked)
+    await box.project.write(
+      'project/docs/roadmap/items/KI-TOOL-KI-CLI-004-unlinked.md',
+      item({ id: 'KI-TOOL-KI-CLI-004' })
+    )
+    await box.project.write('knowledge/docs/roadmap/items/KBS-001-linked.md', kbLinked)
 
     const listed = await box.run('ki repo --repo project --repo knowledge roadmap list --format json')
     expect(listed.exitCode, listed.output).toBe(0)
@@ -1352,15 +1496,15 @@ describe('[ki repo roadmap]', () => {
     const now = () => Date.parse('2026-09-02T00:00:00Z')
     expect((await box.run('ki repo --repo project roadmap promote KI-TOOL-KI-CLI-003', { now })).exitCode).toBe(0)
     expect((await box.run('ki repo --repo knowledge roadmap promote KBS-001', { now })).exitCode).toBe(0)
-    expect(await box.project.read('project/docs/roadmap/KI-TOOL-KI-CLI-003-linked.md')).toBe(
+    expect(await box.project.read('project/docs/roadmap/items/KI-TOOL-KI-CLI-003-linked.md')).toBe(
       linked
         .replace('horizon: next', 'horizon: now')
-        .replace('updated_at: 2026-09-01T00:00:00Z', 'updated_at: 2026-09-02T00:00:00Z')
+        .replace('ki-updated-at: 2026-09-01T00:00:00Z', 'ki-updated-at: 2026-09-02T00:00:00Z')
     )
-    expect(await box.project.read('knowledge/Streams/Roadmap/KBS-001-linked.md')).toBe(
+    expect(await box.project.read('knowledge/docs/roadmap/items/KBS-001-linked.md')).toBe(
       kbLinked
         .replace('horizon: next', 'horizon: now')
-        .replace('updated_at: 2026-09-01T00:00:00Z', 'updated_at: 2026-09-02T00:00:00Z')
+        .replace('ki-updated-at: 2026-09-01T00:00:00Z', 'ki-updated-at: 2026-09-02T00:00:00Z')
     )
   })
 
@@ -1370,8 +1514,11 @@ describe('[ki repo roadmap]', () => {
       'repo/.ki.toml',
       '[repo]\nbackpacks = ["example/backpack"]\n\n[skills.ki-repo-project]\n\n[skills.ki-work]\nadapter = "roadmap"\n\n[skills.ki-work-roadmap]\n\n[skills.ki-repo]\nrepo_type = "project"\nprimary_shape = "ki-repo-project"\n'
     )
-    await box.project.write('repo/docs/roadmap/KI-TOOL-KI-CLI-003-linked.md', item({ task_links: taskLinks }))
-    await box.project.write('repo/docs/roadmap/KI-TOOL-KI-CLI-004-unlinked.md', item({ id: 'KI-TOOL-KI-CLI-004' }))
+    await box.project.write('repo/docs/roadmap/items/KI-TOOL-KI-CLI-003-linked.md', item({ task_links: taskLinks }))
+    await box.project.write(
+      'repo/docs/roadmap/items/KI-TOOL-KI-CLI-004-unlinked.md',
+      item({ id: 'KI-TOOL-KI-CLI-004' })
+    )
 
     for (const view of ['', '--aggregate']) {
       const compact = await box.run(`ki repo --repo repo roadmap list ${view}`)
@@ -1420,7 +1567,7 @@ describe('[ki repo roadmap]', () => {
       'repo/.ki.toml',
       '[repo]\nbackpacks = ["example/backpack"]\n\n[skills.ki-repo-project]\n\n[skills.ki-work]\nadapter = "roadmap"\n\n[skills.ki-work-roadmap]\n\n[skills.ki-repo]\nrepo_type = "project"\nprimary_shape = "ki-repo-project"\n'
     )
-    const record = 'repo/docs/roadmap/KI-TOOL-KI-CLI-003-linked.md'
+    const record = 'repo/docs/roadmap/items/KI-TOOL-KI-CLI-003-linked.md'
     const repeated = taskLinks.replace('7afd7214-386e-455f-83bd-6ac4c9f1bf7f', 'b76a4ec9-be48-4a3c-8568-7885b5e6789b')
     await box.project.write(record, item({ task_links: repeated }))
     expect((await box.run('ki repo --repo repo roadmap list')).output).toContain(' · PC:KIS-5 +1\n')
@@ -1464,7 +1611,7 @@ describe('[ki repo roadmap]', () => {
       first +
       reference.replaceAll('3100', '3200') +
       reference.replace('558dd49e-7615-409f-b7b2-7f19e22171d9', 'another-company')
-    await box.project.write('repo/docs/roadmap/KI-TOOL-KI-CLI-003-linked.md', item({ task_links: links }))
+    await box.project.write('repo/docs/roadmap/items/KI-TOOL-KI-CLI-003-linked.md', item({ task_links: links }))
     expect((await box.run('ki repo --repo repo roadmap list')).output).toContain(' · PC:KIS-5 +2\n')
     const expanded = await box.run('ki repo --repo repo roadmap list --links all')
     expect(expanded.output).toContain('authority: http://127.0.0.1:3200')
@@ -1478,7 +1625,7 @@ describe('[ki repo roadmap]', () => {
       'repo/.ki.toml',
       '[repo]\nbackpacks = ["example/backpack"]\n\n[skills.ki-repo-project]\n\n[skills.ki-work]\nadapter = "roadmap"\n\n[skills.ki-work-roadmap]\n\n[skills.ki-repo]\nrepo_type = "project"\nprimary_shape = "ki-repo-project"\n'
     )
-    await box.project.write('repo/docs/roadmap/KI-TOOL-KI-CLI-003-linked.md', item({ task_links: taskLinks }))
+    await box.project.write('repo/docs/roadmap/items/KI-TOOL-KI-CLI-003-linked.md', item({ task_links: taskLinks }))
     box.setEnv({ TERM: 'xterm', NO_COLOR: undefined })
     const terminal = await box.run('ki repo --repo repo roadmap list', { interactive: true })
     expect(terminal.output).toContain('Inspect governed work\u001b[2m · PC:KIS-5 +2\u001b[22m\n')
@@ -1494,7 +1641,7 @@ describe('[ki repo roadmap]', () => {
       'repo/.ki.toml',
       '[repo]\nbackpacks = ["example/backpack"]\n\n[skills.ki-repo-project]\n\n[skills.ki-work]\nadapter = "roadmap"\n\n[skills.ki-work-roadmap]\n\n[skills.ki-repo]\nrepo_type = "project"\nprimary_shape = "ki-repo-project"\n'
     )
-    const record = 'repo/docs/roadmap/KI-TOOL-KI-CLI-003-linked.md'
+    const record = 'repo/docs/roadmap/items/KI-TOOL-KI-CLI-003-linked.md'
     for (const relation of ['evaluation', 'implementation', 'review', 'integration', 'coordination', 'related']) {
       await box.project.write(
         record,
@@ -1593,7 +1740,7 @@ describe('[ki repo roadmap]', () => {
         ''
       ].join('\n')
     )
-    const record = 'repository/docs/roadmap/EXAMPLE-001-linked.md'
+    const record = 'repository/docs/roadmap/items/EXAMPLE-001-linked.md'
     await box.project.write(record, item({ id: 'EXAMPLE-001', status: 'ready', task_links: taskLinks }))
     const baseline = '1'.repeat(40)
     const resultCommit = '2'.repeat(40)
@@ -1602,7 +1749,7 @@ describe('[ki repo roadmap]', () => {
     box.setRunner(async (command, arguments_) => {
       if (command !== 'git') return { exitCode: 1, output: 'unexpected command' }
       if (arguments_[2] === 'cat-file' && arguments_[3] === '-e') return { exitCode: 0, output: '' }
-      if (arguments_[2] === 'ls-tree' && arguments_.at(-1) === `${evidenceCommit}:docs/roadmap`)
+      if (arguments_[2] === 'ls-tree' && arguments_.at(-1) === `${evidenceCommit}:docs/roadmap/items`)
         return { exitCode: 0, output: `100644 blob ${'a'.repeat(40)}\tEXAMPLE-001-linked.md\0` }
       if (arguments_[2] === 'cat-file' && arguments_[3] === 'blob') return { exitCode: 0, output: historical }
       return { exitCode: 1, output: 'unexpected git operation' }
@@ -1626,7 +1773,7 @@ describe('[ki repo roadmap]', () => {
     historical = historical.replace('relation: implementation', 'relation: active')
     const invalid = await box.run(close, { now })
     expect(invalid.exitCode).toBe(2)
-    expect(invalid.output).toContain('task_links reference has an unsupported relation')
+    expect(invalid.output).toContain('ki-task-links reference has an unsupported relation')
     historical = item({ id: 'EXAMPLE-001', status: 'awaiting-review', task_links: taskLinks })
     const valid = await box.run(close, { now })
     expect(valid.exitCode, valid.output).toBe(0)
@@ -1638,14 +1785,14 @@ describe('[ki repo roadmap]', () => {
       'first/.ki.toml',
       '[repo]\nbackpacks = ["example/backpack"]\n\n[skills.ki-repo-project]\n\n[skills.ki-work]\nadapter = "roadmap"\n\n[skills.ki-work-roadmap]\n\n[skills.ki-repo]\nrepo_type = "project"\nprimary_shape = "ki-repo-project"\n'
     )
-    await box.project.write('first/docs/roadmap/KI-TOOL-KI-CLI-003-done.md', item({ status: 'done' }))
-    await box.project.write('first/docs/roadmap/KI-TOOL-KI-CLI-004-draft.md', item({ id: 'KI-TOOL-KI-CLI-004' }))
+    await box.project.write('first/docs/roadmap/items/KI-TOOL-KI-CLI-003-done.md', item({ status: 'done' }))
+    await box.project.write('first/docs/roadmap/items/KI-TOOL-KI-CLI-004-draft.md', item({ id: 'KI-TOOL-KI-CLI-004' }))
     await box.project.write(
       'second/.ki.toml',
       '[repo]\nbackpacks = ["example/backpack"]\n\n[skills.ki-repo-project]\n\n[skills.ki-work]\nadapter = "roadmap"\n\n[skills.ki-work-roadmap]\n\n[skills.ki-repo]\nrepo_type = "project"\nprimary_shape = "ki-repo-project"\n'
     )
     await box.project.write(
-      'second/docs/roadmap/KI-TOOL-KI-CLI-005-done.md',
+      'second/docs/roadmap/items/KI-TOOL-KI-CLI-005-done.md',
       item({ id: 'KI-TOOL-KI-CLI-005', horizon: undefined, status: 'cancelled', resolution: 'obsolete' })
     )
     await box.project.write(
@@ -1707,14 +1854,16 @@ describe('[ki repo roadmap]', () => {
       exitCode: 0,
       output: `pruned ${second}: KI-TOOL-KI-CLI-005 [cancelled] Inspect governed work\nki repo roadmap prune: removed 1 terminal work item(s) without committing\n`
     })
-    await expect(box.project.read('first/docs/roadmap/KI-TOOL-KI-CLI-003-done.md')).rejects.toThrow()
-    await expect(box.project.read('second/docs/roadmap/KI-TOOL-KI-CLI-005-done.md')).rejects.toThrow()
-    await expect(box.project.read('first/docs/roadmap/KI-TOOL-KI-CLI-004-draft.md')).resolves.toContain('status: draft')
+    await expect(box.project.read('first/docs/roadmap/items/KI-TOOL-KI-CLI-003-done.md')).rejects.toThrow()
+    await expect(box.project.read('second/docs/roadmap/items/KI-TOOL-KI-CLI-005-done.md')).rejects.toThrow()
+    await expect(box.project.read('first/docs/roadmap/items/KI-TOOL-KI-CLI-004-draft.md')).resolves.toContain(
+      'status: draft'
+    )
     expect(empty).toEqual({ exitCode: 0, output: 'ki repo roadmap prune: no done or cancelled work items\n' })
     expect(absentEmpty).toEqual({ exitCode: 0, output: 'ki repo roadmap prune: no done or cancelled work items\n' })
     expect(absentExact).toEqual({
       exitCode: 2,
-      output: `ki: error: repository ${absent} has no physical docs/roadmap directory\n`
+      output: `ki: error: repository ${absent} has no physical docs/roadmap/items directory\n`
     })
 
     await box.project.write(
@@ -1722,11 +1871,11 @@ describe('[ki repo roadmap]', () => {
       '[repo]\nbackpacks = ["example/backpack"]\n\n[skills.ki-repo-project]\n\n[skills.ki-work]\nadapter = "roadmap"\n\n[skills.ki-work-roadmap]\n\n[skills.ki-repo]\nrepo_type = "project"\nprimary_shape = "ki-repo-project"\n'
     )
     await box.project.write(
-      'invalid/docs/roadmap/KI-TOOL-KI-CLI-006-invalid.md',
+      'invalid/docs/roadmap/items/KI-TOOL-KI-CLI-006-invalid.md',
       item({ id: 'KI-TOOL-KI-CLI-006', status: 'closed' })
     )
     await box.project.write(
-      'first/docs/roadmap/KI-TOOL-KI-CLI-007-done.md',
+      'first/docs/roadmap/items/KI-TOOL-KI-CLI-007-done.md',
       item({ id: 'KI-TOOL-KI-CLI-007', status: 'done' })
     )
     const invalid = await realpath(`${box.project.path}/invalid`)
@@ -1735,7 +1884,9 @@ describe('[ki repo roadmap]', () => {
 
     expect(rejected.exitCode).toBe(2)
     expect(rejected.output).toContain('has an invalid lifecycle status')
-    await expect(box.project.read('first/docs/roadmap/KI-TOOL-KI-CLI-007-done.md')).resolves.toContain('status: done')
+    await expect(box.project.read('first/docs/roadmap/items/KI-TOOL-KI-CLI-007-done.md')).resolves.toContain(
+      'status: done'
+    )
   })
 
   test('promotes and demotes one explicit item with directional horizon validation', async () => {
@@ -1745,50 +1896,50 @@ describe('[ki repo roadmap]', () => {
       '[repo]\nbackpacks = ["example/backpack"]\n\n[skills.ki-repo-project]\n\n[skills.ki-work]\nadapter = "roadmap"\n\n[skills.ki-work-roadmap]\n\n[skills.ki-repo]\nrepo_type = "project"\nprimary_shape = "ki-repo-project"\n'
     )
     await box.project.write(
-      'repo/docs/roadmap/KI-TOOL-KI-CLI-003-next.md',
+      'repo/docs/roadmap/items/KI-TOOL-KI-CLI-003-next.md',
       `${item({ title: 'Priority item' })}\ncandidate: body content remains.\n`
     )
     await box.project.write(
-      'repo/docs/roadmap/KI-TOOL-KI-CLI-004-future.md',
+      'repo/docs/roadmap/items/KI-TOOL-KI-CLI-004-future.md',
       item({ id: 'KI-TOOL-KI-CLI-004', title: 'Future item', horizon: 'future' })
     )
     await box.project.write(
-      'repo/docs/roadmap/KI-TOOL-KI-CLI-005-now.md',
+      'repo/docs/roadmap/items/KI-TOOL-KI-CLI-005-now.md',
       item({ id: 'KI-TOOL-KI-CLI-005', horizon: 'now' })
     )
     await box.project.write(
-      'repo/docs/roadmap/KI-TOOL-KI-CLI-006-triage.md',
+      'repo/docs/roadmap/items/KI-TOOL-KI-CLI-006-triage.md',
       item({ id: 'KI-TOOL-KI-CLI-006', horizon: 'triage' })
     )
     await box.project.write(
-      'repo/docs/roadmap/KI-TOOL-KI-CLI-007-ready.md',
+      'repo/docs/roadmap/items/KI-TOOL-KI-CLI-007-ready.md',
       item({ id: 'KI-TOOL-KI-CLI-007', status: 'ready' })
     )
     await box.project.write(
-      'repo/docs/roadmap/KI-TOOL-KI-CLI-008-done.md',
+      'repo/docs/roadmap/items/KI-TOOL-KI-CLI-008-done.md',
       item({ id: 'KI-TOOL-KI-CLI-008', horizon: undefined, status: 'done' })
     )
     await box.project.write(
-      'repo/docs/roadmap/KI-TOOL-KI-CLI-009-waiting.md',
+      'repo/docs/roadmap/items/KI-TOOL-KI-CLI-009-waiting.md',
       item({ id: 'KI-TOOL-KI-CLI-009', horizon: 'waiting-for' })
     )
     await box.project.write(
-      'repo/docs/roadmap/KI-TOOL-KI-CLI-010-intake.md',
+      'repo/docs/roadmap/items/KI-TOOL-KI-CLI-010-intake.md',
       item({ id: 'KI-TOOL-KI-CLI-010', horizon: undefined, status: 'triage' })
     )
     await box.project.write(
       'other/.ki.toml',
       '[repo]\nbackpacks = ["example/backpack"]\n\n[skills.ki-repo-project]\n\n[skills.ki-work]\nadapter = "roadmap"\n\n[skills.ki-work-roadmap]\n\n[skills.ki-repo]\nrepo_type = "project"\nprimary_shape = "ki-repo-project"\n'
     )
-    await box.project.write('other/docs/roadmap/KI-TOOL-KI-CLI-003-item.md', item())
+    await box.project.write('other/docs/roadmap/items/KI-TOOL-KI-CLI-003-item.md', item())
     const root = await realpath(`${box.project.path}/repo`)
     const other = await realpath(`${box.project.path}/other`)
 
     const promote = await box.run('ki repo --repo repo roadmap promote KI-TOOL-KI-CLI-003')
     const demoteDirect = await box.run('ki repo --repo repo roadmap demote KI-TOOL-KI-CLI-003 future')
     const promoteDirect = await box.run('ki repo --repo repo roadmap promote KI-TOOL-KI-CLI-004 next')
-    const promoted = await box.project.read('repo/docs/roadmap/KI-TOOL-KI-CLI-004-future.md')
-    const demoted = await box.project.read('repo/docs/roadmap/KI-TOOL-KI-CLI-003-next.md')
+    const promoted = await box.project.read('repo/docs/roadmap/items/KI-TOOL-KI-CLI-004-future.md')
+    const demoted = await box.project.read('repo/docs/roadmap/items/KI-TOOL-KI-CLI-003-next.md')
     const unknown = await box.run('ki repo --repo repo roadmap promote KI-TOOL-KI-CLI-003 unknown')
     const backwards = await box.run('ki repo --repo repo roadmap promote KI-TOOL-KI-CLI-003 future')
     const same = await box.run('ki repo --repo repo roadmap demote KI-TOOL-KI-CLI-004 next')
@@ -1809,11 +1960,11 @@ describe('[ki repo roadmap]', () => {
       '--review',
       '2026-12-01'
     ])
-    const held = await box.project.read('repo/docs/roadmap/KI-TOOL-KI-CLI-003-next.md')
+    const held = await box.project.read('repo/docs/roadmap/items/KI-TOOL-KI-CLI-003-next.md')
     const demoteLimit = await box.run('ki repo --repo repo roadmap demote KI-TOOL-KI-CLI-003')
     const leaveHold = await box.run('ki repo --repo repo roadmap promote KI-TOOL-KI-CLI-003')
     const released = await box.run('ki repo --repo repo roadmap promote KI-TOOL-KI-CLI-003 next')
-    const releasedRecord = await box.project.read('repo/docs/roadmap/KI-TOOL-KI-CLI-003-next.md')
+    const releasedRecord = await box.project.read('repo/docs/roadmap/items/KI-TOOL-KI-CLI-003-next.md')
     const holdOptionsElsewhere = await box.run(
       'ki repo --repo repo roadmap demote KI-TOOL-KI-CLI-003 soon --reason pre-empted --condition Later'
     )
@@ -1860,7 +2011,7 @@ describe('[ki repo roadmap]', () => {
     expect(unheld.output).toContain('moving KI-TOOL-KI-CLI-003 to hold requires --reason and --condition')
     expect(hold).toEqual({ exitCode: 0, output: 'ki repo roadmap demote: KI-TOOL-KI-CLI-003 future -> hold\n' })
     expect(held).toContain(
-      'horizon: hold\nhold:\n  reason: pre-empted\n  condition: "After the release"\n  review: "2026-12-01"\n'
+      'ki-horizon: hold\nki-hold:\n  reason: pre-empted\n  condition: "After the release"\n  review: "2026-12-01"\n'
     )
     expect(demoteLimit.output).toContain('work item KI-TOOL-KI-CLI-003 is already at the demote limit')
     expect(leaveHold.output).toContain(
@@ -1897,37 +2048,37 @@ describe('[ki repo roadmap]', () => {
       '[repo]\nbackpacks = ["example/backpack"]\n\n[skills.ki-repo-project]\n\n[skills.ki-work]\nadapter = "roadmap"\n\n[skills.ki-work-roadmap]\n\n[skills.ki-repo]\nrepo_type = "project"\nprimary_shape = "ki-repo-project"\n'
     )
     await box.project.write(
-      'repo/docs/roadmap/KI-TOOL-KI-CLI-003-timestamped.md',
+      'repo/docs/roadmap/items/KI-TOOL-KI-CLI-003-timestamped.md',
       item({ created_at: '2026-09-01T00:00:00Z', updated_at: '2026-09-02T00:00:00Z' })
     )
     await box.project.write(
-      'repo/docs/roadmap/KI-TOOL-KI-CLI-004-missing.md',
+      'repo/docs/roadmap/items/KI-TOOL-KI-CLI-004-missing.md',
       item({ id: 'KI-TOOL-KI-CLI-004', created_at: undefined, updated_at: undefined })
     )
     await box.project.write(
-      'repo/docs/roadmap/KI-TOOL-KI-CLI-005-invalid.md',
+      'repo/docs/roadmap/items/KI-TOOL-KI-CLI-005-invalid.md',
       item({ id: 'KI-TOOL-KI-CLI-005', created_at: '2026-09-02T00:00:00Z', updated_at: undefined })
     )
 
     const list = await box.run('ki repo --repo repo roadmap list')
     await Promise.all([
-      rm(`${box.project.path}/repo/docs/roadmap/KI-TOOL-KI-CLI-004-missing.md`),
-      rm(`${box.project.path}/repo/docs/roadmap/KI-TOOL-KI-CLI-005-invalid.md`)
+      rm(`${box.project.path}/repo/docs/roadmap/items/KI-TOOL-KI-CLI-004-missing.md`),
+      rm(`${box.project.path}/repo/docs/roadmap/items/KI-TOOL-KI-CLI-005-invalid.md`)
     ])
     const promoted = await box.run('ki repo --repo repo roadmap promote KI-TOOL-KI-CLI-003', {
       now: () => Date.parse('2026-09-02T00:00:00Z')
     })
-    const changed = await box.project.read('repo/docs/roadmap/KI-TOOL-KI-CLI-003-timestamped.md')
+    const changed = await box.project.read('repo/docs/roadmap/items/KI-TOOL-KI-CLI-003-timestamped.md')
     const stats = await box.run('ki repo --repo repo roadmap stats --stale-after 1s --format json', {
       now: () => Date.parse('2026-09-03T00:00:00Z')
     })
     const invalidDuration = await box.run('ki repo --repo repo roadmap stats --stale-after never')
 
     expect(list.exitCode).toBe(1)
-    expect(list.output).toContain('must declare created_at')
-    expect(list.output).toContain('must declare updated_at')
+    expect(list.output).toContain('must declare ki-created-at')
+    expect(list.output).toContain('must declare ki-updated-at')
     expect(promoted).toEqual({ exitCode: 0, output: 'ki repo roadmap promote: KI-TOOL-KI-CLI-003 next -> now\n' })
-    expect(changed).toContain('updated_at: 2026-09-02T00:00:01Z')
+    expect(changed).toContain('ki-updated-at: 2026-09-02T00:00:01Z')
     expect(stats.exitCode).toBe(0)
     expect(JSON.parse(stats.output)).toMatchObject({
       version: 1,
@@ -1959,7 +2110,7 @@ describe('[ki repo roadmap]', () => {
       '[repo]\nbackpacks = ["example/backpack"]\n\n[skills.ki-repo-project]\n\n[skills.ki-work]\nadapter = "roadmap"\n\n[skills.ki-work-roadmap]\n\n[skills.ki-repo]\nrepo_type = "project"\nprimary_shape = "ki-repo-project"\n'
     )
     await box.project.write(
-      'legacy/docs/roadmap/KI-TOOL-KI-CLI-003-item.md',
+      'legacy/docs/roadmap/items/KI-TOOL-KI-CLI-003-item.md',
       item({ created_at: undefined, updated_at: undefined })
     )
     await box.project.write(
@@ -1967,7 +2118,7 @@ describe('[ki repo roadmap]', () => {
       '[repo]\nbackpacks = ["example/backpack"]\n\n[skills.ki-repo-project]\n\n[skills.ki-work]\nadapter = "roadmap"\n\n[skills.ki-work-roadmap]\n\n[skills.ki-repo]\nrepo_type = "project"\nprimary_shape = "ki-repo-project"\n'
     )
     await box.project.write(
-      'future/docs/roadmap/KI-TOOL-KI-CLI-004-item.md',
+      'future/docs/roadmap/items/KI-TOOL-KI-CLI-004-item.md',
       item({
         id: 'KI-TOOL-KI-CLI-004',
         created_at: '2026-09-04T00:00:00Z',
@@ -1979,15 +2130,15 @@ describe('[ki repo roadmap]', () => {
       '[repo]\nbackpacks = ["example/backpack"]\n\n[skills.ki-repo-project]\n\n[skills.ki-work]\nadapter = "roadmap"\n\n[skills.ki-work-roadmap]\n\n[skills.ki-repo]\nrepo_type = "project"\nprimary_shape = "ki-repo-project"\n'
     )
     await box.project.write(
-      'invalid/docs/roadmap/KI-TOOL-KI-CLI-005-invalid.md',
+      'invalid/docs/roadmap/items/KI-TOOL-KI-CLI-005-invalid.md',
       item({ id: 'KI-TOOL-KI-CLI-005', created_at: 'not-a-timestamp', updated_at: '2026-09-01T00:00:00Z' })
     )
     await box.project.write(
-      'invalid/docs/roadmap/KI-TOOL-KI-CLI-006-reversed.md',
+      'invalid/docs/roadmap/items/KI-TOOL-KI-CLI-006-reversed.md',
       item({ id: 'KI-TOOL-KI-CLI-006', created_at: '2026-09-02T00:00:00Z', updated_at: '2026-09-01T00:00:00Z' })
     )
     await box.project.write(
-      'invalid/docs/roadmap/KI-TOOL-KI-CLI-009-calendar.md',
+      'invalid/docs/roadmap/items/KI-TOOL-KI-CLI-009-calendar.md',
       item({ id: 'KI-TOOL-KI-CLI-009', created_at: '2026-02-31T00:00:00Z', updated_at: '2026-03-01T00:00:00Z' })
     )
     await box.project.write(
@@ -1999,11 +2150,11 @@ describe('[ki repo roadmap]', () => {
       '[repo]\nbackpacks = ["example/backpack"]\n\n[skills.ki-repo-project]\n\n[skills.ki-work]\nadapter = "roadmap"\n\n[skills.ki-work-roadmap]\n\n[skills.ki-repo]\nrepo_type = "project"\nprimary_shape = "ki-repo-project"\n'
     )
     await box.project.write(
-      'paired/docs/roadmap/KI-TOOL-KI-CLI-007-item.md',
+      'paired/docs/roadmap/items/KI-TOOL-KI-CLI-007-item.md',
       item({ id: 'KI-TOOL-KI-CLI-007', created_at: '2026-09-01T00:00:00Z', updated_at: '2026-09-01T00:00:00Z' })
     )
     await box.project.write(
-      'paired/docs/roadmap/KI-TOOL-KI-CLI-008-item.md',
+      'paired/docs/roadmap/items/KI-TOOL-KI-CLI-008-item.md',
       item({ id: 'KI-TOOL-KI-CLI-008', created_at: '2026-09-01T00:57:58Z', updated_at: '2026-09-01T00:57:58Z' })
     )
     await box.project.write(
@@ -2011,7 +2162,7 @@ describe('[ki repo roadmap]', () => {
       '[repo]\nbackpacks = ["example/backpack"]\n\n[skills.ki-repo-project]\n\n[skills.ki-work]\nadapter = "roadmap"\n\n[skills.ki-work-roadmap]\n\n[skills.ki-repo]\nrepo_type = "project"\nprimary_shape = "ki-repo-project"\n'
     )
     await box.project.write(
-      'current/docs/roadmap/KI-TOOL-KI-CLI-010-item.md',
+      'current/docs/roadmap/items/KI-TOOL-KI-CLI-010-item.md',
       item({ id: 'KI-TOOL-KI-CLI-010', created_at: '2026-09-03T00:00:00Z', updated_at: '2026-09-03T00:00:00Z' })
     )
 
@@ -2035,8 +2186,8 @@ describe('[ki repo roadmap]', () => {
     const invalidFormat = await box.run('ki repo --repo legacy roadmap stats --format csv')
 
     expect(listed.exitCode).toBe(1)
-    expect(listed.output).toContain('created_at must be a canonical UTC timestamp')
-    expect(listed.output).toContain('created_at must not be later than updated_at')
+    expect(listed.output).toContain('ki-created-at must be a canonical UTC timestamp')
+    expect(listed.output).toContain('ki-created-at must not be later than ki-updated-at')
     expect(statistics.exitCode).toBe(1)
     expect(statistics.output).toContain('legacy: ITEMS=0 NOT_DONE=0')
     expect(statistics.output).toContain('age: MEDIAN=n/a MAX=n/a')
@@ -2062,8 +2213,8 @@ describe('[ki repo roadmap]', () => {
       'repo/.ki.toml',
       '[repo]\nbackpacks = ["example/backpack"]\n\n[skills.ki-repo-project]\n\n[skills.ki-work]\nadapter = "roadmap"\n\n[skills.ki-work-roadmap]\n\n[skills.ki-repo]\nrepo_type = "project"\nprimary_shape = "ki-repo-project"\n'
     )
-    await box.project.write('repo/docs/roadmap/KI-TOOL-KI-CLI-003-first.md', item())
-    await box.project.write('repo/docs/roadmap/KI-TOOL-KI-CLI-003-second.md', item({ title: 'Duplicate item' }))
+    await box.project.write('repo/docs/roadmap/items/KI-TOOL-KI-CLI-003-first.md', item())
+    await box.project.write('repo/docs/roadmap/items/KI-TOOL-KI-CLI-003-second.md', item({ title: 'Duplicate item' }))
 
     const result = await box.run('ki repo --repo repo roadmap demote KI-TOOL-KI-CLI-003')
     const prune = await box.run('ki repo --repo repo roadmap prune KI-TOOL-KI-CLI-003')
@@ -2075,8 +2226,12 @@ describe('[ki repo roadmap]', () => {
     expect(prune.output).toContain(
       'work item KI-TOOL-KI-CLI-003-first.md shares identifier KI-TOOL-KI-CLI-003 with KI-TOOL-KI-CLI-003-second.md'
     )
-    await expect(box.project.read('repo/docs/roadmap/KI-TOOL-KI-CLI-003-first.md')).resolves.toContain('horizon: next')
-    await expect(box.project.read('repo/docs/roadmap/KI-TOOL-KI-CLI-003-second.md')).resolves.toContain('horizon: next')
+    await expect(box.project.read('repo/docs/roadmap/items/KI-TOOL-KI-CLI-003-first.md')).resolves.toContain(
+      'horizon: next'
+    )
+    await expect(box.project.read('repo/docs/roadmap/items/KI-TOOL-KI-CLI-003-second.md')).resolves.toContain(
+      'horizon: next'
+    )
   })
 
   test('rejects the retired plan namespace', async () => {
@@ -2117,7 +2272,7 @@ describe('[ki repo roadmap prune] commits', () => {
     await box.project.write(`${repository}/.ki.toml`, declaration)
     await box.project.write(`${repository}/README.md`, 'Readme.\n')
     for (const [file, contents] of Object.entries(records))
-      await box.project.write(`${repository}/docs/roadmap/${file}`, contents)
+      await box.project.write(`${repository}/docs/roadmap/items/${file}`, contents)
     git(box, repository, 'init', '--quiet', '--initial-branch=main')
     git(box, repository, 'add', '--all')
     git(box, repository, 'commit', '--quiet', '-m', 'chore: seed roadmap')
@@ -2163,12 +2318,14 @@ describe('[ki repo roadmap prune] commits', () => {
       'chore(roadmap): prune 2 done work records\n\n- KI-TOOL-KI-CLI-003\n- KI-TOOL-KI-CLI-005\n\n'
     )
     expect(git(box, 'repo', 'show', '--name-status', '--format=', 'HEAD')).toBe(
-      'D\tdocs/roadmap/KI-TOOL-KI-CLI-003-done.md\nD\tdocs/roadmap/KI-TOOL-KI-CLI-005-done.md\n'
+      'D\tdocs/roadmap/items/KI-TOOL-KI-CLI-003-done.md\nD\tdocs/roadmap/items/KI-TOOL-KI-CLI-005-done.md\n'
     )
     expect(git(box, 'repo', 'status', '--porcelain')).toBe(' M README.md\n?? notes.txt\n')
     await expect(box.project.read('repo/.git/pre-commit-ran')).resolves.toBe('')
     await expect(box.project.read('repo/.git/commit-msg-seen')).resolves.toContain('prune 2 done work records')
-    await expect(box.project.read('repo/docs/roadmap/KI-TOOL-KI-CLI-004-draft.md')).resolves.toContain('status: draft')
+    await expect(box.project.read('repo/docs/roadmap/items/KI-TOOL-KI-CLI-004-draft.md')).resolves.toContain(
+      'status: draft'
+    )
   })
 
   test('commits each selected repository separately and names one record in the singular', async () => {
@@ -2197,7 +2354,7 @@ describe('[ki repo roadmap prune] commits', () => {
   test('refuses before deleting anything when a repository cannot take a clean prune commit', async () => {
     const box = await sandbox()
     await box.project.write('plain/.ki.toml', declaration)
-    await box.project.write('plain/docs/roadmap/KI-TOOL-KI-CLI-003-done.md', item({ status: 'done' }))
+    await box.project.write('plain/docs/roadmap/items/KI-TOOL-KI-CLI-003-done.md', item({ status: 'done' }))
     const plain = await realpath(`${box.project.path}/plain`)
     const clean = await committedRepository(box, 'clean', {
       'KI-TOOL-KI-CLI-003-done.md': item({ status: 'done' })
@@ -2208,11 +2365,11 @@ describe('[ki repo roadmap prune] commits', () => {
     await box.project.write('staged/README.md', 'Unrelated staged change.\n')
     git(box, 'staged', 'add', 'README.md')
     const untracked = await committedRepository(box, 'untracked', {})
-    await box.project.write('untracked/docs/roadmap/KI-TOOL-KI-CLI-003-done.md', item({ status: 'done' }))
+    await box.project.write('untracked/docs/roadmap/items/KI-TOOL-KI-CLI-003-done.md', item({ status: 'done' }))
     const modified = await committedRepository(box, 'modified', {
       'KI-TOOL-KI-CLI-003-done.md': item({ status: 'awaiting-review' })
     })
-    await box.project.write('modified/docs/roadmap/KI-TOOL-KI-CLI-003-done.md', item({ status: 'done' }))
+    await box.project.write('modified/docs/roadmap/items/KI-TOOL-KI-CLI-003-done.md', item({ status: 'done' }))
 
     const outside = await run(box, 'ki repo --repo plain roadmap prune')
     const withStaged = await run(box, 'ki repo --repo clean --repo staged roadmap prune')
@@ -2236,7 +2393,7 @@ describe('[ki repo roadmap prune] commits', () => {
       output: `ki: error: work item KI-TOOL-KI-CLI-003 in ${modified} has uncommitted changes; commit its terminal state before pruning, or rerun with --no-commit to delete without committing\n`
     })
     for (const repository of ['plain', 'clean', 'staged', 'untracked', 'modified'])
-      await expect(box.project.read(`${repository}/docs/roadmap/KI-TOOL-KI-CLI-003-done.md`)).resolves.toContain(
+      await expect(box.project.read(`${repository}/docs/roadmap/items/KI-TOOL-KI-CLI-003-done.md`)).resolves.toContain(
         'status: done'
       )
     expect(git(box, 'clean', 'log', '--format=%s')).toBe('chore: seed roadmap\n')
@@ -2250,7 +2407,7 @@ describe('[ki repo roadmap prune] commits', () => {
     })
     const unstaged = await run(box, 'ki repo --repo clean roadmap prune --no-commit')
     expect(unstaged.exitCode, unstaged.output).toBe(0)
-    expect(git(box, 'clean', 'status', '--porcelain')).toBe(' D docs/roadmap/KI-TOOL-KI-CLI-003-done.md\n')
+    expect(git(box, 'clean', 'status', '--porcelain')).toBe(' D docs/roadmap/items/KI-TOOL-KI-CLI-003-done.md\n')
     expect(git(box, 'clean', 'log', '--format=%s')).toBe('chore: seed roadmap\n')
   })
 
@@ -2284,7 +2441,7 @@ describe('[ki repo roadmap prune] commits', () => {
       matches: (arguments_: readonly string[]) => arguments_[2] === 'commit' || arguments_[2] === 'checkout',
       result: { exitCode: 1, output: '' },
       message: (root: string) =>
-        `git commit failed in ${root}; the record deletions remain staged; restore them with git checkout HEAD -- 'docs/roadmap/KI-TOOL-KI-CLI-003-done.md'`
+        `git commit failed in ${root}; the record deletions remain staged; restore them with git checkout HEAD -- 'docs/roadmap/items/KI-TOOL-KI-CLI-003-done.md'`
     },
     {
       failing: 'rev-parse HEAD',
@@ -2357,7 +2514,9 @@ describe('[ki repo roadmap prune] commits', () => {
       exitCode: 2,
       output: `ki: error: repository ${second} has staged changes (README.md); commit or unstage them before pruning, or rerun with --no-commit to delete without committing\nalready committed: ${first} at ${firstHead}\n`
     })
-    await expect(box.project.read('second/docs/roadmap/KI-TOOL-KI-CLI-005-done.md')).resolves.toContain('status: done')
+    await expect(box.project.read('second/docs/roadmap/items/KI-TOOL-KI-CLI-005-done.md')).resolves.toContain(
+      'status: done'
+    )
 
     git(box, 'second', 'reset', '--quiet', '--hard')
     await hook(box, 'second', 'pre-commit', 'echo widened > sibling.txt\ngit add sibling.txt')
@@ -2369,7 +2528,7 @@ describe('[ki repo roadmap prune] commits', () => {
       output: `ki: error: prune commit ${secondHead} in ${second} also contains sibling.txt, which a commit hook staged; inspect it with git show ${secondHead.slice(0, 12)} and amend or revert it\n`
     })
     expect(git(box, 'second', 'show', '--name-status', '--format=', 'HEAD')).toBe(
-      'D\tdocs/roadmap/KI-TOOL-KI-CLI-005-done.md\nA\tsibling.txt\n'
+      'D\tdocs/roadmap/items/KI-TOOL-KI-CLI-005-done.md\nA\tsibling.txt\n'
     )
   })
 
@@ -2377,7 +2536,7 @@ describe('[ki repo roadmap prune] commits', () => {
     const box = await sandbox()
     await box.project.write('knowledge/.ki.toml', knowledgeBaseConfiguration())
     await box.project.write(
-      'knowledge/Streams/Roadmap/KBS-002-done record.md',
+      'knowledge/docs/roadmap/items/KBS-002-done record.md',
       item({ id: 'KBS-002', title: 'Done item', status: 'done' })
     )
     git(box, 'knowledge', 'init', '--quiet', '--initial-branch=main')
@@ -2385,7 +2544,7 @@ describe('[ki repo roadmap prune] commits', () => {
     git(box, 'knowledge', 'commit', '--quiet', '-m', 'chore: seed roadmap')
     await box.project.write('mono/README.md', 'Monorepo.\n')
     await box.project.write('mono/tools/inner/.ki.toml', declaration)
-    await box.project.write('mono/tools/inner/docs/roadmap/KI-TOOL-KI-CLI-003-done.md', item({ status: 'done' }))
+    await box.project.write('mono/tools/inner/docs/roadmap/items/KI-TOOL-KI-CLI-003-done.md', item({ status: 'done' }))
     git(box, 'mono', 'init', '--quiet', '--initial-branch=main')
     git(box, 'mono', 'add', '--all')
     git(box, 'mono', 'commit', '--quiet', '-m', 'chore: seed roadmap')
@@ -2396,10 +2555,10 @@ describe('[ki repo roadmap prune] commits', () => {
     expect(kb.exitCode, kb.output).toBe(0)
     expect(nested.exitCode, nested.output).toBe(0)
     expect(git(box, 'knowledge', 'show', '--name-status', '--format=%B', 'HEAD')).toBe(
-      'chore(roadmap): prune 1 done work record\n\n- KBS-002\n\n\nD\tStreams/Roadmap/KBS-002-done record.md\n'
+      'chore(roadmap): prune 1 done work record\n\n- KBS-002\n\n\nD\tdocs/roadmap/items/KBS-002-done record.md\n'
     )
     expect(git(box, 'mono', 'show', '--name-status', '--format=', 'HEAD')).toBe(
-      'D\ttools/inner/docs/roadmap/KI-TOOL-KI-CLI-003-done.md\n'
+      'D\ttools/inner/docs/roadmap/items/KI-TOOL-KI-CLI-003-done.md\n'
     )
     expect(git(box, 'mono', 'status', '--porcelain')).toBe('')
   })
@@ -2411,7 +2570,7 @@ describe('[ki repo roadmap prune] commits', () => {
       'KI-TOOL-KI-CLI-005-done.md': item({ id: 'KI-TOOL-KI-CLI-005', status: 'done' })
     })
     await box.project.write('plain/.ki.toml', declaration)
-    await box.project.write('plain/docs/roadmap/KI-TOOL-KI-CLI-003-done.md', item({ status: 'done' }))
+    await box.project.write('plain/docs/roadmap/items/KI-TOOL-KI-CLI-003-done.md', item({ status: 'done' }))
     const plain = await realpath(`${box.project.path}/plain`)
 
     const preview = await run(box, 'ki repo --repo repo roadmap prune --dry-run')
@@ -2438,7 +2597,9 @@ describe('[ki repo roadmap prune] commits', () => {
     })
     expect(git(box, 'repo', 'log', '--format=%s')).toBe('chore: seed roadmap\n')
     expect(git(box, 'repo', 'status', '--porcelain')).toBe('')
-    await expect(box.project.read('plain/docs/roadmap/KI-TOOL-KI-CLI-003-done.md')).resolves.toContain('status: done')
+    await expect(box.project.read('plain/docs/roadmap/items/KI-TOOL-KI-CLI-003-done.md')).resolves.toContain(
+      'status: done'
+    )
   })
 
   test('prunes under --standing only records terminal for 7 days whose commits have landed upstream', async () => {
@@ -2454,7 +2615,7 @@ describe('[ki repo roadmap prune] commits', () => {
       })
     const write = async (repository: string, records: Readonly<Record<string, string>>) => {
       for (const [number, contents] of Object.entries(records))
-        await box.project.write(`${repository}/docs/roadmap/${id(number)}-record.md`, contents)
+        await box.project.write(`${repository}/docs/roadmap/items/${id(number)}-record.md`, contents)
     }
     const commitAt = (repository: string, days: number, message: string): string => {
       const date = `@${Math.floor((Date.now() - days * day) / 1000)} +0000`
@@ -2526,11 +2687,11 @@ describe('[ki repo roadmap prune] commits', () => {
     expect(pruned.exitCode, pruned.output).toBe(0)
     expect(pruned.output).toContain(notDue.join('\n'))
     expect(git(box, 'repo', 'show', '--name-status', '--format=', 'HEAD')).toBe(
-      `D\tdocs/roadmap/${id('010')}-record.md\nD\tdocs/roadmap/${id('011')}-record.md\n`
+      `D\tdocs/roadmap/items/${id('010')}-record.md\nD\tdocs/roadmap/items/${id('011')}-record.md\n`
     )
     expect(git(box, 'master-repo', 'log', '-1', '--format=%s')).toBe('chore(roadmap): prune 1 done work record\n')
     expect(git(box, 'repo', 'status', '--porcelain')).toBe(
-      ` M docs/roadmap/${id('014')}-record.md\n M docs/roadmap/${id('015')}-record.md\n`
+      ` M docs/roadmap/items/${id('014')}-record.md\n M docs/roadmap/items/${id('015')}-record.md\n`
     )
 
     expect(await run(box, 'ki repo --repo loose roadmap prune --standing')).toEqual({
@@ -2577,6 +2738,8 @@ describe('[ki repo roadmap prune] commits', () => {
     expect(git(box, 'first', 'log', '-1', '--format=%s')).toBe('chore(roadmap): prune 1 done work record\n')
     expect(git(box, 'second', 'log', '--format=%s')).toBe('chore: seed roadmap\n')
     expect(git(box, 'second', 'status', '--porcelain')).toBe('')
-    await expect(box.project.read('second/docs/roadmap/KI-TOOL-KI-CLI-005-done.md')).resolves.toContain('status: done')
+    await expect(box.project.read('second/docs/roadmap/items/KI-TOOL-KI-CLI-005-done.md')).resolves.toContain(
+      'status: done'
+    )
   })
 })

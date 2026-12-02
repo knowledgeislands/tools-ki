@@ -124,15 +124,11 @@ const resolveBatchRepository = async (
   })
   const declaration = await readRepositoryDeclaration(location.declaration)
   const identity = declaredRepositoryIdentity(declaration)
-  const repoType = declaration.skills.find((skill) => skill.name === 'ki-repo')?.configuration['repo_type']
   const repoCode = declaration.skills.find((skill) => skill.name === 'ki-repo')?.configuration['repo_code']
   if (typeof repoCode !== 'string' || !/^[A-Z0-9][A-Z0-9-]{1,23}$/.test(repoCode))
     return fail('[skills.ki-repo].repo_code must be a stable uppercase identifier')
   const adapter = declaration.skills.find((skill) => skill.name === 'ki-work')?.configuration['adapter']
-  if (adapter !== 'roadmap' && adapter !== 'kb-streams')
-    return fail('ki repo batch requires a locally executable roadmap or kb-streams adapter')
-  if ((repoType === 'kb' && adapter !== 'kb-streams') || (repoType !== 'kb' && adapter !== 'roadmap'))
-    return fail(`ki repo batch cannot use ${adapter} for this repository kind`)
+  if (adapter !== 'roadmap') return fail('ki repo batch requires the locally executable roadmap adapter')
   return { root: location.root, declaration: location.declaration, identity, repoCode }
 }
 

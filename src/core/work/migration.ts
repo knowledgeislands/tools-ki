@@ -44,9 +44,9 @@ const field = (lines: readonly string[], key: string): string | undefined => {
 }
 
 /**
- * Applies the mechanical pass to one record: Triage horizon to `status: triage`; Waiting for and Parked to Hold with
- * a lifted or placeholder condition, dropping `waiting_on_trades`; a terminal Triage disposition to
- * `status: cancelled` with its `resolution`. It never touches `theme`, `kind`, `project` or `purpose`. Returns
+ * Applies the mechanical pass to one record: Triage horizon to `ki-status: triage`; Waiting for and Parked to Hold with
+ * a lifted or placeholder condition, dropping `ki-waiting-on-trades`; a terminal Triage disposition to
+ * `ki-status: cancelled` with its `ki-resolution`. It never touches `ki-theme`, `ki-kind`, `ki-project` or `ki-purpose`. Returns
  * undefined when the record needs no mechanical change, which makes the pass idempotent.
  */
 export const migrateWorkItem = (
@@ -57,7 +57,7 @@ export const migrateWorkItem = (
 ): WorkItemMigration | undefined => {
   const match = /^---\n([\s\S]*?)\n---/.exec(contents) as RegExpExecArray
   const before = (match[1] as string).split('\n')
-  const disposition = field(before, 'intake_disposition')
+  const disposition = field(before, 'ki-intake-disposition')
   const notes: string[] = []
   let status: string | undefined
   let hold: WorkItemHold | undefined
@@ -65,31 +65,32 @@ export const migrateWorkItem = (
   if (item.horizon === 'triage' && item.status === 'draft') status = 'triage'
   else if (item.horizon === 'triage' && item.status === 'done' && disposition) {
     status = 'cancelled'
-    const target = field(before, 'intake_disposition_target')
-    resolution = [`resolution: ${disposition}`, ...(target ? [`resolution_target: ${target}`] : [])]
+    const target = field(before, 'ki-intake-disposition-target')
+    resolution = [`ki-resolution: ${disposition}`, ...(target ? [`ki-resolution-target: ${target}`] : [])]
     notes.push('add a ## Cancelled section recording the approved disposition')
   } else if (item.horizon === 'waiting-for' && item.status !== 'done') {
     const lifted = liftHoldCondition(contents)
     hold = { reason: 'waiting-for', condition: lifted ?? HOLD_CONDITION_PLACEHOLDER }
     notes.push(lifted ? 'review the hold condition lifted from the record prose' : 'state the hold release condition')
     // Trades were dropped (TRADES-DROP a): a trade the record waited on now belongs in the hold condition.
-    if (field(before, 'waiting_on_trades')) notes.push('name the trade it waited on in the hold condition')
+    if (field(before, 'ki-waiting-on-trades')) notes.push('name the trade it waited on in the hold condition')
   } else return undefined
   const updatedAt = advancedTimestamp(item.updatedAt, now)
   const after: string[] = []
   for (let index = 0; index < before.length; index++) {
     const line = before[index] as string
     const key = /^([a-z_-]+):/.exec(line)?.[1]
-    if (key === 'waiting_on_trades' || key === 'intake_disposition' || key === 'intake_disposition_target') continue
-    if (key === 'horizon') {
-      if (hold) after.push('horizon: hold', ...renderHold(hold))
+    if (key === 'ki-waiting-on-trades' || key === 'ki-intake-disposition' || key === 'ki-intake-disposition-target')
+      continue
+    if (key === 'ki-horizon') {
+      if (hold) after.push('ki-horizon: hold', ...renderHold(hold))
       continue
     }
-    if (key === 'status' && status) {
-      after.push(`status: ${status}`, ...resolution)
+    if (key === 'ki-status' && status) {
+      after.push(`ki-status: ${status}`, ...resolution)
       continue
     }
-    after.push(key === 'updated_at' ? `updated_at: ${updatedAt}` : line)
+    after.push(key === 'ki-updated-at' ? `ki-updated-at: ${updatedAt}` : line)
   }
   return {
     id: item.id,

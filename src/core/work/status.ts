@@ -1,3 +1,4 @@
+import { OUTSIDE_FIELDS } from './fields.ts'
 import { readStorePackages, type StorePackage } from './store.ts'
 
 /**
@@ -224,26 +225,26 @@ const workState = (values: Record<string, unknown>, worker: string, supervisor: 
     received: utc(values['ki-received']) ?? null,
     beat: utc(values['ki-beat']) ?? null,
     mark: utc(values['ki-mark']) ?? null,
-    method_read: revision(values['ki-method_read'])
+    method_read: revision(values['ki-method-read'])
   }
 }
 
 /**
- * The entry file's fields, each written without the `ki-` prefix read under its `ki-` name, as packages written before
- * KI-PREFIX are; where a field is written both ways the `ki-` one stands.
+ * Warns on top-level fields in a retired form, unprefixed or prefix-then-snake, which are never read: every field is
+ * `ki-` and kebab case (FM-PREFIX, FIELD-CASE a) bar an outside tool's, and nested keys keep their names (NESTED-KEYS a).
  */
-const prefixed = (raw: Record<string, unknown>, notes: string[]): Record<string, unknown> => {
-  const fields: Record<string, unknown> = { ...raw }
-  const unprefixed = Object.keys(raw).filter((key) => !key.startsWith('ki-') && !(`ki-${key}` in raw))
-  for (const key of unprefixed) fields[`ki-${key}`] = raw[key]
-  if (unprefixed.length) notes.push(`reads ${unprefixed.join(', ')} without the ki- prefix`)
-  return fields
+const retiredFields = (fields: Record<string, unknown>, notes: string[]): void => {
+  const retired = Object.keys(fields).filter(
+    (key) => !OUTSIDE_FIELDS.has(key) && (!key.startsWith('ki-') || key.includes('_'))
+  )
+  if (retired.length) notes.push(`does not read ${retired.join(', ')}: fields are ki- and kebab case`)
 }
 
 /** One package's entry, or the reason its entry file cannot be read, with any warnings on an entry still read. */
 const packageEntry = (found: StorePackage, notes: string[]): WorkStatusEntry | string => {
   if (found.fields === undefined) return 'has no YAML front matter'
-  const fields = prefixed(found.fields, notes)
+  const fields = found.fields
+  retiredFields(fields, notes)
   const defined = definition(found, fields, notes)
   if (typeof defined === 'string') return defined
   const state = workState(fields, defined.worker, defined.supervisor)
@@ -307,7 +308,7 @@ export const readWorkStatus = async (request: WorkStatusRequest): Promise<WorkSt
     else {
       warnings.push(`${found.path}: ${entry}`)
       const fields = found.fields ?? {}
-      if (repository === undefined || listsRepository(fields['ki-repositories'] ?? fields['repositories'], repository))
+      if (repository === undefined || listsRepository(fields['ki-repositories'], repository))
         unreadable.push({ id: found.folderId, path: found.path, changes: found.changes })
     }
   }

@@ -3,57 +3,77 @@ import { join } from 'node:path'
 import { parse } from 'yaml'
 import { KiError } from '../errors.ts'
 import { prepareWrites, publishWrites } from '../filesystem/index.ts'
-import type { RepositoryPlanningAdapter, RepositoryPlanningSource } from './planning.ts'
+import { describeRetiredLedgerFields, OBSIDIAN_FIELDS, retiredLedgerFields } from './fields.ts'
+import { type RepositoryPlanningSource, ROADMAP_DIRECTORY, WORK_ITEM_DIRECTORY } from './planning.ts'
 
-/** The roadmap folder's ledger, `_index.md`, or `_ISSUES.md`, its name until every repository renames it (INDEX-ENTRY). */
-const LEDGERS: ReadonlySet<string> = new Set(['_index.md', '_ISSUES.md'])
-const IDEAS_LIST = '_IDEAS.md'
-const KB_ROADMAP_INDEX = 'Roadmap.md'
-/** The roadmap folder's area-definition index, which the ki-work-roadmap checker never reads as a record. */
-const ROADMAP_INDEX = 'README.md'
+/** Folder pages a roadmap folder opened on before every folder's page became `_index.md` (INDEX-PAGE); warned on. */
+const RETIRED_FOLDER_PAGES: ReadonlySet<string> = new Set(['README.md', 'Roadmap.md'])
+/** Record fields are `ki-` and kebab case (FM-PREFIX, FIELD-CASE a); keys nested in a value keep their names. */
 const requiredFields = [
-  'id',
-  'title',
-  'status',
-  'blocks',
-  'blocked_by',
-  'baseline_ref',
-  'created_at',
-  'updated_at'
+  'ki-id',
+  'ki-title',
+  'ki-status',
+  'ki-blocks',
+  'ki-blocked-by',
+  'ki-baseline-ref',
+  'ki-created-at',
+  'ki-updated-at'
 ] as const
 type RequiredField = (typeof requiredFields)[number]
 const optionalFields = [
-  'area',
-  'theme',
-  'horizon',
-  'kind',
-  'purpose',
-  'project',
-  'initiative',
-  'component',
-  'priority',
-  'size',
-  'assignee',
-  'resolution',
-  'resolution_target',
-  'waiting_on_trades',
-  'intake_disposition',
-  'intake_disposition_target',
-  'transferred_from',
-  'housekeeping_template',
-  'scheduled_for'
+  'ki-area',
+  'ki-theme',
+  'ki-horizon',
+  'ki-kind',
+  'ki-purpose',
+  'ki-project',
+  'ki-initiative',
+  'ki-component',
+  'ki-priority',
+  'ki-size',
+  'ki-assignee',
+  'ki-resolution',
+  'ki-resolution-target',
+  'ki-waiting-on-trades',
+  'ki-intake-disposition',
+  'ki-intake-disposition-target',
+  'ki-transferred-from',
+  'ki-housekeeping-template',
+  'ki-scheduled-for'
 ] as const
 type WorkItemField = RequiredField | (typeof optionalFields)[number]
-type WorkItemFields = Partial<Record<WorkItemField, string>> & { task_links?: TaskLinks; hold?: WorkItemHold }
+type WorkItemFields = Partial<Record<WorkItemField, string>> & {
+  'ki-task-links'?: TaskLinks
+  'ki-hold'?: WorkItemHold
+}
 
-const nestedFields = ['task_links', 'hold'] as const
+const nestedFields = ['ki-task-links', 'ki-hold'] as const
 /** The authoring standard's `ki-document-type`, which a record may carry and the roadmap reads past (DOC-TYPE-KEY). */
 const documentTypeField = 'ki-document-type'
 const allowedFields = new Set<string>([...requiredFields, ...optionalFields, ...nestedFields])
-/** The `ki-repo-kb` universal note fields a KB Streams record may also carry. */
-const kbNoteFields = ['note_type', 'updated', 'reviewed', 'created', 'tags', 'author'] as const
-/** Every field a KB Streams record may carry without a warning, kept level with the backpack Streams checker. */
-const kbStreamsKnownFields: ReadonlySet<string> = new Set([...allowedFields, ...kbNoteFields])
+/**
+ * The `ki-repo-kb` note fields a Knowledge Base's record may also carry, in its own vocabulary (FIELD-VOCAB b), and
+ * Obsidian's fields, such as `tags`, which keep the names their tool defines (OUTSIDE-FIELDS a).
+ */
+const kbNoteFields = [
+  'ki-note-type',
+  'ki-updated',
+  'ki-reviewed',
+  'ki-created',
+  'ki-author',
+  ...OBSIDIAN_FIELDS
+] as const
+/** Every field a Knowledge Base's record may carry without a warning. */
+const kbKnownFields: ReadonlySet<string> = new Set([...allowedFields, ...kbNoteFields])
+
+/**
+ * The `ki-` kebab name a field written in a retired form stands for: unprefixed, as `status`, or prefix-then-snake,
+ * as `ki-created_at`. Undefined for a current or an unknown name; the reader never reads the old form.
+ */
+const retiredFieldName = (key: string): string | undefined => {
+  const current = `${key.startsWith('ki-') ? '' : 'ki-'}${key.replaceAll('_', '-')}`
+  return current !== key && (kbKnownFields.has(current) || current === documentTypeField) ? current : undefined
+}
 /** Horizons in selection order. */
 export const workItemHorizons = ['now', 'next', 'soon', 'future', 'hold'] as const
 export type WorkItemHorizon = (typeof workItemHorizons)[number]
@@ -119,12 +139,9 @@ const taskLinkRelations = ['evaluation', 'implementation', 'review', 'integratio
 export type TaskLinkRelation = (typeof taskLinkRelations)[number]
 const validTaskLinkRelations = new Set<string>(taskLinkRelations)
 
-export const isWorkItemFile = (file: string, adapter: RepositoryPlanningAdapter): boolean =>
-  file.endsWith('.md') &&
-  !LEDGERS.has(file) &&
-  file !== IDEAS_LIST &&
-  file !== ROADMAP_INDEX &&
-  (adapter !== 'kb-streams' || file !== KB_ROADMAP_INDEX)
+/** A roadmap folder's own files, its page `_index.md` and lists such as `_IDEAS.md`, lead with `_` and are never records. */
+export const isWorkItemFile = (file: string): boolean =>
+  file.endsWith('.md') && !file.startsWith('_') && !RETIRED_FOLDER_PAGES.has(file)
 
 export const isAllowedHorizon = (status: WorkItemStatus, horizon: WorkItemHorizon): boolean =>
   allowedHorizons[status].includes(horizon)
@@ -187,7 +204,7 @@ export interface WorkItemRecord {
   readonly file: string
   readonly path: string
   readonly contents: string
-  /** KB Streams fields outside the known set, in record order; the roadmap adapter rejects them instead. */
+  /** A Knowledge Base's record fields outside the known set, in record order; a project's records reject them. */
   readonly unknownFields: readonly string[]
 }
 
@@ -236,33 +253,33 @@ const timestamp = (value: string, file: string, field: string): string => {
 const parseTaskLinks = (lines: readonly string[], file: string): TaskLinks => {
   let value: unknown
   try {
-    value = parse(`task_links:\n${lines.join('\n')}`)
+    value = parse(`links:\n${lines.join('\n')}`)
   } catch {
-    throw itemError(file, 'task_links must be a provider map of task references')
+    throw itemError(file, 'ki-task-links must be a provider map of task references')
   }
-  const links = (value as { task_links?: unknown } | null)?.task_links
+  const links = (value as { links?: unknown } | null)?.links
   if (!links || typeof links !== 'object' || Array.isArray(links) || !Object.keys(links).length)
-    throw itemError(file, 'task_links must be a non-empty provider map')
+    throw itemError(file, 'ki-task-links must be a non-empty provider map')
 
   const fields = ['authority', 'scope', 'id', 'key', 'url', 'relation'] as const
   const result: Record<string, readonly TaskLink[]> = {}
   for (const [provider, references] of Object.entries(links)) {
     if (!/^[a-z][a-z0-9-]*$/.test(provider) || !Array.isArray(references) || !references.length)
-      throw itemError(file, 'task_links providers must have lower-case names and non-empty reference arrays')
+      throw itemError(file, 'ki-task-links providers must have lower-case names and non-empty reference arrays')
     const seen = new Set<string>()
     result[provider] = references.map((reference: unknown): TaskLink => {
       if (!reference || typeof reference !== 'object' || Array.isArray(reference))
-        throw itemError(file, 'task_links references must be field maps')
+        throw itemError(file, 'ki-task-links references must be field maps')
       const entries = Object.entries(reference)
       if (entries.length !== fields.length || entries.some(([key]) => !fields.includes(key as (typeof fields)[number])))
-        throw itemError(file, 'task_links references must contain only authority, scope, id, key, url and relation')
+        throw itemError(file, 'ki-task-links references must contain only authority, scope, id, key, url and relation')
       const record = reference as Record<(typeof fields)[number], unknown>
       if (fields.some((field) => typeof record[field] !== 'string' || !(record[field] as string).trim()))
-        throw itemError(file, 'task_links reference fields must be non-empty strings')
+        throw itemError(file, 'ki-task-links reference fields must be non-empty strings')
       if (!validTaskLinkRelations.has(record.relation as string))
-        throw itemError(file, 'task_links reference has an unsupported relation')
+        throw itemError(file, 'ki-task-links reference has an unsupported relation')
       const identity = JSON.stringify([provider, record.authority, record.scope, record.id, record.relation])
-      if (seen.has(identity)) throw itemError(file, 'task_links repeats a qualified task relation')
+      if (seen.has(identity)) throw itemError(file, 'ki-task-links repeats a qualified task relation')
       seen.add(identity)
       return record as unknown as TaskLink
     })
@@ -275,24 +292,24 @@ const parseHold = (lines: readonly string[], file: string): WorkItemHold => {
   try {
     value = parse(`hold:\n${lines.join('\n')}`)
   } catch {
-    throw itemError(file, 'hold must be a mapping with reason and condition')
+    throw itemError(file, 'ki-hold must be a mapping with reason and condition')
   }
   const hold = (value as { hold?: unknown } | null)?.hold
   if (!hold || typeof hold !== 'object' || Array.isArray(hold))
-    throw itemError(file, 'hold must be a mapping with reason and condition')
+    throw itemError(file, 'ki-hold must be a mapping with reason and condition')
   const record = hold as Record<string, unknown>
   if (Object.keys(record).some((key) => !['reason', 'condition', 'review'].includes(key)))
-    throw itemError(file, 'hold may contain only reason, condition and review')
-  if (record['reason'] === 'parked') throw itemError(file, `hold.reason parked is retired; ${UNPARK}`)
+    throw itemError(file, 'ki-hold may contain only reason, condition and review')
+  if (record['reason'] === 'parked') throw itemError(file, `ki-hold.reason parked is retired; ${UNPARK}`)
   if (!holdReasons.includes(record['reason'] as HoldReason))
-    throw itemError(file, `hold.reason must be one of ${holdReasons.join(', ')}`)
+    throw itemError(file, `ki-hold.reason must be one of ${holdReasons.join(', ')}`)
   if (typeof record['condition'] !== 'string' || !record['condition'].trim())
-    throw itemError(file, 'hold.condition must name the release condition')
+    throw itemError(file, 'ki-hold.condition must name the release condition')
   if (
     record['review'] !== undefined &&
     (typeof record['review'] !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(record['review']))
   )
-    throw itemError(file, 'hold.review must be an ISO date')
+    throw itemError(file, 'ki-hold.review must be an ISO date')
   return {
     reason: record['reason'] as HoldReason,
     condition: record['condition'],
@@ -303,51 +320,61 @@ const parseHold = (lines: readonly string[], file: string): WorkItemHold => {
 const frontmatter = (
   contents: string,
   file: string,
-  adapter: RepositoryPlanningAdapter,
+  kind: RepositoryPlanningSource['kind'],
   unknownFields: string[] = []
 ): Readonly<WorkItemFields> => {
   const match = /^---\n([\s\S]*?)\n---(?:\n|$)/.exec(contents)
   if (!match?.[1]) throw itemError(file, 'must declare canonical frontmatter')
   const fields: WorkItemFields = {}
   const seen = new Set<string>()
-  let adapterField: string | undefined
+  let noteField: string | undefined
   const lines = match[1].split('\n')
+  const retired = lines.flatMap((line) => {
+    const key = /^([a-z_-]+):/.exec(line)?.[1]
+    const current = key === undefined ? undefined : retiredFieldName(key)
+    return current === undefined ? [] : [[key as string, current] as const]
+  })
+  if (retired.length)
+    throw itemError(
+      file,
+      `uses retired field names ${retired.map(([key]) => key).join(', ')}; fields are ki- and kebab case, as ${retired.map(([, current]) => current).join(', ')}`
+    )
   for (let index = 0; index < lines.length; index++) {
     const line = lines[index] as string
     const entry = /^([a-z_-]+):(?: (.*))?$/.exec(line)
     if (!entry?.[1]) {
-      if (adapter === 'kb-streams' && adapterField && (line === '' || /^\s+/.test(line))) continue
+      if (kind === 'kb' && noteField && (line === '' || /^\s+/.test(line))) continue
       throw itemError(file, 'frontmatter must contain simple key-value fields')
     }
     const [, key, value] = entry
     const common = allowedFields.has(key)
     const documentType = key === documentTypeField
-    if (seen.has(key) || (adapter === 'roadmap' && !common && !documentType))
+    if (seen.has(key) || (kind === 'project' && !common && !documentType))
       throw itemError(file, `has unsupported or repeated field ${key}`)
     seen.add(key)
     if (documentType) {
       if (!value?.trim()) throw itemError(file, `${documentTypeField} must name a document type`)
-      adapterField = undefined
+      noteField = undefined
       continue
     }
-    adapterField = common ? undefined : key
+    noteField = common ? undefined : key
     if (!common) {
-      if (!kbStreamsKnownFields.has(key)) unknownFields.push(key)
+      if (!kbKnownFields.has(key)) unknownFields.push(key)
       continue
     }
-    if (key === 'task_links' || key === 'hold') {
+    if (key === 'ki-task-links' || key === 'ki-hold') {
       if (value)
         throw itemError(
           file,
-          key === 'hold'
-            ? 'hold must be a mapping with reason and condition'
-            : 'task_links must be a nested provider map'
+          key === 'ki-hold'
+            ? 'ki-hold must be a mapping with reason and condition'
+            : 'ki-task-links must be a nested provider map'
         )
       const nested: string[] = []
       while (index + 1 < lines.length && (lines[index + 1] === '' || /^\s+/.test(lines[index + 1] as string)))
         nested.push(lines[++index] as string)
-      if (key === 'hold') fields.hold = parseHold(nested, file)
-      else fields.task_links = parseTaskLinks(nested, file)
+      if (key === 'ki-hold') fields['ki-hold'] = parseHold(nested, file)
+      else fields['ki-task-links'] = parseTaskLinks(nested, file)
       continue
     }
     if (!value) throw itemError(file, 'frontmatter must contain simple key-value fields')
@@ -402,20 +429,22 @@ const adoptedOpenStatuses = new Set<WorkItemStatus>(['draft', 'ready', 'in-progr
 
 /** Names each deprecated shape a record carries, so readers report rather than reject it. */
 const legacyShapes = (fields: Readonly<WorkItemFields>, status: WorkItemStatus): readonly string[] => [
-  ...(fields.initiative ? ['initiative'] : []),
-  ...(legacyWorkItemHorizons.includes(fields.horizon as LegacyWorkItemHorizon) ? [`horizon ${fields.horizon}`] : []),
-  ...(fields.waiting_on_trades ? ['waiting_on_trades'] : []),
-  ...(fields.intake_disposition || fields.intake_disposition_target ? ['intake_disposition'] : []),
-  ...(status === 'done' && fields.horizon && fields.horizon !== 'triage' ? ['horizon on done'] : []),
-  ...(workItemHorizons.includes(fields.horizon as WorkItemHorizon) &&
-  !isAllowedHorizon(status, fields.horizon as WorkItemHorizon) &&
+  ...(fields['ki-initiative'] ? ['ki-initiative'] : []),
+  ...(legacyWorkItemHorizons.includes(fields['ki-horizon'] as LegacyWorkItemHorizon)
+    ? [`horizon ${fields['ki-horizon']}`]
+    : []),
+  ...(fields['ki-waiting-on-trades'] ? ['ki-waiting-on-trades'] : []),
+  ...(fields['ki-intake-disposition'] || fields['ki-intake-disposition-target'] ? ['ki-intake-disposition'] : []),
+  ...(status === 'done' && fields['ki-horizon'] && fields['ki-horizon'] !== 'triage' ? ['horizon on done'] : []),
+  ...(workItemHorizons.includes(fields['ki-horizon'] as WorkItemHorizon) &&
+  !isAllowedHorizon(status, fields['ki-horizon'] as WorkItemHorizon) &&
   status !== 'done'
-    ? [`${status} at ${fields.horizon}`]
+    ? [`${status} at ${fields['ki-horizon']}`]
     : []),
   // The backpack tolerates an adopted record without `kind`; a legacy horizon is reported on its own.
-  ...(fields.kind === undefined &&
+  ...(fields['ki-kind'] === undefined &&
   adoptedOpenStatuses.has(status) &&
-  !legacyWorkItemHorizons.includes(fields.horizon as LegacyWorkItemHorizon)
+  !legacyWorkItemHorizons.includes(fields['ki-horizon'] as LegacyWorkItemHorizon)
     ? ['missing kind']
     : [])
 ]
@@ -430,29 +459,31 @@ const retiredHorizonUse: Readonly<Record<LegacyWorkItemHorizon, string>> = {
  * them: they warn until the window closes and then fail. A closed record needs no retrospective size or kind.
  */
 const migrationGaps = (fields: Readonly<WorkItemFields>, status: WorkItemStatus): readonly string[] => {
-  const retired = legacyWorkItemHorizons.includes(fields.horizon as LegacyWorkItemHorizon)
+  const retired = legacyWorkItemHorizons.includes(fields['ki-horizon'] as LegacyWorkItemHorizon)
   const closed = status === 'done' || status === 'cancelled'
   const window = [
-    ...(fields.purpose === 'adoption' ? ['purpose adoption is retired; use capability or upkeep'] : []),
-    ...(fields.size === undefined && !closed ? ['a record should declare size: s, m, l or xl'] : []),
-    ...(fields.kind === undefined && adoptedOpenStatuses.has(status) && !retired
-      ? ['an adopted record should declare kind']
+    ...(fields['ki-purpose'] === 'adoption' ? ['ki-purpose adoption is retired; use capability or upkeep'] : []),
+    ...(fields['ki-size'] === undefined && !closed ? ['a record should declare ki-size: s, m, l or xl'] : []),
+    ...(fields['ki-kind'] === undefined && adoptedOpenStatuses.has(status) && !retired
+      ? ['an adopted record should declare ki-kind']
       : []),
-    ...(fields.initiative ? ['initiative is retired; name the theme in theme'] : []),
-    ...(fields.project && (fields.theme || fields.initiative)
+    ...(fields['ki-initiative'] ? ['ki-initiative is retired; name the theme in ki-theme'] : []),
+    ...(fields['ki-project'] && (fields['ki-theme'] || fields['ki-initiative'])
       ? ['the theme comes from the project; do not name it beside the project']
       : [])
   ]
   return [
     // The backpack checker already fails a retired horizon; ki lists it as a gap until the window closes.
     ...(retired
-      ? [`retired: horizon '${fields.horizon}'; ${retiredHorizonUse[fields.horizon as LegacyWorkItemHorizon]}`]
+      ? [
+          `retired: horizon '${fields['ki-horizon']}'; ${retiredHorizonUse[fields['ki-horizon'] as LegacyWorkItemHorizon]}`
+        ]
       : []),
     ...window.map((gap) => `migration window: ${gap}`),
     // The assignee window, opened on 2026-11-05, runs on the same terms as the field migration window.
-    ...(fields.assignee === undefined && !closed
+    ...(fields['ki-assignee'] === undefined && !closed
       ? [
-          'assignee window: an open record should declare an assignee: owner, work/<id>, run/<name>, person/<handle> or repo/<name>'
+          'assignee window: an open record should declare ki-assignee: owner, work/<id>, run/<name>, person/<handle> or repo/<name>'
         ]
       : [])
   ]
@@ -466,76 +497,77 @@ export const parseWorkItem = (
 ): WorkItem => {
   /* v8 ignore next -- Every live and historical inventory filters entries through isWorkItemFile first. */
   if (!file.endsWith('.md')) throw itemError(file, 'must use the .md extension')
-  const fields = frontmatter(contents, file, planning.adapter, unknownFields)
-  const id = fields.id as string
+  const fields = frontmatter(contents, file, planning.kind, unknownFields)
+  const id = fields['ki-id'] as string
   if (!WORK_ITEM_ID.test(id) || !file.startsWith(`${id}-`))
     throw itemError(file, 'must use a matching work-item identifier')
-  if (fields.horizon === 'parked') throw itemError(file, `horizon parked is retired; ${UNPARK}`)
-  if (!fields.title || (fields.horizon !== undefined && !horizons.has(fields.horizon)))
+  if (fields['ki-horizon'] === 'parked') throw itemError(file, `ki-horizon parked is retired; ${UNPARK}`)
+  if (!fields['ki-title'] || (fields['ki-horizon'] !== undefined && !horizons.has(fields['ki-horizon'])))
     throw itemError(file, 'has an invalid title or horizon')
-  if (!statuses.has(fields.status as string)) throw itemError(file, 'has an invalid lifecycle status')
-  const status = fields.status as WorkItemStatus
-  const horizon = fields.horizon as WorkItemHorizon | LegacyWorkItemHorizon | undefined
+  if (!statuses.has(fields['ki-status'] as string)) throw itemError(file, 'has an invalid lifecycle status')
+  const status = fields['ki-status'] as WorkItemStatus
+  const horizon = fields['ki-horizon'] as WorkItemHorizon | LegacyWorkItemHorizon | undefined
   if ((status === 'triage' || status === 'cancelled') && horizon !== undefined)
-    throw itemError(file, `must omit horizon at status ${status}`)
+    throw itemError(file, `must omit ki-horizon at status ${status}`)
   if (horizon === undefined && status !== 'triage' && status !== 'done' && status !== 'cancelled')
-    throw itemError(file, `must declare a horizon at status ${status}`)
-  if ((horizon === 'hold') !== (fields.hold !== undefined))
-    throw itemError(file, 'must carry a hold mapping exactly when its horizon is hold')
-  const resolution = enumField(fields, 'resolution', workItemResolutions, file)
+    throw itemError(file, `must declare ki-horizon at status ${status}`)
+  if ((horizon === 'hold') !== (fields['ki-hold'] !== undefined))
+    throw itemError(file, 'must carry a ki-hold mapping exactly when its ki-horizon is hold')
+  const resolution = enumField(fields, 'ki-resolution', workItemResolutions, file)
   if ((status === 'cancelled') !== (resolution !== undefined))
-    throw itemError(file, 'must carry a resolution exactly when it is cancelled')
-  const target = fields.resolution_target
+    throw itemError(file, 'must carry ki-resolution exactly when it is cancelled')
+  const target = fields['ki-resolution-target']
   if (target !== undefined && !targetedResolutions.has(resolution as string))
-    throw itemError(file, `resolution ${resolution} forbids resolution_target`)
+    throw itemError(file, `ki-resolution ${resolution} forbids ki-resolution-target`)
   if (target !== undefined && (!WORK_ITEM_ID.test(target) || target === id))
-    throw itemError(file, 'resolution_target must be another canonical work-item identifier')
+    throw itemError(file, 'ki-resolution-target must be another canonical work-item identifier')
   if (target !== undefined) {
     const recordNamespace = id.slice(0, id.lastIndexOf('-'))
     const repositoryCode =
-      planning.repositoryCode ?? (fields.area ? recordNamespace.slice(0, -(fields.area.length + 1)) : recordNamespace)
+      planning.repositoryCode ??
+      (fields['ki-area'] ? recordNamespace.slice(0, -(fields['ki-area'].length + 1)) : recordNamespace)
     const namespaces = planning.areas.size
       ? [...planning.areas.keys()].map((area) => `${repositoryCode}-${area}`)
       : [repositoryCode]
     if (!namespaces.includes(target.slice(0, target.lastIndexOf('-'))))
       throw itemError(
         file,
-        'resolution_target must name a record in the same repository; describe another repository in ## Cancelled without a target'
+        'ki-resolution-target must name a record in the same repository; describe another repository in ## Cancelled without a target'
       )
   }
-  const baseline = fields['baseline_ref']
+  const baseline = fields['ki-baseline-ref']
   if (baseline !== 'null' && !/^[a-f0-9]{40}$/.test(baseline as string))
-    throw itemError(file, 'baseline_ref must be null or a full commit ID')
-  const createdAt = timestamp(fields.created_at as string, file, 'created_at')
-  const updatedAt = timestamp(fields.updated_at as string, file, 'updated_at')
+    throw itemError(file, 'ki-baseline-ref must be null or a full commit ID')
+  const createdAt = timestamp(fields['ki-created-at'] as string, file, 'ki-created-at')
+  const updatedAt = timestamp(fields['ki-updated-at'] as string, file, 'ki-updated-at')
   if (Date.parse(createdAt) > Date.parse(updatedAt))
-    throw itemError(file, 'created_at must not be later than updated_at')
-  const kind = enumField(fields, 'kind', workItemKinds, file)
-  if (fields.priority !== undefined && !workItemPriorities.includes(fields.priority as WorkItemPriority))
-    throw itemError(file, 'priority must be high, medium or low')
-  const priority = fields.priority as WorkItemPriority | undefined
-  if (fields.size !== undefined && !workItemSizes.includes(fields.size as WorkItemSize))
-    throw itemError(file, 'size must be s, m, l or xl')
-  const size = fields.size as WorkItemSize | undefined
-  if (fields.assignee !== undefined && !WORK_ITEM_ASSIGNEE.test(fields.assignee))
-    throw itemError(file, 'assignee must be owner, work/<id>, run/<name>, person/<handle> or repo/<name>')
-  const assignee = fields.assignee
+    throw itemError(file, 'ki-created-at must not be later than ki-updated-at')
+  const kind = enumField(fields, 'ki-kind', workItemKinds, file)
+  if (fields['ki-priority'] !== undefined && !workItemPriorities.includes(fields['ki-priority'] as WorkItemPriority))
+    throw itemError(file, 'ki-priority must be high, medium or low')
+  const priority = fields['ki-priority'] as WorkItemPriority | undefined
+  if (fields['ki-size'] !== undefined && !workItemSizes.includes(fields['ki-size'] as WorkItemSize))
+    throw itemError(file, 'ki-size must be s, m, l or xl')
+  const size = fields['ki-size'] as WorkItemSize | undefined
+  if (fields['ki-assignee'] !== undefined && !WORK_ITEM_ASSIGNEE.test(fields['ki-assignee']))
+    throw itemError(file, 'ki-assignee must be owner, work/<id>, run/<name>, person/<handle> or repo/<name>')
+  const assignee = fields['ki-assignee']
   if (size === 'xl' && status === 'ready')
     throw itemError(file, 'a ready record must not be size xl; split it before Ready')
-  const purpose = enumField(fields, 'purpose', workItemPurposes, file)
-  const project = referenceField(fields, 'project', file)
-  const theme = referenceField(fields, 'theme', file)
-  const initiative = referenceField(fields, 'initiative', file)
-  if (theme && initiative) throw itemError(file, 'must name a theme or a legacy initiative, not both')
-  const component = slugField(fields, 'component', file)
+  const purpose = enumField(fields, 'ki-purpose', workItemPurposes, file)
+  const project = referenceField(fields, 'ki-project', file)
+  const theme = referenceField(fields, 'ki-theme', file)
+  const initiative = referenceField(fields, 'ki-initiative', file)
+  if (theme && initiative) throw itemError(file, 'must name ki-theme or a legacy ki-initiative, not both')
+  const component = slugField(fields, 'ki-component', file)
   if (component !== undefined && !planning.components.has(component))
-    throw itemError(file, `component ${component} must be declared in [skills.ki-work-roadmap].components`)
+    throw itemError(file, `ki-component ${component} must be declared in [skills.ki-work-roadmap].components`)
   const legacy = legacyShapes(fields, status)
   const gaps = migrationGaps(fields, status)
   return {
     id,
-    ...(fields.area ? { area: fields.area } : {}),
-    title: fields.title as string,
+    ...(fields['ki-area'] ? { area: fields['ki-area'] } : {}),
+    title: fields['ki-title'] as string,
     ...(theme ? { theme } : {}),
     ...(horizon ? { horizon } : {}),
     status,
@@ -547,16 +579,16 @@ export const parseWorkItem = (
     ...(priority ? { priority } : {}),
     ...(size ? { size } : {}),
     ...(assignee ? { assignee } : {}),
-    ...(fields.hold ? { hold: fields.hold } : {}),
+    ...(fields['ki-hold'] ? { hold: fields['ki-hold'] } : {}),
     ...(resolution ? { resolution } : {}),
     ...(target ? { resolutionTarget: target } : {}),
-    blocks: parseList(fields.blocks as string, file, 'blocks'),
-    blockedBy: parseList(fields['blocked_by'] as string, file, 'blocked_by'),
+    blocks: parseList(fields['ki-blocks'] as string, file, 'ki-blocks'),
+    blockedBy: parseList(fields['ki-blocked-by'] as string, file, 'ki-blocked-by'),
     baselineRef: baseline === 'null' ? null : (baseline as string),
     createdAt,
     updatedAt,
-    ...(fields.transferred_from ? { transferredFrom: fields.transferred_from } : {}),
-    ...(fields.task_links ? { taskLinks: fields.task_links } : {}),
+    ...(fields['ki-transferred-from'] ? { transferredFrom: fields['ki-transferred-from'] } : {}),
+    ...(fields['ki-task-links'] ? { taskLinks: fields['ki-task-links'] } : {}),
     ...(legacy.length ? { legacy } : {}),
     ...(gaps.length ? { gaps } : {})
   }
@@ -619,7 +651,7 @@ export const readWorkItemRecordInventory = async (
   const entries = await readdir(directory)
   const outcomes = await Promise.all(
     entries
-      .filter((entry) => isWorkItemFile(entry, planning.adapter))
+      .filter((entry) => isWorkItemFile(entry))
       .sort()
       .map(async (entry): Promise<{ record: WorkItemRecord } | { fault: WorkItemFault }> => {
         try {
@@ -675,6 +707,59 @@ export const readWorkItems = async (
   planning: RepositoryPlanningSource
 ): Promise<readonly WorkItem[]> => (await readWorkItemRecords(repository, planning)).map(({ item }) => item)
 
+/** A record's file name: its identifier, then a slug. */
+const RECORD_FILE = /^[A-Z0-9][A-Z0-9-]{1,23}-\d{3,}-.+\.md$/
+
+const entriesOf = async (path: string): Promise<readonly string[]> => readdir(path).catch(() => [])
+
+/** The retired field names in a ledger's front matter; a ledger that cannot be read or parsed names none here. */
+const retiredLedgerFieldsIn = async (path: string): Promise<readonly string[]> => {
+  const front = /^---\r?\n([\s\S]*?)\r?\n---/.exec(await readFile(path, 'utf8').catch(() => ''))?.[1]
+  if (front === undefined) return []
+  try {
+    const fields = parse(front) as unknown
+    return typeof fields === 'object' && fields !== null && !Array.isArray(fields)
+      ? retiredLedgerFields(fields as Record<string, unknown>)
+      : []
+  } catch {
+    return []
+  }
+}
+
+/**
+ * Warns on the roadmap's retired positions, which nothing reads (Repository shapes (11), 4.4 and 4.6): records
+ * directly under `docs/roadmap/`, the ledger under its old name `_ISSUES.md` or with its fields under their old names,
+ * a roadmap folder opening on `README.md` or `Roadmap.md`, and `Streams/Roadmap/`.
+ */
+export const roadmapPositionWarnings = async (repository: string): Promise<readonly string[]> => {
+  const top = await entriesOf(join(repository, ROADMAP_DIRECTORY))
+  const ledger = top.includes('_index.md')
+    ? await retiredLedgerFieldsIn(join(repository, ROADMAP_DIRECTORY, '_index.md'))
+    : []
+  const items = await entriesOf(join(repository, WORK_ITEM_DIRECTORY))
+  const stranded = top.filter((name) => RECORD_FILE.test(name)).length
+  const streams = await roadmapDirectoryState(join(repository, 'Streams', 'Roadmap'))
+  return [
+    ...(stranded
+      ? [
+          `${ROADMAP_DIRECTORY}/ holds ${stranded} record${stranded === 1 ? '' : 's'} directly, not read; records sit in ${WORK_ITEM_DIRECTORY}/`
+        ]
+      : []),
+    ...(top.includes('_ISSUES.md')
+      ? [
+          `${ROADMAP_DIRECTORY}/_ISSUES.md is the ledger's retired name, not read; the ledger is ${ROADMAP_DIRECTORY}/_index.md`
+        ]
+      : []),
+    ...(ledger.length ? [`${ROADMAP_DIRECTORY}/_index.md ${describeRetiredLedgerFields(ledger)}`] : []),
+    ...[...top.map((name) => [ROADMAP_DIRECTORY, name]), ...items.map((name) => [WORK_ITEM_DIRECTORY, name])]
+      .filter(([, name]) => RETIRED_FOLDER_PAGES.has(name as string))
+      .map(([directory, name]) => `${directory}/${name} is a retired folder page; a folder opens on _index.md`),
+    ...(streams?.isDirectory()
+      ? [`Streams/Roadmap/ is retired and not read; records sit in ${WORK_ITEM_DIRECTORY}/`]
+      : [])
+  ]
+}
+
 /** Reports whether the selected adapter root exists; a non-directory root still exists and remains a diagnostic. */
 export const hasWorkItemRoot = async (repository: string, planning: RepositoryPlanningSource): Promise<boolean> =>
   (await roadmapDirectoryState(join(repository, planning.directory))) !== undefined
@@ -704,13 +789,13 @@ const workItemRecord = async (
 export const utcSecond = (milliseconds: number): string =>
   new Date(Math.floor(milliseconds / 1000) * 1000).toISOString().replace('.000Z', 'Z')
 
-/** The next `updated_at` for a governed mutation: now, or one second after the previous value. */
+/** The next `ki-updated-at` for a governed mutation: now, or one second after the previous value. */
 export const advancedTimestamp = (previous: string, now: number): string =>
   utcSecond(Math.max(now, Date.parse(previous) + 1000))
 
 /** Renders a hold mapping as indented frontmatter lines. */
 export const renderHold = (hold: WorkItemHold): readonly string[] => [
-  'hold:',
+  'ki-hold:',
   `  reason: ${hold.reason}`,
   `  condition: ${JSON.stringify(hold.condition)}`,
   ...(hold.review ? [`  review: ${JSON.stringify(hold.review)}`] : [])
@@ -727,15 +812,15 @@ const renderHorizon = (
     const source = fields.split('\n')
     for (let index = 0; index < source.length; index++) {
       const line = source[index] as string
-      if (line === 'hold:') {
+      if (line === 'ki-hold:') {
         while (index + 1 < source.length && /^\s+/.test(source[index + 1] as string)) index++
         continue
       }
-      if (line.startsWith('horizon: ')) {
-        lines.push(`horizon: ${horizon}`, ...(hold ? renderHold(hold) : []))
+      if (line.startsWith('ki-horizon: ')) {
+        lines.push(`ki-horizon: ${horizon}`, ...(hold ? renderHold(hold) : []))
         continue
       }
-      lines.push(line.startsWith('updated_at: ') ? `updated_at: ${updatedAt}` : line)
+      lines.push(line.startsWith('ki-updated-at: ') ? `ki-updated-at: ${updatedAt}` : line)
     }
     return `---\n${lines.join('\n')}\n---`
   })

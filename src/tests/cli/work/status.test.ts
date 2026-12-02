@@ -67,7 +67,7 @@ const setup = async (): Promise<Sandbox> => {
     'ki-since': '2026-11-23T06:00:00Z',
     'ki-received': '2026-11-23T06:30:00Z',
     'ki-mark': '2026-11-23T05:00:00Z',
-    'ki-method_read': '1234567',
+    'ki-method-read': '1234567',
     'ki-workers':
       '\n  - id: actor:ward\n    role: warden\n    tier: managers\n    since: 2026-11-20T00:00:00Z\n    status: active\n  - role: journeyman\n    tier: makers\n    status: vacant\n  - not a seat'
   })
@@ -78,7 +78,7 @@ const setup = async (): Promise<Sandbox> => {
     'ki-repositories': '\n  - elsewhere/app',
     'ki-state': 'handoff',
     'ki-target': 'run/review',
-    'ki-method_read': "'abc1234'",
+    'ki-method-read': "'abc1234'",
     'ki-role': undefined,
     'ki-description': undefined
   })
@@ -322,14 +322,10 @@ describe('ki work status', () => {
         'bad.tail',
         'bad.orphan',
         'zz.misplaced',
-        'bad.summit+earlier',
-        'bad.plain'
+        'bad.summit+earlier'
       ])
     )
-    expect(work.find((each: { id: string }) => each.id === 'bad.plain')).toMatchObject({
-      worker: 'agent',
-      state: 'with-worker'
-    })
+    expect(ids).not.toContain('bad.plain')
     expect(ids).not.toContain('bad.summit+strand')
     const warnings = [
       'work/bad/bad.empty/ has no _index.md',
@@ -343,7 +339,8 @@ describe('ki work status', () => {
       'work/bad/bad.lost/_index.md: ki-parent bad.missing names no package in the store',
       'work/bad/bad.one/_index.md: ki-parent closes a cycle back to bad.one',
       'work/bad/bad.orphan/_index.md: ki-parent bad.level names a package that cannot be read',
-      'work/bad/bad.plain/_index.md: reads id, worker without the ki- prefix',
+      'work/bad/bad.plain/_index.md: does not read id, worker, state: fields are ki- and kebab case',
+      'work/bad/bad.plain/_index.md: ki-id must be a dotted work id',
       'work/bad/bad.summit/earlier/_index.md: ki-id bad.summit.earlier is the earlier sub-package form, read as bad.summit+earlier',
       "work/bad/zz.misplaced/_index.md: ki-id zz.misplaced stands outside its territory's folder, work/bad/",
       'work/bad/bad.parent/_index.md: ki-parent must be a dotted work id',

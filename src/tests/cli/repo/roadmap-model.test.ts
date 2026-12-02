@@ -1,4 +1,4 @@
-import { mkdir, realpath, rm } from 'node:fs/promises'
+import { realpath, rm } from 'node:fs/promises'
 import { describe, expect, test } from 'vitest'
 import { sandbox } from '../_cli_helper.ts'
 import { capitalHome, home } from '../_territory_helper.ts'
@@ -31,6 +31,10 @@ const declaration = (repository?: string, capital?: string, components?: readonl
     ''
   ].join('\n')
 
+/** A record field's written name: the `ki-` kebab form of the short name used here (FM-PREFIX, FIELD-CASE a). */
+const written = (key: string): string => (key.startsWith('ki-') ? key : `ki-${key.replaceAll('_', '-')}`)
+
+/** A record whose fields are named in the short form here and written in their `ki-` kebab form. */
 const record = (
   fields: Readonly<Record<string, string | undefined>> = {},
   body = '## Context\n\nTest item.\n'
@@ -50,7 +54,7 @@ const record = (
   }
   return `---\n${Object.entries(values)
     .filter((entry): entry is [string, string] => entry[1] !== undefined)
-    .map(([key, value]) => `${key}:${value.startsWith('\n') ? value : ` ${value}`}`)
+    .map(([key, value]) => `${written(key)}:${value.startsWith('\n') ? value : ` ${value}`}`)
     .join('\n')}\n---\n\n${body}`
 }
 
@@ -70,37 +74,31 @@ const registryFile = (
   ].join('\n')
 
 const projectNote = (slug: string, theme?: string): string =>
-  `---\nnote_type: streams/project\nslug: ${slug}\n${theme ? `theme: ${theme}\n` : ''}---\n\n# ${slug}\n`
+  `---\nki-slug: ${slug}\n${theme ? `ki-theme: ${theme}\n` : ''}---\n\n# ${slug}\n`
 
-const themeNote = (slug: string): string => `---\nnote_type: streams/theme\nslug: ${slug}\n---\n\n# ${slug}\n`
+const themeNote = (slug: string): string => `---\nki-slug: ${slug}\n---\n\n# ${slug}\n`
 
 /** A member repository and its Capital, with the Capital's Project registry and a local ki registry naming both. */
 const territory = async (box: Box): Promise<{ readonly member: string; readonly capital: string }> => {
   await box.project.write('member/.ki.toml', declaration(home('example/member'), capitalHome))
   await box.project.write('capital/.ki.toml', declaration(capitalHome, capitalHome))
-  await box.project.write('capital/Streams/Projects/alpha.md', projectNote('alpha', 'init-one'))
-  // A Project holding a design folder is read through its folder note; the design artefacts beside it are not notes.
-  await box.project.write('capital/Streams/Projects/beta/beta.md', projectNote('beta'))
-  await box.project.write('capital/Streams/Projects/beta/design/design.md', projectNote('design-index'))
-  await box.project.write('capital/Streams/Projects/gamma/notes.md', projectNote('gamma'))
-  await box.project.write('capital/Streams/Projects/Projects.md', projectNote('indexed', 'init-one'))
-  await box.project.write('capital/Streams/Themes/init-one.md', themeNote('init-one'))
-  await box.project.write('capital/Streams/Themes/init-two.md', themeNote('init-two'))
-  await box.project.write('capital/Streams/Themes/Themes.md', themeNote('indexed'))
-  await box.project.write('capital/Streams/Themes/bad.md', themeNote('Bad Slug'))
-  await box.project.write('capital/Streams/Themes/project.md', projectNote('stray', 'init-one'))
-  await box.project.write('capital/Streams/Themes/bare.md', '# No frontmatter\n')
-  await box.project.write('capital/Streams/Projects/Loose.md', '---\ninitiatives: none\n---\n')
-  await box.project.write('capital/Streams/Projects/other.md', '---\nnote_type: streams/other\nslug: other\n---\n')
-  await box.project.write(
-    'capital/Streams/Projects/bad-slug.md',
-    '---\nnote_type: streams/project\nslug: Bad Slug\n---\n'
-  )
-  await box.project.write('capital/Streams/Projects/bare.md', '# No frontmatter\n')
-  await box.project.write('capital/Streams/Projects/broken.md', '---\nslug: [unclosed\n---\n')
-  await box.project.write('capital/Streams/Projects/listed.md', '---\n- one\n---\n')
-  await box.project.write('capital/Streams/Projects/notes.txt', 'not a project\n')
-  await mkdir(`${box.project.path}/capital/Streams/Projects/archive.md`, { recursive: true })
+  await box.project.write('capital/docs/roadmap/projects/alpha.md', projectNote('alpha', 'init-one'))
+  await box.project.write('capital/docs/roadmap/projects/beta.md', projectNote('beta'))
+  // Folders inside the registry are not read: a Project is one flat note, its design artefacts kept elsewhere.
+  await box.project.write('capital/docs/roadmap/projects/beta/design/design.md', projectNote('design-index'))
+  await box.project.write('capital/docs/roadmap/projects/gamma/notes.md', projectNote('gamma'))
+  await box.project.write('capital/docs/roadmap/projects/_index.md', projectNote('indexed', 'init-one'))
+  await box.project.write('capital/docs/roadmap/themes/init-one.md', themeNote('init-one'))
+  await box.project.write('capital/docs/roadmap/themes/init-two.md', themeNote('init-two'))
+  await box.project.write('capital/docs/roadmap/themes/_index.md', themeNote('indexed'))
+  await box.project.write('capital/docs/roadmap/themes/bad.md', themeNote('Bad Slug'))
+  await box.project.write('capital/docs/roadmap/themes/bare.md', '# No frontmatter\n')
+  await box.project.write('capital/docs/roadmap/projects/Loose.md', '---\nki-lifecycle: active\n---\n')
+  await box.project.write('capital/docs/roadmap/projects/bad-slug.md', '---\nki-slug: Bad Slug\n---\n')
+  await box.project.write('capital/docs/roadmap/projects/bare.md', '# No frontmatter\n')
+  await box.project.write('capital/docs/roadmap/projects/broken.md', '---\nki-slug: [unclosed\n---\n')
+  await box.project.write('capital/docs/roadmap/projects/listed.md', '---\n- one\n---\n')
+  await box.project.write('capital/docs/roadmap/projects/notes.txt', 'not a project\n')
   const member = await realpath(`${box.project.path}/member`)
   const capital = await realpath(`${box.project.path}/capital`)
   await box.state.write(
@@ -114,7 +112,7 @@ const territory = async (box: Box): Promise<{ readonly member: string; readonly 
 }
 
 const roadmapFile = (box: Box, repository: string, id: string, contents: string) =>
-  box.project.write(`${repository}/docs/roadmap/${id}-item.md`, contents)
+  box.project.write(`${repository}/docs/roadmap/items/${id}-item.md`, contents)
 
 test('keeps resolution targets within declared repository areas', async () => {
   const box = await sandbox()
@@ -170,7 +168,7 @@ test.each(['duplicate', 'merged', 'superseded'])(
     )
     await roadmapFile(box, 'repo', 'KI-TOOL-KI-CLI-003', local)
     expect((await box.run('ki repo --repo repo roadmap list')).exitCode).toBe(0)
-    expect(await box.project.read('repo/docs/roadmap/KI-TOOL-KI-CLI-003-item.md')).toBe(local)
+    expect(await box.project.read('repo/docs/roadmap/items/KI-TOOL-KI-CLI-003-item.md')).toBe(local)
     const external = record(
       { horizon: undefined, status: 'cancelled', resolution },
       '## Cancelled\n\nThe KI Agentic backpack repository owns the replacing roadmap contract work.\n'
@@ -180,7 +178,7 @@ test.each(['duplicate', 'merged', 'superseded'])(
     expect(result.exitCode).toBe(0)
     expect(JSON.parse(result.output).items[0]).toMatchObject({ resolution })
     expect(JSON.parse(result.output).items[0]).not.toHaveProperty('resolutionTarget')
-    expect(await box.project.read('repo/docs/roadmap/KI-TOOL-KI-CLI-003-item.md')).toBe(external)
+    expect(await box.project.read('repo/docs/roadmap/items/KI-TOOL-KI-CLI-003-item.md')).toBe(external)
   }
 )
 
@@ -196,7 +194,7 @@ test('reads a returned resolution, whose idea waits elsewhere, and forbids it a 
   expect(result.exitCode).toBe(0)
   expect(JSON.parse(result.output).items[0]).toMatchObject({ status: 'cancelled', resolution: 'returned' })
   expect(JSON.parse(result.output).items[0]).not.toHaveProperty('resolutionTarget')
-  expect(await box.project.read('repo/docs/roadmap/KI-TOOL-KI-CLI-003-item.md')).toBe(returned)
+  expect(await box.project.read('repo/docs/roadmap/items/KI-TOOL-KI-CLI-003-item.md')).toBe(returned)
   await roadmapFile(
     box,
     'repo',
@@ -205,7 +203,7 @@ test('reads a returned resolution, whose idea waits elsewhere, and forbids it a 
   )
   const refused = await box.run('ki repo --repo repo roadmap list')
   expect(refused.exitCode).toBe(1)
-  expect(refused.output).toContain('resolution returned forbids resolution_target')
+  expect(refused.output).toContain('ki-resolution returned forbids ki-resolution-target')
 })
 
 describe('[ki repo roadmap] model fields', () => {
@@ -279,7 +277,7 @@ describe('[ki repo roadmap] model fields', () => {
     })
     expect(byId['KI-TOOL-KI-CLI-005']).toMatchObject({
       initiative: 'cli',
-      legacy: ['initiative', 'waiting_on_trades', 'in-progress at next']
+      legacy: ['ki-initiative', 'ki-waiting-on-trades', 'in-progress at next']
     })
   })
 
@@ -287,97 +285,101 @@ describe('[ki repo roadmap] model fields', () => {
     const box = await sandbox()
     await box.project.write('repo/.ki.toml', declaration(home('example/repo')))
     const cases: readonly [string, Readonly<Record<string, string | undefined>>, string][] = [
-      ['kind', { kind: 'build' }, 'kind must be one of deliver, decide, investigate, audit'],
-      ['purpose', { purpose: 'fun' }, 'purpose must be one of capability'],
-      ['project', { project: 'Not_A_Slug' }, 'project must be a lowercase kebab-case slug'],
+      ['kind', { kind: 'build' }, 'ki-kind must be one of deliver, decide, investigate, audit'],
+      ['purpose', { purpose: 'fun' }, 'ki-purpose must be one of capability'],
+      ['project', { project: 'Not_A_Slug' }, 'ki-project must be a lowercase kebab-case slug'],
       [
         'over-qualified project',
         { project: 'one/two/three' },
-        'project must be a lowercase kebab-case slug, optionally qualified as <territory>/<slug>'
+        'ki-project must be a lowercase kebab-case slug, optionally qualified as <territory>/<slug>'
       ],
-      ['qualified component', { component: 'one/two' }, 'component must be a lowercase kebab-case slug'],
+      ['qualified component', { component: 'one/two' }, 'ki-component must be a lowercase kebab-case slug'],
       [
         'undeclared component',
         { component: 'web' },
-        'component web must be declared in [skills.ki-work-roadmap].components'
+        'ki-component web must be declared in [skills.ki-work-roadmap].components'
       ],
-      ['horizon at triage', { status: 'triage' }, 'must omit horizon at status triage'],
+      ['horizon at triage', { status: 'triage' }, 'must omit ki-horizon at status triage'],
       [
         'horizon at cancelled',
         { status: 'cancelled', resolution: 'obsolete' },
-        'must omit horizon at status cancelled'
+        'must omit ki-horizon at status cancelled'
       ],
-      ['missing horizon', { horizon: undefined }, 'must declare a horizon at status draft'],
-      ['hold without mapping', { horizon: 'hold' }, 'must carry a hold mapping exactly when its horizon is hold'],
+      ['missing horizon', { horizon: undefined }, 'must declare ki-horizon at status draft'],
+      ['hold without mapping', { horizon: 'hold' }, 'must carry a ki-hold mapping exactly when its ki-horizon is hold'],
       [
         'mapping without hold',
         { hold: '\n  reason: pre-empted\n  condition: Later' },
-        'must carry a hold mapping exactly when its horizon is hold'
+        'must carry a ki-hold mapping exactly when its ki-horizon is hold'
       ],
-      ['scalar hold', { horizon: 'hold', hold: 'parked' }, 'hold must be a mapping with reason and condition'],
-      ['list hold', { horizon: 'hold', hold: '\n  - parked' }, 'hold must be a mapping with reason and condition'],
+      ['scalar hold', { horizon: 'hold', hold: 'parked' }, 'ki-hold must be a mapping with reason and condition'],
+      ['list hold', { horizon: 'hold', hold: '\n  - parked' }, 'ki-hold must be a mapping with reason and condition'],
       [
         'broken hold',
         { horizon: 'hold', hold: '\n  reason: [parked' },
-        'hold must be a mapping with reason and condition'
+        'ki-hold must be a mapping with reason and condition'
       ],
       [
         'extra hold key',
         { horizon: 'hold', hold: '\n  reason: pre-empted\n  condition: Later\n  owner: me' },
-        'hold may contain only reason, condition and review'
+        'ki-hold may contain only reason, condition and review'
       ],
-      ['hold reason', { horizon: 'hold', hold: '\n  reason: bored\n  condition: Later' }, 'hold.reason must be one of'],
+      [
+        'hold reason',
+        { horizon: 'hold', hold: '\n  reason: bored\n  condition: Later' },
+        'ki-hold.reason must be one of'
+      ],
       [
         'parked hold reason',
         { horizon: 'hold', hold: '\n  reason: parked\n  condition: Later' },
-        'hold.reason parked is retired; unpark the record: hold it as waiting-for or pre-empted, or move it to now or next'
+        'ki-hold.reason parked is retired; unpark the record: hold it as waiting-for or pre-empted, or move it to now or next'
       ],
       [
         'parked horizon',
         { horizon: 'parked' },
-        'horizon parked is retired; unpark the record: hold it as waiting-for or pre-empted, or move it to now or next'
+        'ki-horizon parked is retired; unpark the record: hold it as waiting-for or pre-empted, or move it to now or next'
       ],
       [
         'hold condition',
         { horizon: 'hold', hold: '\n  reason: pre-empted\n  condition: "  "' },
-        'hold.condition must name the release condition'
+        'ki-hold.condition must name the release condition'
       ],
       [
         'hold review',
         { horizon: 'hold', hold: '\n  reason: pre-empted\n  condition: Later\n  review: soon' },
-        'hold.review must be an ISO date'
+        'ki-hold.review must be an ISO date'
       ],
       [
         'hold trades',
         { horizon: 'hold', hold: '\n  reason: pre-empted\n  condition: Later\n  trades: [TRD-0000000a]' },
-        'hold may contain only reason, condition and review'
+        'ki-hold may contain only reason, condition and review'
       ],
-      ['missing resolution', { horizon: undefined, status: 'cancelled' }, 'must carry a resolution exactly when'],
-      ['open resolution', { resolution: 'obsolete' }, 'must carry a resolution exactly when'],
+      ['missing resolution', { horizon: undefined, status: 'cancelled' }, 'must carry ki-resolution exactly when'],
+      ['open resolution', { resolution: 'obsolete' }, 'must carry ki-resolution exactly when'],
       [
         'unknown resolution',
         { horizon: undefined, status: 'cancelled', resolution: 'abandoned' },
-        'resolution must be one of'
+        'ki-resolution must be one of'
       ],
       [
         'foreign target',
         { horizon: undefined, status: 'cancelled', resolution: 'merged', resolution_target: 'KI-HARNESS-GOV-170' },
-        'resolution_target must name a record in the same repository'
+        'ki-resolution-target must name a record in the same repository'
       ],
       [
         'forbidden target',
         { horizon: undefined, status: 'cancelled', resolution: 'rejected', resolution_target: 'KI-TOOL-KI-CLI-004' },
-        'resolution rejected forbids resolution_target'
+        'ki-resolution rejected forbids ki-resolution-target'
       ],
       [
         'self target',
         { horizon: undefined, status: 'cancelled', resolution: 'superseded', resolution_target: 'KI-TOOL-KI-CLI-003' },
-        'resolution_target must be another canonical work-item identifier'
+        'ki-resolution-target must be another canonical work-item identifier'
       ],
       [
         'malformed target',
         { horizon: undefined, status: 'cancelled', resolution: 'superseded', resolution_target: 'later' },
-        'resolution_target must be another canonical work-item identifier'
+        'ki-resolution-target must be another canonical work-item identifier'
       ]
     ]
     for (const [name, fields, message] of cases) {
@@ -410,7 +412,7 @@ describe('[ki repo roadmap] model fields', () => {
     const legacy = await box.run('ki repo --repo repo roadmap list --format json')
     expect(legacy.exitCode).toBe(0)
     expect(JSON.parse(legacy.output).items.map((entry: { legacy: string[] }) => entry.legacy)).toEqual([
-      ['horizon triage', 'intake_disposition'],
+      ['horizon triage', 'ki-intake-disposition'],
       ['horizon on done'],
       ['horizon waiting-for'],
       ['missing kind'],
@@ -552,7 +554,9 @@ describe('[ki repo roadmap list --by]', () => {
     expect(project).toContain('KI-TOOL-KI-CLI-009 [done] Model item')
     expect(project).toContain('KI-TOOL-KI-CLI-008 [draft @ now] Model item')
     expect(project).toContain('warnings (3)')
-    expect(project).toContain('Project folder notes beta; make each a flat Streams/Projects/<slug>.md')
+    expect(project).toContain(
+      'docs/roadmap/projects/ beta/, gamma/ not read; each entry is one note, docs/roadmap/projects/<slug>.md'
+    )
     expect(project).toContain('KI-TOOL-KI-CLI-003: project gamma is not in the registry')
 
     expect(byTheme.exitCode).toBe(0)
@@ -576,17 +580,13 @@ describe('[ki repo roadmap list --by]', () => {
     await territory(box)
     await roadmapFile(box, 'capital', 'KI-TOOL-KI-CLI-001', record({ id: 'KI-TOOL-KI-CLI-001', project: 'alpha' }))
     await roadmapFile(box, 'member', 'KI-TOOL-KI-CLI-002', record({ id: 'KI-TOOL-KI-CLI-002', project: 'alpha' }))
-    await box.project.mkdir('empty/docs/roadmap')
+    await box.project.mkdir('empty/docs/roadmap/items')
     await box.project.write('empty/.ki.toml', declaration(home('example/empty'), capitalHome))
     await box.project.write('absent/.ki.toml', declaration(home('example/absent'), capitalHome))
-    await rm(`${box.project.path}/capital/Streams/Themes`, { recursive: true })
-    await box.project.write(
-      'capital/Streams/Projects/Initiatives.md',
-      '---\ninitiatives:\n  - init-one\n  - Not A Slug\n  - 7\n---\n\n# Initiatives\n\nSlug `init-two`.\n'
-    )
+    await rm(`${box.project.path}/capital/docs/roadmap/themes`, { recursive: true })
+    await box.project.write('capital/docs/roadmap/projects/Projects.md', projectNote('paged', 'init-two'))
 
     const own = await box.run('ki repo --repo capital roadmap list --by theme')
-    await box.project.write('capital/Streams/Projects/Initiatives.md', '# Initiatives\n\nSlug `init-one`.\n')
     const aggregate = await box.run(
       'ki repo --repo capital --repo member --repo empty --repo absent roadmap list --aggregate --by theme'
     )
@@ -595,56 +595,65 @@ describe('[ki repo roadmap list --by]', () => {
     expect(own.exitCode).toBe(0)
     expect(own.output).toContain('theme init-one (1)')
     expect(own.output).toContain(
-      'Streams/Projects/Initiatives.md is retired; keep one theme page per theme in Streams/Themes/'
+      'docs/roadmap/projects/Projects.md is a retired folder page; a folder opens on _index.md'
     )
+    expect(own.output).not.toContain('init-two')
     expect(aggregate.exitCode).toBe(0)
     expect(aggregate.output).toContain('theme init-one (2)')
     expect(plain.output).toContain('next (2)')
   })
 
-  test('reads the thread-model registry and initiative fields as themes, warning of each new home', async () => {
+  test('warns on the retired registry positions and field forms without reading them', async () => {
     const box = await sandbox()
     await territory(box)
-    await rm(`${box.project.path}/capital/Streams/Themes`, { recursive: true })
-    await box.project.write(
-      'capital/Streams/Initiatives/init-one.md',
-      '---\nnote_type: streams/initiative\nslug: init-one\n---\n'
-    )
-    await box.project.write('capital/Streams/Initiatives/Initiatives.md', '---\nnote_type: streams/initiative\n---\n')
-    await box.project.write(
-      'capital/Streams/Initiatives/bad.md',
-      '---\nnote_type: streams/initiative\nslug: Bad\n---\n'
-    )
-    await box.project.write('capital/Streams/Initiatives/stray.md', projectNote('stray'))
-    await box.project.write(
-      'capital/Streams/Projects/delta.md',
-      '---\nnote_type: streams/project\nslug: delta\ninitiative: init-one\n---\n'
-    )
+    await box.project.write('capital/Streams/Projects/delta.md', projectNote('delta', 'init-two'))
+    await box.project.write('capital/Streams/Themes/init-three.md', themeNote('init-three'))
+    await box.project.write('capital/docs/roadmap/projects/epsilon.md', '---\nslug: epsilon\ntheme: init-two\n---\n')
+    await box.project.write('capital/docs/roadmap/themes/Themes.md', themeNote('paged'))
     await roadmapFile(box, 'member', 'KI-TOOL-KI-CLI-001', record({ id: 'KI-TOOL-KI-CLI-001', project: 'delta' }))
-    await roadmapFile(box, 'member', 'KI-TOOL-KI-CLI-002', record({ id: 'KI-TOOL-KI-CLI-002', initiative: 'init-one' }))
+    await roadmapFile(box, 'member', 'KI-TOOL-KI-CLI-002', record({ id: 'KI-TOOL-KI-CLI-002', project: 'epsilon' }))
+    await roadmapFile(box, 'member', 'KI-TOOL-KI-CLI-003', record({ id: 'KI-TOOL-KI-CLI-003', theme: 'init-three' }))
+    await roadmapFile(box, 'member', 'KI-TOOL-KI-CLI-004', record({ id: 'KI-TOOL-KI-CLI-004', initiative: 'init-one' }))
     await roadmapFile(
       box,
       'member',
-      'KI-TOOL-KI-CLI-003',
-      record({ id: 'KI-TOOL-KI-CLI-003', theme: 'init-one', initiative: 'init-one' })
+      'KI-TOOL-KI-CLI-005',
+      record({ id: 'KI-TOOL-KI-CLI-005', theme: 'init-one', initiative: 'init-one' })
     )
 
     const byTheme = await box.run('ki repo --repo member roadmap list --by theme')
 
-    expect(byTheme.output).toContain('theme init-one (2)')
     expect(byTheme.output).toContain(
-      'Streams/Initiatives/ is the thread-model registry; move init-one to theme pages in Streams/Themes/'
+      'Streams/Projects/ is retired and not read; the registry sits in docs/roadmap/projects/'
     )
-    expect(byTheme.output).toContain('Project notes delta name initiative; rename it theme')
-    expect(byTheme.output).toContain('must name a theme or a legacy initiative, not both')
+    expect(byTheme.output).toContain(
+      'Streams/Themes/ is retired and not read; the registry sits in docs/roadmap/themes/'
+    )
+    expect(byTheme.output).toContain(
+      'docs/roadmap/projects/ epsilon.md name slug without the ki- prefix, not read; fields are ki- and kebab case'
+    )
+    expect(byTheme.output).toContain(
+      'docs/roadmap/themes/Themes.md is a retired folder page; a folder opens on _index.md'
+    )
+    expect(byTheme.output).toContain('KI-TOOL-KI-CLI-001: project delta is not in the registry')
+    expect(byTheme.output).toContain('KI-TOOL-KI-CLI-002: project epsilon is not in the registry')
+    expect(byTheme.output).toContain('KI-TOOL-KI-CLI-003: theme init-three is not in the registry')
+    expect(byTheme.output).not.toContain('theme paged')
+    expect(byTheme.output).toContain('must name ki-theme or a legacy ki-initiative, not both')
+
+    await rm(`${box.project.path}/capital/docs/roadmap`, { recursive: true })
+    const streamsOnly = await box.run('ki repo --repo member roadmap list --by theme')
+    expect(streamsOnly.output).toContain(
+      'project registry unavailable: the capital has no docs/roadmap/projects/ or docs/roadmap/themes/ registry; its Streams/ registry is retired and not read'
+    )
   })
 
   test('resolves qualified references in their named territory and warns when it cannot', async () => {
     const box = await sandbox()
     const { member, capital } = await territory(box)
     await box.project.write('other/.ki.toml', declaration(home('example/other'), home('example/other')))
-    await box.project.write('other/Streams/Projects/host.md', projectNote('host', 'rig'))
-    await box.project.write('other/Streams/Themes/rig.md', themeNote('rig'))
+    await box.project.write('other/docs/roadmap/projects/host.md', projectNote('host', 'rig'))
+    await box.project.write('other/docs/roadmap/themes/rig.md', themeNote('rig'))
     await box.project.write('bare/.ki.toml', declaration(home('example/bare'), home('example/bare')))
     const other = await realpath(`${box.project.path}/other`)
     const bare = await realpath(`${box.project.path}/bare`)
@@ -689,7 +698,7 @@ describe('[ki repo roadmap list --by]', () => {
       'territory member registry unavailable: territory member is not declared by a registered Capital'
     )
     expect(project).toContain(
-      'territory bare registry unavailable: the capital has no Streams/Projects/ or Streams/Themes/ registry'
+      'territory bare registry unavailable: the capital has no docs/roadmap/projects/ or docs/roadmap/themes/ registry'
     )
     expect(byTheme.exitCode).toBe(0)
     const theme = byTheme.output
@@ -748,7 +757,7 @@ describe('[ki repo roadmap list --by]', () => {
       ])
     )
     const noProjects = await box.run('ki repo --repo member roadmap list --by theme')
-    await box.project.write('capital/Streams/Themes/init-one.md', themeNote('init-one'))
+    await box.project.write('capital/docs/roadmap/themes/init-one.md', themeNote('init-one'))
     await roadmapFile(box, 'member', 'KI-TOOL-KI-CLI-002', record({ id: 'KI-TOOL-KI-CLI-002', theme: 'init-one' }))
     const themesOnly = await box.run('ki repo --repo member roadmap list --by theme')
 
@@ -765,7 +774,7 @@ describe('[ki repo roadmap list --by]', () => {
     )
     expect(noProjects.exitCode).toBe(0)
     expect(noProjects.output).toContain(
-      'project registry unavailable: the capital has no Streams/Projects/ or Streams/Themes/ registry'
+      'project registry unavailable: the capital has no docs/roadmap/projects/ or docs/roadmap/themes/ registry'
     )
     expect(themesOnly.exitCode).toBe(0)
     expect(themesOnly.output).toContain('theme init-one (1)')
@@ -779,13 +788,13 @@ describe('[ki repo roadmap] grouping across the selected set', () => {
     const box = await sandbox()
     const { member, capital } = await territory(box)
     await box.project.write(
-      'capital/Streams/Projects/alpha.md',
-      '---\nnote_type: streams/project\nslug: alpha\ntheme: init-one\nlifecycle: active\n---\n\n# alpha\n'
+      'capital/docs/roadmap/projects/alpha.md',
+      '---\nki-slug: alpha\nki-theme: init-one\nki-lifecycle: active\n---\n\n# alpha\n'
     )
     await box.project.write('other/.ki.toml', declaration(home('example/other'), home('example/other')))
-    await box.project.write('other/Streams/Projects/alpha.md', projectNote('alpha', 'rig'))
-    await box.project.write('other/Streams/Projects/host.md', projectNote('host', 'rig'))
-    await box.project.write('other/Streams/Themes/rig.md', themeNote('rig'))
+    await box.project.write('other/docs/roadmap/projects/alpha.md', projectNote('alpha', 'rig'))
+    await box.project.write('other/docs/roadmap/projects/host.md', projectNote('host', 'rig'))
+    await box.project.write('other/docs/roadmap/themes/rig.md', themeNote('rig'))
     const other = await realpath(`${box.project.path}/other`)
     await box.state.write(
       'ki/registry.toml',
@@ -834,7 +843,7 @@ describe('[ki repo roadmap] grouping across the selected set', () => {
     expect(summary.output).toMatch(/│ +unassigned +│ +— +│ +d=2 Σ=2 /)
     expect(summary.output).toMatch(/│ +Σ +│ +d=1 Σ=1 +│ +d=7 Σ=7 /)
     expect(summary.output).toContain(
-      'Warnings\n  Project folder notes beta; make each a flat Streams/Projects/<slug>.md\n  KI-TOOL-KI-CLI-008: project ghost is not in the registry'
+      'Warnings\n  docs/roadmap/projects/ beta/, gamma/ not read; each entry is one note, docs/roadmap/projects/<slug>.md\n  KI-TOOL-KI-CLI-008: project ghost is not in the registry'
     )
     expect(summaryByTheme.output).toMatch(/│ +Theme +│/)
     expect(summaryByTheme.output).toMatch(/│ +init-two +│ +— +│ +d=2 Σ=2 /)
@@ -846,7 +855,7 @@ describe('[ki repo roadmap] grouping across the selected set', () => {
   test('filters several horizons at once and skips the roadmap index', async () => {
     const box = await sandbox()
     await box.project.write('repo/.ki.toml', declaration())
-    await box.project.write('repo/docs/roadmap/README.md', '# Roadmap areas\n\n- `CLI` - command line.\n')
+    await box.project.write('repo/docs/roadmap/items/_index.md', '# Roadmap areas\n\n- `CLI` - command line.\n')
     for (const [id, horizon] of [
       ['KI-TOOL-KI-CLI-001', 'now'],
       ['KI-TOOL-KI-CLI-002', 'next'],
@@ -964,7 +973,7 @@ describe('[ki repo roadmap migrate]', () => {
   test('previews the mechanical pass without changing any record', async () => {
     const box = await sandbox()
     await migrationFixture(box)
-    const before = await box.project.read('repo/docs/roadmap/KI-TOOL-KI-CLI-004-item.md')
+    const before = await box.project.read('repo/docs/roadmap/items/KI-TOOL-KI-CLI-004-item.md')
     await box.project.write('absent/.ki.toml', declaration())
     await box.project.write('undeclared/.ki.toml', '[repo]\nbackpacks = ["example/backpack"]\n')
 
@@ -974,12 +983,12 @@ describe('[ki repo roadmap migrate]', () => {
     const output = preview.output
     expect(output).toContain('KI REPO ROADMAP MIGRATE')
     expect(output).toContain('KI-TOOL-KI-CLI-001 KI-TOOL-KI-CLI-001-item.md')
-    expect(output).toContain('- horizon: triage')
-    expect(output).toContain('+ status: triage')
-    expect(output).toContain('+ status: cancelled')
-    expect(output).toContain('+ resolution: duplicate')
-    expect(output).toContain('+ resolution_target: KI-TOOL-KI-CLI-001')
-    expect(output).toContain('+ resolution: rejected')
+    expect(output).toContain('- ki-horizon: triage')
+    expect(output).toContain('+ ki-status: triage')
+    expect(output).toContain('+ ki-status: cancelled')
+    expect(output).toContain('+ ki-resolution: duplicate')
+    expect(output).toContain('+ ki-resolution-target: KI-TOOL-KI-CLI-001')
+    expect(output).toContain('+ ki-resolution: rejected')
     expect(output).toContain('add a ## Cancelled section recording the approved disposition')
     expect(output).not.toContain('+ trades:')
     expect(output).toContain('name the trade it waited on in the hold condition')
@@ -989,13 +998,13 @@ describe('[ki repo roadmap migrate]', () => {
     expect(output).toContain('+ condition: "REVIEW: name the release condition"')
     expect(output).toContain('review the hold condition lifted from the record prose')
     expect(output).toContain('state the hold release condition')
-    expect(output).toContain('+ updated_at: 2026-10-07T12:00:00Z')
+    expect(output).toContain('+ ki-updated-at: 2026-10-07T12:00:00Z')
     for (const untouched of ['KI-TOOL-KI-CLI-007', 'KI-TOOL-KI-CLI-008', 'KI-TOOL-KI-CLI-009', 'KI-TOOL-KI-CLI-010'])
       expect(output).not.toContain(`${untouched} ${untouched}`)
-    expect(output).not.toContain('- theme')
+    expect(output).not.toContain('- ki-theme')
     expect(output).toContain('no roadmap')
     expect(output).toContain('summary: WOULD_MIGRATE=6 REPOSITORIES=2')
-    expect(await box.project.read('repo/docs/roadmap/KI-TOOL-KI-CLI-004-item.md')).toBe(before)
+    expect(await box.project.read('repo/docs/roadmap/items/KI-TOOL-KI-CLI-004-item.md')).toBe(before)
     expect((await box.run('ki repo --repo undeclared roadmap migrate')).output).toContain('no roadmap')
   })
 
@@ -1016,17 +1025,19 @@ describe('[ki repo roadmap migrate]', () => {
     expect(applied.exitCode).toBe(0)
     expect(applied.output).toContain('summary: MIGRATED=6 REPOSITORIES=1')
     expect(again.output).toContain('summary: MIGRATED=0 REPOSITORIES=1')
-    expect(await box.project.read('repo/docs/roadmap/KI-TOOL-KI-CLI-005-item.md')).toContain(
-      'horizon: hold\nhold:\n  reason: waiting-for\n  condition: "Held until the spring review!"\nstatus: draft'
+    expect(await box.project.read('repo/docs/roadmap/items/KI-TOOL-KI-CLI-005-item.md')).toContain(
+      'ki-horizon: hold\nki-hold:\n  reason: waiting-for\n  condition: "Held until the spring review!"\nki-status: draft'
     )
-    const cancelled = await box.project.read('repo/docs/roadmap/KI-TOOL-KI-CLI-002-item.md')
-    expect(cancelled).toContain('status: cancelled\nresolution: duplicate\nresolution_target: KI-TOOL-KI-CLI-001\n')
-    expect(cancelled).not.toContain('intake_disposition')
+    const cancelled = await box.project.read('repo/docs/roadmap/items/KI-TOOL-KI-CLI-002-item.md')
+    expect(cancelled).toContain(
+      'ki-status: cancelled\nki-resolution: duplicate\nki-resolution-target: KI-TOOL-KI-CLI-001\n'
+    )
+    expect(cancelled).not.toContain('ki-intake-disposition')
     expect(cancelled).not.toContain('horizon')
-    expect(await box.project.read('repo/docs/roadmap/KI-TOOL-KI-CLI-001-item.md')).toContain('theme: cli')
-    const qualified = await box.project.read('repo/docs/roadmap/KI-TOOL-KI-CLI-006-item.md')
+    expect(await box.project.read('repo/docs/roadmap/items/KI-TOOL-KI-CLI-001-item.md')).toContain('ki-theme: cli')
+    const qualified = await box.project.read('repo/docs/roadmap/items/KI-TOOL-KI-CLI-006-item.md')
     expect(qualified).toContain('horizon: hold\n')
-    expect(qualified).toContain('project: other/host\ntheme: other/rig\n')
+    expect(qualified).toContain('ki-project: other/host\nki-theme: other/rig\n')
     expect(listed.exitCode).toBe(0)
     const lanes = Object.fromEntries(
       JSON.parse(listed.output).items.map((entry: { id: string; lane: string }) => [entry.id, entry.lane])
@@ -1044,7 +1055,7 @@ describe('[ki repo roadmap migrate]', () => {
     await box.project.write('repo/.ki.toml', declaration())
     await roadmapFile(box, 'repo', 'KI-TOOL-KI-CLI-001', record({ id: 'KI-TOOL-KI-CLI-001', horizon: 'waiting-for' }))
     await roadmapFile(box, 'repo', 'KI-TOOL-KI-CLI-002', record({ id: 'KI-TOOL-KI-CLI-002', status: 'closed' }))
-    const before = await box.project.read('repo/docs/roadmap/KI-TOOL-KI-CLI-001-item.md')
+    const before = await box.project.read('repo/docs/roadmap/items/KI-TOOL-KI-CLI-001-item.md')
 
     const preview = await box.run('ki repo --repo repo roadmap migrate')
     const apply = await box.run('ki repo --repo repo roadmap migrate --apply')
@@ -1054,6 +1065,6 @@ describe('[ki repo roadmap migrate]', () => {
     expect(preview.output).toContain('KI-TOOL-KI-CLI-001 KI-TOOL-KI-CLI-001-item.md')
     expect(apply.exitCode).toBe(2)
     expect(apply.output).toContain('has unreadable work items; fix them before migrating')
-    expect(await box.project.read('repo/docs/roadmap/KI-TOOL-KI-CLI-001-item.md')).toBe(before)
+    expect(await box.project.read('repo/docs/roadmap/items/KI-TOOL-KI-CLI-001-item.md')).toBe(before)
   })
 })

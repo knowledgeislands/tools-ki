@@ -672,9 +672,9 @@ const migrateCommand = (context: KiContext, selectedRepositories: RepositorySele
       'after',
       '\nThe mechanical pass moves the Triage horizon to status triage, Waiting for and\n' +
         'Parked to the Hold horizon with a hold reason and a condition lifted from the\n' +
-        'record prose or a REVIEW placeholder, dropping waiting_on_trades, and a\n' +
+        'record prose or a REVIEW placeholder, dropping ki-waiting-on-trades, and a\n' +
         'terminal Triage disposition to status cancelled with its resolution. It\n' +
-        'advances updated_at, never touches theme, kind, project or purpose, and never\n' +
+        'advances ki-updated-at, never touches theme, kind, project or purpose, and never\n' +
         'stages or commits. Without --apply it only prints the comparison.'
     )
     .action(async (options: { readonly apply?: boolean }) => {
