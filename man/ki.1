@@ -588,21 +588,32 @@ so an owner report or checkpoint links a record in one call. The registered
 repository whose declared
 .B repo_code
 scopes the identifier is searched first, under
-.I docs/roadmap/
-or
-.IR Streams/Roadmap/ ;
+.IR docs/roadmap/items/ ;
 with no scope match every registered repository is walked. A live record prints
 .BR [<identifier>](<absolute path>) .
 A record no longer on disk whose number is within its area's high-water mark in
-.I _index.md
-ledger, or
-.I _ISSUES.md
-where the roadmap folder holds no
-.IR _index.md ,
-prints
+the
+.B ki-areas
+field of the
+.I docs/roadmap/_index.md
+ledger prints
 .B [<identifier> (pruned)](<repository>/blob/<last revision>/<path>)
 on the registered canonical repository, where the last revision is the first
-parent of the newest commit that deleted it. An identifier that resolves to
+parent of the newest commit that deleted it from
+.IR docs/roadmap/ ,
+so a record pruned before its move to
+.I items/
+still links. The ledger is read only as
+.IR _index.md :
+a roadmap folder holding only the retired
+.IR _ISSUES.md ,
+or a ledger whose fields keep their retired names
+.BR last_id ,
+.B areas
+or
+.BR work ,
+leaves the identifier unchecked, naming the retired form.
+An identifier that resolves to
 nothing is never given an invented link: the command prints every link it can,
 then exits 1 naming each reason. It does not fetch or change state.
 .TP
@@ -877,11 +888,27 @@ intake, then \fBdone\fR and \fBcancelled\fR records last. Within a lane,
 items run from \fBawaiting-review\fR through \fBdraft\fR, with identifiers
 breaking ties. The summary line counts the \fBnow\fR lane as a signal with no
 cap. Records still in the old shape (an \fBinitiative\fR, a \fBwaiting-for\fR
-or \fBtriage\fR horizon, \fBwaiting_on_trades\fR or
-\fBintake_disposition\fR, or an adopted open record without \fBkind\fR) are
+or \fBtriage\fR horizon, \fBwaiting-on-trades\fR or
+\fBintake-disposition\fR, or an adopted open record without \fBkind\fR) are
 listed in the lane they migrate to, marked \fBlegacy\fR, and counted as
 \fBLEGACY\fR; they are tolerated until migration. A \fBcomponent\fR must be
 declared in \fB[skills.ki-work-roadmap].components\fR.
+Records are read only from \fBdocs/roadmap/items/\fR, in a project repository
+and a Knowledge Base alike, through the one \fBroadmap\fR adapter. Every
+record field is \fBki-\fR and kebab case, such as \fBki-status\fR and
+\fBki-blocked-by\fR, and is named here by its short name; Obsidian's
+\fBtags\fR, \fBaliases\fR and \fBcssclasses\fR keep theirs, and nested
+keys, such as \fBki-hold\fR's \fBreason\fR, keep their names. A record
+carrying a field in a retired form, unprefixed or prefix-then-snake, is
+unreadable, the fault naming each field and its new name. Retired positions
+are never read, and each is a warning that never changes the exit status:
+records directly under \fBdocs/roadmap/\fR, a \fBStreams/Roadmap/\fR
+folder, the ledger under its retired name \fB_ISSUES.md\fR or with its
+fields named \fBlast_id\fR, \fBareas\fR or \fBwork\fR rather than
+\fBki-last-id\fR, \fBki-areas\fR and \fBki-work\fR, and a
+\fBREADME.md\fR or \fBRoadmap.md\fR folder page, a folder opening on
+\fB_index.md\fR. A Knowledge Base's top-level \fBknowledge/\fR or
+\fBgraph/\fR folder is not read and raises no warning.
 Linked items append one compact provider-qualified task key and a count of
 additional distinct tickets, preferring implementation links. A legend explains
 provider abbreviations. Use \fB--links all\fR to replace the suffix with nested
@@ -909,32 +936,36 @@ that territory's name. Each Project group shows its registry
 \fBlifecycle\fR, such as \fB[active]\fR.
 \fB--by theme\fR groups
 by the theme its Project names in the Capital's
-\fBStreams/Projects/\fR notes, with themes read from
-\fBStreams/Themes/\fR, found through the repository's
+\fBdocs/roadmap/projects/\fR notes, one flat note per Project, with themes
+read from \fBdocs/roadmap/themes/\fR, found through the repository's
 \fB[skills.ki-repo].capital\fR and the local ki registry; a projectless record
 groups under its own \fBtheme\fR. Records with neither group under
 \fBunassigned\fR. An unavailable registry, an unknown slug, or a
 \fBtheme\fR that contradicts the registry is a warning that never changes
 the exit status.
-Through the work model's tolerance window the thread-model shapes still read,
-each with a warning naming its new home: \fBStreams/Initiatives/\fR,
-Project folder notes \fBStreams/Projects/<slug>/<slug>.md\fR, a Project's
-\fBinitiative\fR, the retired \fBStreams/Projects/Initiatives.md\fR index, and
-a record's \fBinitiative\fR, which groups as its theme.
+A registry note names its slug in \fBki-slug\fR, and a Project its theme
+and lifecycle in \fBki-theme\fR and \fBki-lifecycle\fR. The registry's
+retired positions are never read, and each is a warning: \fBStreams/Projects/\fR
+and \fBStreams/Themes/\fR, a \fBProjects.md\fR or \fBThemes.md\fR folder
+page, a folder inside \fBdocs/roadmap/projects/\fR or
+\fBdocs/roadmap/themes/\fR, and a note naming \fBslug\fR without the
+\fBki-\fR prefix. A record's legacy \fBinitiative\fR groups as its theme.
 A record naming both \fBtheme\fR and \fBinitiative\fR is invalid.
 \fB--by area\fR
 groups by each record's fixed \fBarea\fR under the title that
 \fB[skills.ki-work-roadmap.areas]\fR maps to its code; a legacy bare areas list
 reads without titles, and JSON output adds \fBareaTitle\fR.
 \fB--by\fR does not apply to JSON output.
-The roadmap folder's \fBREADME.md\fR index is not read as a work item.
-A KB Streams record field outside the shared record model and the
-\fBki-repo-kb\fR note fields is a warning naming the file and field, such as
-\fBKBS-001-x.md: unknown field owner\fR.
+A folder's \fB_index.md\fR page, and any other file whose name leads with
+\fB_\fR, is not read as a work item.
+A Knowledge Base record field outside the shared record model and the
+\fBki-repo-kb\fR note fields, \fBki-note-type\fR, \fBki-updated\fR,
+\fBki-reviewed\fR, \fBki-created\fR and \fBki-author\fR, is a warning naming
+the file and field, such as \fBKBS-001-x.md: unknown field ki-owner\fR.
 The warning never changes the exit status, and JSON output lists it under the
 repository's \fBwarnings\fR.
-The roadmap adapter still rejects such a field.
-Both adapters read the optional \fBpriority\fR (\fBhigh\fR, \fBmedium\fR or
+In a project repository such a field makes the record unreadable.
+Every roadmap reads the optional \fBpriority\fR (\fBhigh\fR, \fBmedium\fR or
 \fBlow\fR) and \fBsize\fR (\fBs\fR, \fBm\fR, \fBl\fR or \fBxl\fR) fields; any
 other value, or a \fBready\fR record of size \fBxl\fR, makes the record
 unreadable. Within each lane, open records run unblocked first, then by
@@ -965,7 +996,7 @@ and titles are omitted.
 \fB--by project\fR, \fB--by theme\fR or \fB--by area\fR replaces the
 repository rows with one row per group, aggregated across the selected set as
 for \fBroadmap list --by\fR, and appends any grouping warnings.
-Unknown KB Streams record fields are listed under the same warnings.
+Unknown Knowledge Base record fields are listed under the same warnings.
 .TP
 .B ki repo [repo-options] roadmap stats [--stale-after <duration>] [--format <text|json>]
 Report age and inactivity metrics for selected local roadmaps. Every valid work
@@ -1450,12 +1481,18 @@ that names no package, or one that cannot be read, leaves its territory
 or closes a cycle is a warning on a package still listed, as is a package
 outside its territory's folder. A sub-package id in the earlier
 .I "<parent id>.<folder>"
-form, and a field written without the
+form is read as its current form with a warning. A top-level field written
+without the
 .B ki-
-prefix, are read as their current forms with a warning; where a field is
-written both ways the
+prefix, or in snake case, such as
+.BR ki-method_read ,
+is not read and is a warning naming it; fields are
 .B ki-
-one stands.
+and kebab case, such as
+.BR ki-method-read ,
+bar an outside tool's, such as
+.BR tags ,
+and nested keys keep their names.
 The holder, and whether it is the worker or the supervisor, is derived
 from the state, never stored.
 The store is
@@ -1831,8 +1868,9 @@ are skipped for this one release;
 \fB[skills.ki-repo-tools]\fR.
 The retired knowledge-base tables \fB[skills.ki-repo-kb-activities]\fR,
 \fB[skills.ki-repo-kb-live-artifacts]\fR, \fB[skills.ki-repo-kb-principal]\fR
-and \fB[skills.ki-repo-kb-streams]\fR are skipped for this one release, and
-the kb-streams adapter needs \fB[skills.ki-work-roadmap]\fR.
+and \fB[skills.ki-repo-kb-streams]\fR are skipped for this one release.
+The \fBkb-streams\fR adapter is retired and refused: a Knowledge Base declares
+the one \fBroadmap\fR adapter, with \fB[skills.ki-work-roadmap]\fR.
 The table of the renamed skill \fB[skills.ki-repo-website-app]\fR is skipped
 for this one release; rename it to \fB[skills.ki-repo-website-interactive]\fR.
 A backpack is published from an \fIowner\fR/\fIterritory\fR-agent-backpack
