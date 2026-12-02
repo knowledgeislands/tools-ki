@@ -1,11 +1,11 @@
 ---
-id: ADR-KI-TOOL-KI-002
+ki-id: ADR-KI-TOOL-KI-002
 title: 'Compatible harness registry and native operations'
 date: 2026-10-11
-status: current
-decision_type_url: https://knowledgeislands.info/specifications/decision-records/adr
-decision_type: architecture
-decision_depends_on:
+ki-status: current
+ki-decision-type-url: https://knowledgeislands.info/specifications/decision-records/adr
+ki-decision-type: architecture
+ki-decision-depends-on:
   - ADR-KI-TOOL-KI-001
 ---
 

@@ -1,11 +1,11 @@
 ---
-id: ADR-KI-TOOL-KI-003
+ki-id: ADR-KI-TOOL-KI-003
 title: 'Read-only editor projection observation'
 date: 2026-10-11
-status: current
-decision_type_url: https://knowledgeislands.info/specifications/decision-records/adr
-decision_type: architecture
-decision_depends_on:
+ki-status: current
+ki-decision-type-url: https://knowledgeislands.info/specifications/decision-records/adr
+ki-decision-type: architecture
+ki-decision-depends-on:
   - ADR-KI-TOOL-KI-001
 ---
 

@@ -1,19 +1,19 @@
 ---
-id: KI-TOOL-KI-CLI-198
-area: CLI
+ki-id: KI-TOOL-KI-CLI-198
+ki-area: CLI
 title: Repository shapes readers
-kind: deliver
-purpose: corrective
-priority: high
-size: l
-assignee: work/ki.tools
-status: awaiting-review
-horizon: now
-blocks: []
-blocked_by: []
-baseline_ref: null
-created_at: 2026-12-02T07:52:00Z
-updated_at: 2026-12-02T09:27:50Z
+ki-kind: deliver
+ki-purpose: corrective
+ki-priority: high
+ki-size: l
+ki-assignee: work/ki.tools
+ki-status: awaiting-review
+ki-horizon: now
+ki-blocks: []
+ki-blocked-by: []
+ki-baseline-ref: null
+ki-created-at: 2026-12-02T07:52:00Z
+ki-updated-at: 2026-12-02T09:27:50Z
 ---
 
 # KI-TOOL-KI-CLI-198: Repository shapes readers

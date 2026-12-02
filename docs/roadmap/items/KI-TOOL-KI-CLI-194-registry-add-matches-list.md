@@ -1,16 +1,16 @@
 ---
-id: KI-TOOL-KI-CLI-194
-area: CLI
+ki-id: KI-TOOL-KI-CLI-194
+ki-area: CLI
 title: Registry add matches list
-priority: medium
-size: s
-assignee: work/ki.tools
-status: triage
-blocks: []
-blocked_by: []
-baseline_ref: null
-created_at: 2026-11-26T03:10:02Z
-updated_at: 2026-11-26T03:10:02Z
+ki-priority: medium
+ki-size: s
+ki-assignee: work/ki.tools
+ki-status: triage
+ki-blocks: []
+ki-blocked-by: []
+ki-baseline-ref: null
+ki-created-at: 2026-11-26T03:10:02Z
+ki-updated-at: 2026-11-26T03:10:02Z
 ---
 
 # KI-TOOL-KI-CLI-194: Registry add matches list

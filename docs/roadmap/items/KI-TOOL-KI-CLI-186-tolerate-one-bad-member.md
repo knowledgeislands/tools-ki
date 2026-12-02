@@ -1,20 +1,20 @@
 ---
-id: KI-TOOL-KI-CLI-186
-area: CLI
+ki-id: KI-TOOL-KI-CLI-186
+ki-area: CLI
 title: Tolerate one bad member
-kind: deliver
-purpose: corrective
-component: territory
-priority: high
-size: s
-assignee: work/ki.tools
-horizon: next
-status: draft
-blocks: []
-blocked_by: []
-baseline_ref: null
-created_at: 2026-11-26T02:47:03Z
-updated_at: 2026-11-26T02:47:03Z
+ki-kind: deliver
+ki-purpose: corrective
+ki-component: territory
+ki-priority: high
+ki-size: s
+ki-assignee: work/ki.tools
+ki-horizon: next
+ki-status: draft
+ki-blocks: []
+ki-blocked-by: []
+ki-baseline-ref: null
+ki-created-at: 2026-11-26T02:47:03Z
+ki-updated-at: 2026-11-26T02:47:03Z
 ---
 
 # KI-TOOL-KI-CLI-186: Tolerate one bad member

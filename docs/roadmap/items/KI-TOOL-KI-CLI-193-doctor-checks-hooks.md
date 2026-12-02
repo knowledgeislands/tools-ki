@@ -1,16 +1,16 @@
 ---
-id: KI-TOOL-KI-CLI-193
-area: CLI
+ki-id: KI-TOOL-KI-CLI-193
+ki-area: CLI
 title: Doctor checks hooks
-priority: medium
-size: m
-assignee: work/ki.tools
-status: triage
-blocks: []
-blocked_by: []
-baseline_ref: null
-created_at: 2026-11-26T02:47:03Z
-updated_at: 2026-11-26T02:47:03Z
+ki-priority: medium
+ki-size: m
+ki-assignee: work/ki.tools
+ki-status: triage
+ki-blocks: []
+ki-blocked-by: []
+ki-baseline-ref: null
+ki-created-at: 2026-11-26T02:47:03Z
+ki-updated-at: 2026-11-26T02:47:03Z
 ---
 
 # KI-TOOL-KI-CLI-193: Doctor checks hooks

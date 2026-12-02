@@ -1,6 +1,6 @@
 ---
-areas: { CLI: 201, VENDOR: 1 }
-work: ki.sop.tools
+ki-areas: { CLI: 201, VENDOR: 1 }
+ki-work: ki.sop.tools
 ---
 
 # Roadmap issue ledger

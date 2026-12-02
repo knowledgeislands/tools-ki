@@ -1,16 +1,16 @@
 ---
-id: KI-TOOL-KI-CLI-190
-area: CLI
+ki-id: KI-TOOL-KI-CLI-190
+ki-area: CLI
 title: Change document commands
-priority: medium
-size: l
-assignee: work/ki.tools
-status: triage
-blocks: []
-blocked_by: []
-baseline_ref: null
-created_at: 2026-11-26T02:47:03Z
-updated_at: 2026-11-26T02:47:03Z
+ki-priority: medium
+ki-size: l
+ki-assignee: work/ki.tools
+ki-status: triage
+ki-blocks: []
+ki-blocked-by: []
+ki-baseline-ref: null
+ki-created-at: 2026-11-26T02:47:03Z
+ki-updated-at: 2026-11-26T02:47:03Z
 ---
 
 # KI-TOOL-KI-CLI-190: Change document commands

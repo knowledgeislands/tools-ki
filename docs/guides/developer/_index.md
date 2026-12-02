@@ -1,6 +1,6 @@
 # tools-ki developer guides
 
-These guides are for contributing to and releasing `tools-ki` itself. If you are operating `ki` rather than changing it, read the [user guides](../user/README.md).
+These guides are for contributing to and releasing `tools-ki` itself. If you are operating `ki` rather than changing it, read the [user guides](../user/_index.md).
 
 Work through them in the order a change travels.
 

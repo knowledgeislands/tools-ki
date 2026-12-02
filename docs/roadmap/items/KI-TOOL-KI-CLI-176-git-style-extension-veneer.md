@@ -1,16 +1,16 @@
 ---
-id: KI-TOOL-KI-CLI-176
-area: CLI
+ki-id: KI-TOOL-KI-CLI-176
+ki-area: CLI
 title: Git-style extension veneer
-priority: medium
-size: m
-status: triage
-assignee: work/ki.summit
-blocks: [KI-TOOL-KI-CLI-177]
-blocked_by: []
-baseline_ref: null
-created_at: 2026-11-05T02:20:48Z
-updated_at: 2026-11-22T18:15:54Z
+ki-priority: medium
+ki-size: m
+ki-status: triage
+ki-assignee: work/ki.summit
+ki-blocks: [KI-TOOL-KI-CLI-177]
+ki-blocked-by: []
+ki-baseline-ref: null
+ki-created-at: 2026-11-05T02:20:48Z
+ki-updated-at: 2026-11-22T18:15:54Z
 ---
 
 # Git-style extension veneer

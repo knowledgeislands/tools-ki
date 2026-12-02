@@ -1,19 +1,19 @@
 ---
-id: KI-TOOL-KI-CLI-200
-area: CLI
+ki-id: KI-TOOL-KI-CLI-200
+ki-area: CLI
 title: Retire Streams search zone
-kind: deliver
-purpose: corrective
-priority: low
-size: s
-assignee: work/ki.tools
-status: awaiting-review
-horizon: now
-blocks: []
-blocked_by: []
-baseline_ref: 6185faa4da77d0a4eefda69068374a7fdf60544f
-created_at: 2026-12-02T08:37:00Z
-updated_at: 2026-12-02T09:04:24Z
+ki-kind: deliver
+ki-purpose: corrective
+ki-priority: low
+ki-size: s
+ki-assignee: work/ki.tools
+ki-status: awaiting-review
+ki-horizon: now
+ki-blocks: []
+ki-blocked-by: []
+ki-baseline-ref: 6185faa4da77d0a4eefda69068374a7fdf60544f
+ki-created-at: 2026-12-02T08:37:00Z
+ki-updated-at: 2026-12-02T09:04:24Z
 ---
 
 # KI-TOOL-KI-CLI-200: Retire Streams search zone

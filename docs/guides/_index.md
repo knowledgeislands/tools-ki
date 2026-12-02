@@ -4,8 +4,8 @@ Practical instructions for `tools-ki`. Decision Records explain why the platform
 
 Choose your audience first.
 
-- **[User guides](user/README.md)** — you are using `ki` against repositories. Installation and first run, capabilities and skills, repository audit and conform, keeping an installation healthy, and the bounded acquisition and exchange workflows.
-- **[Developer guides](developer/README.md)** — you are changing `ki` itself. Local development against a checkout, the delivery boundary for a completed change, and release publication.
+- **[User guides](user/_index.md)** — you are using `ki` against repositories. Installation and first run, capabilities and skills, repository audit and conform, keeping an installation healthy, and the bounded acquisition and exchange workflows.
+- **[Developer guides](developer/_index.md)** — you are changing `ki` itself. Local development against a checkout, the delivery boundary for a completed change, and release publication.
 
 New to `ki` entirely? Start at [install ki and run it for the first time](user/getting-started.md).
 

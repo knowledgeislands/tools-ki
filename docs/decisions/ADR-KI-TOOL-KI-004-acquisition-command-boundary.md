@@ -1,11 +1,11 @@
 ---
-id: ADR-KI-TOOL-KI-004
+ki-id: ADR-KI-TOOL-KI-004
 title: 'Acquisition command boundary'
 date: 2026-09-30
-status: current
-decision_type: architecture
-decision_type_url: https://knowledgeislands.info/specifications/decision-records/adr
-decision_depends_on:
+ki-status: current
+ki-decision-type: architecture
+ki-decision-type-url: https://knowledgeislands.info/specifications/decision-records/adr
+ki-decision-depends-on:
   - ADR-KI-TOOL-KI-001
 ---
 

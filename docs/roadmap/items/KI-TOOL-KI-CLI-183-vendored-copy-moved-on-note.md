@@ -1,19 +1,19 @@
 ---
-id: KI-TOOL-KI-CLI-183
-area: CLI
+ki-id: KI-TOOL-KI-CLI-183
+ki-area: CLI
 title: Vendored copy moved-on note
-kind: deliver
-purpose: capability
-priority: low
-size: s
-assignee: work/ki.tools
-horizon: next
-status: draft
-blocks: []
-blocked_by: []
-baseline_ref: null
-created_at: 2026-11-20T12:50:00Z
-updated_at: 2026-11-20T12:50:00Z
+ki-kind: deliver
+ki-purpose: capability
+ki-priority: low
+ki-size: s
+ki-assignee: work/ki.tools
+ki-horizon: next
+ki-status: draft
+ki-blocks: []
+ki-blocked-by: []
+ki-baseline-ref: null
+ki-created-at: 2026-11-20T12:50:00Z
+ki-updated-at: 2026-11-20T12:50:00Z
 ---
 
 # KI-TOOL-KI-CLI-183: Vendored copy moved-on note

@@ -1,16 +1,16 @@
 ---
-id: KI-TOOL-KI-CLI-197
-area: CLI
+ki-id: KI-TOOL-KI-CLI-197
+ki-area: CLI
 title: Retire repo batch
-priority: low
-size: s
-assignee: work/ki.tools
-status: triage
-blocks: []
-blocked_by: []
-baseline_ref: null
-created_at: 2026-11-29T02:08:00Z
-updated_at: 2026-11-29T02:08:00Z
+ki-priority: low
+ki-size: s
+ki-assignee: work/ki.tools
+ki-status: triage
+ki-blocks: []
+ki-blocked-by: []
+ki-baseline-ref: null
+ki-created-at: 2026-11-29T02:08:00Z
+ki-updated-at: 2026-11-29T02:08:00Z
 ---
 
 # KI-TOOL-KI-CLI-197: Retire repo batch

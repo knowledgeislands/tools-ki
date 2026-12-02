@@ -1,16 +1,16 @@
 ---
-id: KI-TOOL-KI-CLI-185
-area: CLI
+ki-id: KI-TOOL-KI-CLI-185
+ki-area: CLI
 title: Structured question fields
-priority: medium
-size: m
-assignee: work/ki.summit
-status: triage
-blocks: []
-blocked_by: []
-baseline_ref: null
-created_at: 2026-11-22T18:39:52Z
-updated_at: 2026-11-22T18:39:52Z
+ki-priority: medium
+ki-size: m
+ki-assignee: work/ki.summit
+ki-status: triage
+ki-blocks: []
+ki-blocked-by: []
+ki-baseline-ref: null
+ki-created-at: 2026-11-22T18:39:52Z
+ki-updated-at: 2026-11-22T18:39:52Z
 ---
 
 # KI-TOOL-KI-CLI-185: Structured question fields

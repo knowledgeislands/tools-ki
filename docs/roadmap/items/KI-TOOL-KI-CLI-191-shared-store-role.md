@@ -1,20 +1,20 @@
 ---
-id: KI-TOOL-KI-CLI-191
-area: CLI
+ki-id: KI-TOOL-KI-CLI-191
+ki-area: CLI
 title: Shared store role
-kind: deliver
-purpose: capability
-component: repo
-priority: medium
-size: s
-assignee: work/ki.tools
-horizon: next
-status: draft
-blocks: []
-blocked_by: []
-baseline_ref: null
-created_at: 2026-11-26T02:47:03Z
-updated_at: 2026-11-26T02:47:03Z
+ki-kind: deliver
+ki-purpose: capability
+ki-component: repo
+ki-priority: medium
+ki-size: s
+ki-assignee: work/ki.tools
+ki-horizon: next
+ki-status: draft
+ki-blocks: []
+ki-blocked-by: []
+ki-baseline-ref: null
+ki-created-at: 2026-11-26T02:47:03Z
+ki-updated-at: 2026-11-26T02:47:03Z
 ---
 
 # KI-TOOL-KI-CLI-191: Shared store role

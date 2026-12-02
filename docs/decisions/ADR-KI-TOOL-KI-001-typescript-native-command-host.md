@@ -1,10 +1,10 @@
 ---
-id: ADR-KI-TOOL-KI-001
+ki-id: ADR-KI-TOOL-KI-001
 title: 'TypeScript-native command host'
 date: 2026-07-24
-status: current
-decision_type_url: https://knowledgeislands.info/specifications/decision-records/adr
-decision_type: architecture
+ki-status: current
+ki-decision-type-url: https://knowledgeislands.info/specifications/decision-records/adr
+ki-decision-type: architecture
 ---
 
 # ADR-KI-TOOL-KI-001: TypeScript-native command host

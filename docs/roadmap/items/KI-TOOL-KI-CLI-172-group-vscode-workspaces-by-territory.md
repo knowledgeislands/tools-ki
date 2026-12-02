@@ -1,18 +1,18 @@
 ---
-id: KI-TOOL-KI-CLI-172
-area: CLI
+ki-id: KI-TOOL-KI-CLI-172
+ki-area: CLI
 title: Group VS Code workspaces
-component: manage
-priority: medium
-size: m
-status: cancelled
-resolution: superseded
-assignee: work/ki.tools
-blocks: []
-blocked_by: []
-baseline_ref: null
-created_at: 2026-10-27T03:48:28Z
-updated_at: 2026-11-25T00:33:19Z
+ki-component: manage
+ki-priority: medium
+ki-size: m
+ki-status: cancelled
+ki-resolution: superseded
+ki-assignee: work/ki.tools
+ki-blocks: []
+ki-blocked-by: []
+ki-baseline-ref: null
+ki-created-at: 2026-10-27T03:48:28Z
+ki-updated-at: 2026-11-25T00:33:19Z
 ---
 
 # KI-TOOL-KI-CLI-172: Group VS Code workspaces

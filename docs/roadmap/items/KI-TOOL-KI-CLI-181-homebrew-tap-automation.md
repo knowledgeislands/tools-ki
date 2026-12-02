@@ -1,16 +1,16 @@
 ---
-id: KI-TOOL-KI-CLI-181
-area: CLI
+ki-id: KI-TOOL-KI-CLI-181
+ki-area: CLI
 title: Homebrew tap automation
-priority: medium
-size: s
-status: triage
-assignee: work/ki.tools
-blocks: []
-blocked_by: []
-baseline_ref: null
-created_at: 2026-11-14T19:09:45Z
-updated_at: 2026-11-26T02:47:03Z
+ki-priority: medium
+ki-size: s
+ki-status: triage
+ki-assignee: work/ki.tools
+ki-blocks: []
+ki-blocked-by: []
+ki-baseline-ref: null
+ki-created-at: 2026-11-14T19:09:45Z
+ki-updated-at: 2026-11-26T02:47:03Z
 ---
 
 # Homebrew tap automation

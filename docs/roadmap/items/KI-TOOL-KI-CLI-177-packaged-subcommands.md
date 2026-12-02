@@ -1,16 +1,16 @@
 ---
-id: KI-TOOL-KI-CLI-177
-area: CLI
+ki-id: KI-TOOL-KI-CLI-177
+ki-area: CLI
 title: Packaged subcommands
-priority: low
-size: l
-status: triage
-assignee: work/ki.summit
-blocks: []
-blocked_by: [KI-TOOL-KI-CLI-176]
-baseline_ref: null
-created_at: 2026-11-05T02:20:48Z
-updated_at: 2026-11-22T18:15:54Z
+ki-priority: low
+ki-size: l
+ki-status: triage
+ki-assignee: work/ki.summit
+ki-blocks: []
+ki-blocked-by: [KI-TOOL-KI-CLI-176]
+ki-baseline-ref: null
+ki-created-at: 2026-11-05T02:20:48Z
+ki-updated-at: 2026-11-22T18:15:54Z
 ---
 
 # Packaged subcommands

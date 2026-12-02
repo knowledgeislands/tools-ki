@@ -1,10 +1,10 @@
 ---
-id: PDR-KI-TOOL-KI-001
+ki-id: PDR-KI-TOOL-KI-001
 title: 'Installer version pinning'
 date: 2026-09-18
-status: current
-decision_type: product
-decision_type_url: https://knowledgeislands.info/specifications/decision-records/pdr
+ki-status: current
+ki-decision-type: product
+ki-decision-type-url: https://knowledgeislands.info/specifications/decision-records/pdr
 ---
 
 # PDR-KI-TOOL-KI-001: Installer version pinning

@@ -1,16 +1,16 @@
 ---
-id: KI-TOOL-KI-CLI-178
-area: CLI
+ki-id: KI-TOOL-KI-CLI-178
+ki-area: CLI
 title: mcp-m365 sent-pass logging
-priority: medium
-size: m
-assignee: work/ki.tools
-status: triage
-blocks: []
-blocked_by: []
-baseline_ref: null
-created_at: 2026-11-05T21:28:00Z
-updated_at: 2026-12-01T18:01:00Z
+ki-priority: medium
+ki-size: m
+ki-assignee: work/ki.tools
+ki-status: triage
+ki-blocks: []
+ki-blocked-by: []
+ki-baseline-ref: null
+ki-created-at: 2026-11-05T21:28:00Z
+ki-updated-at: 2026-12-01T18:01:00Z
 ---
 
 # Sent pass and forward-match logging in mcp-m365

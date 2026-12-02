@@ -14,7 +14,7 @@ The active TypeScript command host provides local capability, repository, and Te
 
 ## Getting started
 
-If `ki` is not yet installed, read [install ki and run it for the first time](docs/guides/user/getting-started.md). It covers installing a signed release, creating the user environment with `ki bootstrap`, registering a repository, and verifying each step. The rest of the [user guides](docs/guides/user/README.md) carry the procedures for everything described below.
+If `ki` is not yet installed, read [install ki and run it for the first time](docs/guides/user/getting-started.md). It covers installing a signed release, creating the user environment with `ki bootstrap`, registering a repository, and verifying each step. The rest of the [user guides](docs/guides/user/_index.md) carry the procedures for everything described below.
 
 Once installed, run `ki -h` for an alphabetical command list, then `ki <command> -h` for the selected command's options. The manual groups commands by purpose. `ki docs` locates the fuller references.
 
@@ -240,9 +240,9 @@ The tracked [ki(1) manual](man/ki.1) defines the intended V1 command surface.
 
 ## Documentation map
 
-- [Decision Records](docs/decisions/README.md) explain why the platform is shaped as it is.
+- [Decision Records](docs/decisions/_index.md) explain why the platform is shaped as it is.
 - [Specifications](docs/specs/index.md) define the accepted observable behaviour and its verification evidence.
-- [Guides](docs/guides/README.md) explain how to operate, develop, and release `ki`, routed by audience: [user guides](docs/guides/user/README.md) and [developer guides](docs/guides/developer/README.md).
+- [Guides](docs/guides/_index.md) explain how to operate, develop, and release `ki`, routed by audience: [user guides](docs/guides/user/_index.md) and [developer guides](docs/guides/developer/_index.md).
 - [Roadmap](ROADMAP.md) shows active delivery work and its lifecycle state.
 - [Changelog](CHANGELOG.md) consolidates the current pre-1.0 command surface and notable changes; tags and releases retain the exact 0.x snapshots.
 

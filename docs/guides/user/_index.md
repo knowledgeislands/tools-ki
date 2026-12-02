@@ -1,6 +1,6 @@
 # tools-ki user guides
 
-These guides are for people and agents operating `ki` against Knowledge Islands repositories. Contributor mechanics for changing the CLI itself are in the [developer guides](../developer/README.md).
+These guides are for people and agents operating `ki` against Knowledge Islands repositories. Contributor mechanics for changing the CLI itself are in the [developer guides](../developer/_index.md).
 
 ## Start here
 

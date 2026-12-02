@@ -1,19 +1,19 @@
 ---
-id: KI-TOOL-KI-CLI-199
-area: CLI
+ki-id: KI-TOOL-KI-CLI-199
+ki-area: CLI
 title: Project sources store role
-kind: deliver
-purpose: corrective
-priority: medium
-size: s
-assignee: work/ki.tools
-status: awaiting-review
-horizon: now
-blocks: []
-blocked_by: []
-baseline_ref: 6185faa4da77d0a4eefda69068374a7fdf60544f
-created_at: 2026-12-02T08:37:00Z
-updated_at: 2026-12-02T09:04:24Z
+ki-kind: deliver
+ki-purpose: corrective
+ki-priority: medium
+ki-size: s
+ki-assignee: work/ki.tools
+ki-status: awaiting-review
+ki-horizon: now
+ki-blocks: []
+ki-blocked-by: []
+ki-baseline-ref: 6185faa4da77d0a4eefda69068374a7fdf60544f
+ki-created-at: 2026-12-02T08:37:00Z
+ki-updated-at: 2026-12-02T09:04:24Z
 ---
 
 # KI-TOOL-KI-CLI-199: Project sources store role
