@@ -7,13 +7,13 @@ ki-purpose: capability
 ki-priority: high
 ki-size: m
 ki-assignee: work/ki.tools
-ki-status: in-progress
+ki-status: awaiting-review
 ki-horizon: now
 ki-blocks: []
 ki-blocked-by: []
 ki-baseline-ref: c8210e248489ccae243ee1e325bff386de4f3c8e
 ki-created-at: 2026-12-02T14:02:21Z
-ki-updated-at: 2026-12-02T14:02:21Z
+ki-updated-at: 2026-12-02T14:02:57Z
 ---
 
 # KI-TOOL-KI-CLI-202: Banner do and defer
@@ -34,6 +34,43 @@ Kris decided on 2 December 2026, under ki.summit's Query priority (33) in the Ca
 ## Dependencies / blocks
 
 None. Builds on KI-TOOL-KI-CLI-182's renderer.
+
+## Review
+
+### Delivered
+
+The banner shows do and defer to Gilder's fixed forms. Baseline `c8210e248489ccae243ee1e325bff386de4f3c8e`; delivered at `4e97c6df`. Excluded: the backpack's standard, output style and hook, and the owner word that writes a Defer clause.
+
+### Change Summary
+
+- `src/core/work/package.ts`: reads the Defer clause, matched once at the end of an item by Gilder's machine form, on open questions in both shapes, a `####` heading or a numbered item with its indented lines, and on the unticked steps of `## <n>. Steps`; a step is named by its bold lead or `<change> step <n>`, and held by the package worker, by roster name, actor id or `worker`. An `after` link resolves to the package holding the change. Project work counts its `ki-records` at `awaiting-review`.
+- `src/commands/work/banner.ts`: the counts line and items in counts-line order, the fixed words kept together in one `WORDS` table; the scroll's "waiting on you" counts the owner's do.
+- `src/commands/work/index.ts`: `--do` and `--defer` replace `--running` and `--queued`.
+- `src/tests/cli/work/banner.test.ts`: existing cases on the new forms, and new ones for questions and steps deferred and not, releases in two time zones, another package's change, `📥` in and out of Project work, the worker's holder fallbacks, steps on hold, and the refused clauses.
+- `man/ki.1`, `man/ki.commands.json`, `README.md`, `CHANGELOG.md`.
+
+### Verification
+
+- `vitest run --coverage`: 84 files, 1,355 tests passed; 100% statements, branches, functions and lines.
+- `tsc --noEmit`, `biome check src`, `rumdl check .`, `knip`, `depcruise` over `src`, `syncpack format --check`, `mandoc -T lint man/ki.1` and the command-inventory check: clean.
+- The pre-commit and commit-msg hooks ran on every commit.
+- The built `dist/ki` read ki.tools and cairn.summit read-only: `🤖 18 do · 0 defer · 👤 19 do · 0 defer · ⛔ 0 blocked · 🅿️ 4 parked` for ki.tools, as no change document yet carries a Defer clause.
+
+### Outstanding concerns
+
+- Every unticked step now counts as the worker's do, so a package with many steps lists them all, 18 in ki.tools, including steps that wait on Kris or on another step until a Defer clause marks them.
+- `--do` adds the session's running runs to the step count; a run working a listed step is counted twice.
+- A sub-package's steps are held by the banner package's worker, not the sub-package's own.
+- `--running` and `--queued` are gone, so a coordinator still passing them gets a usage error until the output style moves to `--do` and `--defer`.
+- A clause with anything after it, even a full stop, is not read and the item stays do, as the machine form says.
+
+### Post-change review
+
+The goal holds against Gilder's forms, and the scope held: no backpack file and no store file was touched. Regression risk is moderate: the counts line and item text change for every banner, which is the intent, and change documents without a `ki-revised` now fail where they hold an unticked step.
+
+### Mini recap
+
+Delivered do and defer in the banner with tests; all gates pass. Proposed learning: Gilder's machine form for the Defer clause made the reader a single regular expression, which is worth repeating for any clause tools must read.
 
 ## Discussion
 
