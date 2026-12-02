@@ -6,14 +6,14 @@ kind: deliver
 purpose: corrective
 priority: medium
 size: s
-assignee: owner
-status: triage
-horizon: next
+assignee: work/ki.tools
+status: in-progress
+horizon: now
 blocks: []
 blocked_by: []
-baseline_ref: null
+baseline_ref: 6185faa4da77d0a4eefda69068374a7fdf60544f
 created_at: 2026-12-02T08:37:00Z
-updated_at: 2026-12-02T08:37:00Z
+updated_at: 2026-12-02T08:54:13Z
 ---
 
 # KI-TOOL-KI-CLI-199: Project sources store role
@@ -37,4 +37,4 @@ None. Related to KI-TOOL-KI-CLI-198.
 
 ## Discussion
 
-Found by Ferris's (ki.tools) build of KI-TOOL-KI-CLI-198 on 2 December 2026. Untriaged: adopt it under `ki-work next`.
+Found by Ferris's (ki.tools) build of KI-TOOL-KI-CLI-198 on 2 December 2026. Adopted and pulled on Loreward's handoff of 2 December 2026, after step 8 landed.
