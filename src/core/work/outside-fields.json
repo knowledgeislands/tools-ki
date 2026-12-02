@@ -1,0 +1,5 @@
+{
+  "obsidian": ["tags", "aliases", "cssclasses"],
+  "agent-skills": ["name", "description", "license", "compatibility", "metadata", "allowed-tools", "argument-hint"],
+  "site-generator": ["title", "date"]
+}

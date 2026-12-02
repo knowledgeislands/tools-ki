@@ -306,7 +306,7 @@ describe('ki work status', () => {
     await bad('bad.summit/earlier', 'bad.summit.earlier', { 'ki-parent': 'bad.summit' })
     await box.project.write(
       'store/work/bad/bad.plain/_index.md',
-      '---\nid: bad.plain\nki-level: regular\nworker: agent\nki-supervisor: owner\nki-repositories: [ex/app]\nstate: with-supervisor\nki-state: with-worker\nki-since: 2026-11-23T08:00:00Z\n---\n'
+      '---\nid: bad.plain\ntitle: Plain\ndescription: An outside field\nargument-hint: <id>\nki-level: regular\nworker: agent\nki-supervisor: owner\nki-repositories: [ex/app]\nstate: with-supervisor\nki-state: with-worker\nki-since: 2026-11-23T08:00:00Z\n---\n'
     )
 
     const json = await status(box, '--all --format json')
