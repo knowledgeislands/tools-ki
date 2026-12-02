@@ -28,7 +28,9 @@ afterEach(() => {
 
 /** A field's written name: the `ki-` kebab form, bar a name already prefixed and an outside tool's (OUTSIDE-FIELDS a). */
 const written = (key: string): string =>
-  key.startsWith('ki-') || ['tags', 'aliases', 'cssclasses'].includes(key) ? key : `ki-${key.replaceAll('_', '-')}`
+  key.startsWith('ki-') || ['title', 'tags', 'aliases', 'cssclasses'].includes(key)
+    ? key
+    : `ki-${key.replaceAll('_', '-')}`
 
 /** A record whose fields are named in the short form here and written in their `ki-` kebab form. */
 const item = (overrides: Record<string, string | undefined> = {}): string => {
@@ -462,7 +464,7 @@ describe('[ki repo roadmap]', () => {
 
     expect(result.exitCode).toBe(1)
     expect(result.output).toContain(
-      'work item KBS-001-unprefixed.md uses retired field names id, title, status, blocks, blocked_by, baseline_ref, created_at, updated_at, note_type; fields are ki- and kebab case, as ki-id, ki-title, ki-status, ki-blocks, ki-blocked-by, ki-baseline-ref, ki-created-at, ki-updated-at, ki-note-type'
+      'work item KBS-001-unprefixed.md uses retired field names id, status, blocks, blocked_by, baseline_ref, created_at, updated_at, note_type; fields are ki- and kebab case, as ki-id, ki-status, ki-blocks, ki-blocked-by, ki-baseline-ref, ki-created-at, ki-updated-at, ki-note-type'
     )
     expect(result.output).toContain(
       'work item KBS-002-snake.md uses retired field names ki-created_at; fields are ki- and kebab case, as ki-created-at'
@@ -513,7 +515,7 @@ describe('[ki repo roadmap]', () => {
     ]
     const box = await sandbox()
     await box.project.write('knowledge/.ki.toml', knowledgeBaseConfiguration())
-    for (const [index, field] of [...known, 'owner'].entries()) {
+    for (const [index, field] of [...known, 'owner', 'ki-title'].entries()) {
       const id = `KBS-${String(index + 1).padStart(3, '0')}`
       await box.project.write(`knowledge/docs/roadmap/items/${id}-probe.md`, item({ id, [field]: 'probe' }))
     }
@@ -522,7 +524,8 @@ describe('[ki repo roadmap]', () => {
 
     // A known field may fail its own validation, but only the field outside the set is unknown.
     expect(JSON.parse(result.output).repositories[0].warnings).toEqual([
-      `KBS-${String(known.length + 1).padStart(3, '0')}-probe.md: unknown field ki-owner`
+      `KBS-${String(known.length + 1).padStart(3, '0')}-probe.md: unknown field ki-owner`,
+      `KBS-${String(known.length + 2).padStart(3, '0')}-probe.md: unknown field ki-title`
     ])
   })
 
@@ -601,7 +604,7 @@ describe('[ki repo roadmap]', () => {
       'repeated/docs/roadmap/items/KBS-001-repeated.md',
       item({ id: 'KBS-001', ...knowledgeBaseMetadata }).replace(
         'title: Inspect governed work',
-        'title: Inspect governed work\nki-title: Repeated title'
+        'title: Inspect governed work\ntitle: Repeated title'
       )
     )
     await box.project.write('structured-common/.ki.toml', configuration)
@@ -624,7 +627,7 @@ describe('[ki repo roadmap]', () => {
     expect(malformed.exitCode).toBe(1)
     expect(malformed.output).toContain('has an invalid lifecycle status')
     expect(repeated.exitCode).toBe(1)
-    expect(repeated.output).toContain('has unsupported or repeated field ki-title')
+    expect(repeated.output).toContain('has unsupported or repeated field title')
     expect(structuredCommon.exitCode).toBe(1)
     expect(structuredCommon.output).toContain('frontmatter must contain simple key-value fields')
     await expect(box.project.read('malformed/docs/roadmap')).rejects.toThrow()
@@ -1339,13 +1342,15 @@ describe('[ki repo roadmap]', () => {
     const cases = [
       ['absent.md', 'no frontmatter\n', 'must declare canonical frontmatter'],
       ['invalid.md', '---\nwrong\n---\n', 'frontmatter must contain simple key-value fields'],
-      ['missing.md', '---\nki-id: KI-TOOL-KI-CLI-003\n---\n', 'must declare ki-title'],
+      ['missing.md', '---\nki-id: KI-TOOL-KI-CLI-003\n---\n', 'must declare title'],
       ['extra.md', item({ extra: 'field' }), 'has unsupported or repeated field ki-extra'],
       [
         'repeated.md',
-        item().replace('title: Inspect governed work', 'title: Inspect governed work\nki-title: Repeated title'),
-        'has unsupported or repeated field ki-title'
+        item().replace('title: Inspect governed work', 'title: Inspect governed work\ntitle: Repeated title'),
+        'has unsupported or repeated field title'
       ],
+      // `title` is an outside field that keeps its name (OUTSIDE-FIELDS a); there is no `ki-title` to read.
+      ['ki-title.md', item({ 'ki-title': 'Prefixed title' }), 'has unsupported or repeated field ki-title'],
       ['id.md', item({ id: 'wrong' }), 'must use a matching work-item identifier'],
       ['KI-TOOL-KI-CLI-003-invalid.md', item({ theme: 'Wrong' }), 'ki-theme must be a lowercase kebab-case slug'],
       [

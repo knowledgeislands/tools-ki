@@ -43,7 +43,7 @@ const item = (
   [
     '---',
     `ki-id: ${id}`,
-    `ki-title: ${id === 'EXAMPLE-001' ? 'First item' : 'Second item'}`,
+    `title: ${id === 'EXAMPLE-001' ? 'First item' : 'Second item'}`,
     'ki-theme: cli',
     'ki-horizon: next',
     `ki-status: ${status}`,

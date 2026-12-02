@@ -8,10 +8,13 @@ import { type RepositoryPlanningSource, ROADMAP_DIRECTORY, WORK_ITEM_DIRECTORY }
 
 /** Folder pages a roadmap folder opened on before every folder's page became `_index.md` (INDEX-PAGE); warned on. */
 const RETIRED_FOLDER_PAGES: ReadonlySet<string> = new Set(['README.md', 'Roadmap.md'])
-/** Record fields are `ki-` and kebab case (FM-PREFIX, FIELD-CASE a); keys nested in a value keep their names. */
+/**
+ * Record fields are `ki-` and kebab case (FM-PREFIX, FIELD-CASE a), bar `title`, an outside tool's field that keeps its
+ * name (OUTSIDE-FIELDS a); keys nested in a value keep their names.
+ */
 const requiredFields = [
   'ki-id',
-  'ki-title',
+  'title',
   'ki-status',
   'ki-blocks',
   'ki-blocked-by',
@@ -502,7 +505,7 @@ export const parseWorkItem = (
   if (!WORK_ITEM_ID.test(id) || !file.startsWith(`${id}-`))
     throw itemError(file, 'must use a matching work-item identifier')
   if (fields['ki-horizon'] === 'parked') throw itemError(file, `ki-horizon parked is retired; ${UNPARK}`)
-  if (!fields['ki-title'] || (fields['ki-horizon'] !== undefined && !horizons.has(fields['ki-horizon'])))
+  if (!fields['title'] || (fields['ki-horizon'] !== undefined && !horizons.has(fields['ki-horizon'])))
     throw itemError(file, 'has an invalid title or horizon')
   if (!statuses.has(fields['ki-status'] as string)) throw itemError(file, 'has an invalid lifecycle status')
   const status = fields['ki-status'] as WorkItemStatus
@@ -567,7 +570,7 @@ export const parseWorkItem = (
   return {
     id,
     ...(fields['ki-area'] ? { area: fields['ki-area'] } : {}),
-    title: fields['ki-title'] as string,
+    title: fields['title'] as string,
     ...(theme ? { theme } : {}),
     ...(horizon ? { horizon } : {}),
     status,

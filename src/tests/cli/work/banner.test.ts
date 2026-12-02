@@ -85,7 +85,7 @@ const record = (number: number, fields: readonly string[]): string =>
   [
     '---',
     `ki-id: EX-00${number}`,
-    `ki-title: Record ${number}`,
+    `title: Record ${number}`,
     ...fields,
     'ki-blocks: []',
     'ki-blocked-by: []',

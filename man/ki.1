@@ -896,9 +896,11 @@ declared in \fB[skills.ki-work-roadmap].components\fR.
 Records are read only from \fBdocs/roadmap/items/\fR, in a project repository
 and a Knowledge Base alike, through the one \fBroadmap\fR adapter. Every
 record field is \fBki-\fR and kebab case, such as \fBki-status\fR and
-\fBki-blocked-by\fR, and is named here by its short name; Obsidian's
-\fBtags\fR, \fBaliases\fR and \fBcssclasses\fR keep theirs, and nested
-keys, such as \fBki-hold\fR's \fBreason\fR, keep their names. A record
+\fBki-blocked-by\fR, and is named here by its short name; an outside
+tool's fields keep theirs, the record's \fBtitle\fR and Obsidian's
+\fBtags\fR, \fBaliases\fR and \fBcssclasses\fR, so there is no
+\fBki-title\fR, and nested keys, such as \fBki-hold\fR's \fBreason\fR,
+keep their names. A record
 carrying a field in a retired form, unprefixed or prefix-then-snake, is
 unreadable, the fault naming each field and its new name. Retired positions
 are never read, and each is a warning that never changes the exit status:
