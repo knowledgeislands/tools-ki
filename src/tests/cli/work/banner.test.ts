@@ -583,7 +583,9 @@ describe('ki work banner', () => {
         '--do',
         'review · run/review · at 03:30',
         '--defer',
-        '1',
+        'review · Ferris · until 4 December',
+        '--defer',
+        'LATER · owner · after Beta (20)',
         '--blocked',
         '1',
         '--item',
@@ -591,13 +593,11 @@ describe('ki work banner', () => {
         '--item',
         '⛔ package commit · repo/ki-cairn-store · at 02:40',
         '--item',
-        '🤖 defer · review · Ferris · until 4 December',
-        '--item',
         '👤 do · WORK-HOME · owner · at 02:58',
         '--item',
         '🅿️ a tangent · owner · at 01:10',
         '--item',
-        '👤 defer · LATER · owner · after Beta (20)',
+        '👤 defer · SOONER · owner · until 3 December',
         '--item',
         '⏳ an old queued run · run/old · at 03:00',
         '--item',
@@ -616,7 +616,7 @@ describe('ki work banner', () => {
       [
         '### 🤖 With worker · at 01:00 GMT',
         '',
-        '🤖 0 do · 1 defer · 👤 4 do · 0 defer · ⛔ 1 blocked · 🅿️ 1 parked',
+        '🤖 0 do · 0 defer · 👤 4 do · 0 defer · ⛔ 1 blocked · 🅿️ 1 parked',
         '',
         '- 🤖 do · work-model · run/work-model · at 03:20',
         '- 🤖 do · review · run/review · at 03:30',
@@ -627,6 +627,7 @@ describe('ki work banner', () => {
         '- 👤 do · ALPHA-ONE · owner · at yesterday 22:00',
         '- 👤 2 more in the change documents · owner',
         '- 👤 defer · LATER · owner · after Beta (20)',
+        '- 👤 defer · SOONER · owner · until 3 December',
         '- ⛔ package commit · repo/ki-cairn-store · at 02:40',
         '- 🅿️ 1 query in the change documents',
         '- 🅿️ a tangent · owner · at 01:10',
@@ -829,7 +830,8 @@ describe('ki work banner', () => {
   })
 
   test.each([
-    ['ex.summit --short --defer two', 'a live count must be a whole number, zero or more, not two', 2],
+    ['ex.summit --short --blocked two', 'a live count must be a whole number, zero or more, not two', 2],
+    ['ex.summit --short --defer 1', '--defer takes <what> · <holder> · <release>, as', 2],
     ['ex.summit --short --do two', 'a run must read <what> · run/<name> · at <time>', 2],
     ['ex.summit --short --full', "option '--full' cannot be used with option '--short'", 2],
     ['ex.summit --short --heading-for x', '', 0],
@@ -841,6 +843,70 @@ describe('ki work banner', () => {
     const result = await banner(box, arguments_)
     expect(result.exitCode).toBe(code)
     expect(result.stderr).toContain(message)
+  })
+
+  test('caps each pile strictly at three, the session’s own first, the rest line counting the session’s too', async () => {
+    const box = await setup()
+    const runs = ['a', 'b', 'c', 'd'].flatMap((name) => [
+      '--do',
+      `${name} · run/${name} · at 03:0${name.charCodeAt(0) - 97}`
+    ])
+    const result = await box.run(
+      ['ki', 'work', 'banner', 'ex.summit', '--short', ...runs, '--item', '🤖 tools fix · work/ex.tools · at 03:05'],
+      {
+        now
+      }
+    )
+    expect(result.exitCode).toBe(0)
+    expect(result.stdout).toContain(
+      [
+        '🤖 0 do · 0 defer · 👤 4 do · 0 defer · ⛔ 0 blocked · 🅿️ 1 parked',
+        '',
+        '- 🤖 do · a · run/a · at 03:00',
+        '- 🤖 do · b · run/b · at 03:01',
+        '- 🤖 do · c · run/c · at 03:02',
+        '- 🤖 2 more in the change documents · run/d, work/ex.tools',
+        '- 👤 do · SUB-Q · owner · at Tuesday 17 November 10:00'
+      ].join('\n')
+    )
+    const bare = await box.run(
+      ['ki', 'work', 'banner', 'ex.summit', '--short', ...runs.slice(0, 6), '--item', '🤖', '--item', '🤖 x'],
+      { now }
+    )
+    expect(bare.stdout).toContain('\n- 🤖 2 more in the change documents\n')
+  })
+
+  test('leads the owner’s do with the tags the reply shows, in their order and under the cap, refusing a tag not open', async () => {
+    const box = await setup()
+    const asked = await box.run(
+      [
+        'ki',
+        'work',
+        'banner',
+        'ex.summit',
+        '--short',
+        '--ask',
+        '10-alpha question 5',
+        '--ask',
+        'MENTION-TAG',
+        '--ask',
+        'MENTION-TAG'
+      ],
+      { now }
+    )
+    expect(asked.exitCode).toBe(0)
+    expect(asked.stdout).toContain(
+      [
+        '- 👤 do · 10-alpha question 5 · owner · at yesterday 22:00',
+        '- 👤 do · MENTION-TAG · owner · at yesterday 22:00',
+        '- 👤 do · SUB-Q · owner · at Tuesday 17 November 10:00',
+        '- 👤 1 more in the change documents · owner',
+        '- 🅿️ 1 query in the change documents'
+      ].join('\n')
+    )
+    const unknown = await banner(box, 'ex.summit --short --ask SOMETHING')
+    expect(unknown.exitCode).toBe(1)
+    expect(unknown.stderr).toContain('--ask SOMETHING names no open question with the owner in ex.summit')
   })
 
   test('accepts and ignores the retired --running and --queued, each with a warning naming the new form', async () => {

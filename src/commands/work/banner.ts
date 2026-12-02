@@ -46,9 +46,11 @@ export interface BannerOptions {
   readonly art: boolean
   /** Runs the session has running, each `<what> · run/<name> · at <time>`, listed but not counted. */
   readonly runs: readonly string[]
-  /** Work the session has deferred, beside the deferred steps. */
-  readonly defer: number
+  /** Work the session has deferred, each `<what> · <holder> · <release>`, listed under its holder but not counted. */
+  readonly deferred: readonly string[]
   readonly blocked: number
+  /** The query tags the session's reply shows, which lead the `👤 do` pile in this order. */
+  readonly asks: readonly string[]
   /** Live items from the session, each `<glyph> do · <what> · <holder> · at <time>` or the like. */
   readonly items: readonly string[]
   /** The F7 line's text after `↪️`, while the work heads for a hold or a handoff. */
@@ -206,7 +208,7 @@ const countsLine = (banner: WorkPackageBanner, options: BannerOptions): string |
   const pile = piles(banner)
   return [
     `${WORDS.robot} ${pile.robotDo.length} ${WORDS.do}`,
-    `${pile.robotDefer.length + options.defer} ${WORDS.defer}`,
+    `${pile.robotDefer.length} ${WORDS.defer}`,
     `${WORDS.owner} ${pile.ownerDo.length} ${WORDS.do}`,
     `${pile.ownerDefer.length} ${WORDS.defer}`,
     `${WORDS.blocked} ${options.blocked} ${WORDS.blockedView}`,
@@ -260,9 +262,15 @@ const groupOf = (item: string): ItemGroup | undefined => {
   return ITEM_GROUPS.find((group) => item.startsWith(group))
 }
 
+/** A session item's holder: the part after its what, a `do` or `defer` lead counted before the what where it has one. */
+const sessionHolder = (item: string): string => {
+  const parts = item.split(WORDS.join)
+  return (/ (?:do|defer)$/.test(parts[0] as string) ? parts[2] : parts[1]) ?? ''
+}
+
 /**
- * One pile's lines: the session's own items first, all of them, then the oldest of the package's items up to the
- * pile's cap, then one rest line counting the others and naming their holders.
+ * One pile's lines, strictly capped: the session's own items first, then the oldest of the package's, at most three
+ * in all, then one rest line counting every other, the session's included, and naming their holders.
  */
 const pileLines = (
   glyph: string,
@@ -270,25 +278,67 @@ const pileLines = (
   items: readonly WorkPackageItem[],
   options: BannerOptions
 ): readonly string[] => {
-  const room = Math.max(PILE_CAP - session.length, 0)
-  const hidden = items.slice(room)
-  const holders = [...new Set(hidden.map((item) => item.holder))].join(', ')
-  return [
-    ...session,
-    ...items.slice(0, room).map((item) => fileItem(glyph, item, options)),
-    ...(hidden.length ? [`${glyph} ${hidden.length} ${WORDS.more}${WORDS.join}${holders}`] : [])
+  const all = [
+    ...session.map((line) => ({ line, holder: sessionHolder(line) })),
+    ...items.map((item) => ({ line: fileItem(glyph, item, options), holder: item.holder }))
   ]
+  const hidden = all.slice(PILE_CAP)
+  const holders = [...new Set(hidden.map((item) => item.holder).filter(Boolean))].join(', ')
+  return [
+    ...all.slice(0, PILE_CAP).map((item) => item.line),
+    ...(hidden.length ? [`${glyph} ${hidden.length} ${WORDS.more}${holders ? `${WORDS.join}${holders}` : ''}`] : [])
+  ]
+}
+
+/** The owner's do pile with the tags the reply shows taken out, in the order given; a tag with no open question is refused. */
+const askedFirst = (
+  banner: WorkPackageBanner,
+  ownerDo: readonly WorkPackageItem[],
+  asks: readonly string[]
+): { readonly asked: readonly WorkPackageItem[]; readonly others: readonly WorkPackageItem[] } => {
+  const tags = [...new Set(asks)]
+  const asked = tags.map((tag) => {
+    const item = ownerDo.find((candidate) => candidate.what === tag)
+    if (!item)
+      throw new KiError(
+        `--ask ${tag} names no open question with the owner in ${banner.id}`,
+        1,
+        "name a tag from the package's change documents that is open, not parked and not deferred"
+      )
+    return item
+  })
+  return { asked, others: ownerDo.filter((item) => !asked.includes(item)) }
 }
 
 const itemLines = (banner: WorkPackageBanner, options: BannerOptions): readonly string[] => {
   const pile = piles(banner)
+  const { asked, others } = askedFirst(banner, pile.ownerDo, options.asks)
   const given = (group: ItemGroup) => options.items.filter((item) => groupOf(item) === group)
   const runs = options.runs.map((run) => `${WORDS.robot} ${WORDS.do}${WORDS.join}${run}`)
+  const deferred = (glyph: string, owner: boolean) =>
+    options.deferred
+      .filter((item) => (sessionHolder(`${glyph} ${WORDS.defer}${WORDS.join}${item}`) === WORDS.ownerHolder) === owner)
+      .map((item) => `${glyph} ${WORDS.defer}${WORDS.join}${item}`)
   const groups: Readonly<Record<ItemGroup, readonly string[]>> = {
     '🤖 do': pileLines(WORDS.robot, [...runs, ...given('🤖 do')], pile.robotDo, options),
-    '🤖 defer': pileLines(WORDS.robot, given('🤖 defer'), pile.robotDefer, options),
-    '👤 do': pileLines(WORDS.owner, given('👤 do'), pile.ownerDo, options),
-    '👤 defer': pileLines(WORDS.owner, given('👤 defer'), pile.ownerDefer, options),
+    '🤖 defer': pileLines(
+      WORDS.robot,
+      [...deferred(WORDS.robot, false), ...given('🤖 defer')],
+      pile.robotDefer,
+      options
+    ),
+    '👤 do': pileLines(
+      WORDS.owner,
+      [...asked.map((item) => fileItem(WORDS.owner, item, options)), ...given('👤 do')],
+      others,
+      options
+    ),
+    '👤 defer': pileLines(
+      WORDS.owner,
+      [...deferred(WORDS.owner, true), ...given('👤 defer')],
+      pile.ownerDefer,
+      options
+    ),
     '⛔': given('⛔'),
     '🅿️': [
       ...(banner.parked ? [`🅿️ ${plural(banner.parked, 'query', 'queries')} in the change documents`] : []),

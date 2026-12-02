@@ -196,6 +196,17 @@ const collect = (value: string, previous: readonly string[] = []): readonly stri
 /** A run the session has running, `<what> · run/<name> · at <time>`, as its `🤖 do` item reads after the lead. */
 const RUN_ITEM = /^\S.*? · run\/[a-z0-9-]+ · at \S.*$/
 
+/** Work the session has deferred, `<what> · <holder> · <release>`, as its `<glyph> defer` item reads after the lead. */
+const DEFERRED_ITEM = /^\S.*? · (?:owner|run\/[a-z0-9-]+|[A-Z][A-Za-z-]*) · (?:until|after) \S.*$/
+
+const collectDeferred = (value: string, previous: readonly string[] = []): readonly string[] => {
+  if (!DEFERRED_ITEM.test(value))
+    throw grammarError(
+      `--defer takes <what> · <holder> · <release>, as "review · Ferris · until 4 December" or "LATER · owner · after Beta (20)", not ${value}`
+    )
+  return [...previous, value]
+}
+
 const collectRun = (value: string, previous: readonly string[] = []): readonly string[] => {
   if (!RUN_ITEM.test(value))
     throw grammarError(
@@ -210,12 +221,13 @@ interface BannerCommandOptions {
   readonly short?: boolean
   readonly art: boolean
   readonly do: readonly string[]
-  readonly defer: number
+  readonly defer: readonly string[]
   /** The retired running count, accepted and ignored until the output style no longer passes it. */
   readonly running?: number
   /** The retired queued count, accepted and ignored until the output style no longer passes it. */
   readonly queued?: number
   readonly blocked: number
+  readonly ask: readonly string[]
   readonly item: readonly string[]
   readonly headingFor?: string
   readonly meeting: readonly string[]
@@ -334,10 +346,21 @@ export const createWorkCommand = (context: KiContext): Command => {
         collectRun,
         []
       )
-      .option('--defer <n>', 'work the session has deferred, counted beside the deferred steps', liveCount, 0)
+      .option(
+        '--defer <item>',
+        "work the session has deferred, <what> · <holder> · <release>, listed as a defer item before the files' and not counted (repeatable)",
+        collectDeferred,
+        []
+      )
       .addOption(new Option('--running <n>').argParser(liveCount).hideHelp())
       .addOption(new Option('--queued <n>').argParser(liveCount).hideHelp())
       .option('--blocked <n>', 'items the session has stuck or blocked', liveCount, 0)
+      .option(
+        '--ask <tag>',
+        "a query tag the session's reply shows, listed first among the owner's do items, in the order given (repeatable)",
+        collect,
+        []
+      )
       .option(
         '--item <line>',
         'a live item from the session, as <glyph> do · <what> · <holder> · at <time> (repeatable)',
@@ -385,8 +408,9 @@ export const createWorkCommand = (context: KiContext): Command => {
             layout: options.short ? 'short' : 'full',
             art: options.art,
             runs: options.do,
-            defer: options.defer,
+            deferred: options.defer,
             blocked: options.blocked,
+            asks: options.ask,
             items: options.item,
             meetings: await readSessionMeetings(store, options.meeting, banner.actor),
             now: new Date(context.now()),
