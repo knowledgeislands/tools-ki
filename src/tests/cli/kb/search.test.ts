@@ -266,24 +266,28 @@ test('mirror labels remain local, conservative and free of unsafe private declar
   const body = `# Mirror\n\n${'canonical fact '.repeat(40)}\n`
   for (const [header, label, path] of [
     [
-      `mirrors: kit-alpha-sources/Records/Example.pdf\nmirror_type: summarised\nmirror_sha256: ${'a'.repeat(64)}`,
+      `ki-mirrors: kit-alpha-sources/Records/Example.pdf\nki-mirror-type: summarised\nki-mirror-sha256: ${'a'.repeat(64)}`,
       'extract',
       'kit-alpha-sources/Records/Example.pdf'
     ],
-    [`mirrors: /private/CANARY.pdf\nmirror_type: summarised\nmirror_sha256: ${'a'.repeat(64)}`, 'unknown', null],
     [
-      'mirrors: /private/CANARY.pdf\nmirrors: kit-alpha-sources/Records/Example.pdf\nmirror_type: summarised\nmirror_sha256: ' +
+      `ki-mirrors: /private/CANARY.pdf\nki-mirror-type: summarised\nki-mirror-sha256: ${'a'.repeat(64)}`,
+      'unknown',
+      null
+    ],
+    [
+      'ki-mirrors: /private/CANARY.pdf\nki-mirrors: kit-alpha-sources/Records/Example.pdf\nki-mirror-type: summarised\nki-mirror-sha256: ' +
         'a'.repeat(64),
       'unknown',
       null
     ],
     [
-      `"mirrors": kit-alpha-sources/Records/Example.pdf\nmirror_type: summarised\nmirror_sha256: ${'a'.repeat(64)}`,
+      `"ki-mirrors": kit-alpha-sources/Records/Example.pdf\nki-mirror-type: summarised\nki-mirror-sha256: ${'a'.repeat(64)}`,
       'unknown',
       null
     ],
-    [`source_path: kit-alpha-sources/Records/Export.txt\nsource_sha256: ${'a'.repeat(64)}`, null, null],
-    ['note_type: ordinary', null, null]
+    [`ki-source-path: kit-alpha-sources/Records/Export.txt\nki-source-sha256: ${'a'.repeat(64)}`, null, null],
+    ['ki-note-type: ordinary', null, null]
   ] as const) {
     await box.project.write('Resources/Note.md', `---\n${header}\n---\n${body}`)
     expect((await box.run('ki kb index --kb alpha')).exitCode).toBe(0)
@@ -296,7 +300,7 @@ test('mirror labels remain local, conservative and free of unsafe private declar
   }
   await box.project.write(
     'Resources/Note.md',
-    `---\nmirrors: kit-alpha-sources/Records/Example.pdf\nmirror_type: summarised\nmirror_sha256: ${'a'.repeat(64)}\n---\n# Mirror\n**Source:** \`kit-alpha-sources/Records/missing.pdf\`\n`
+    `---\nki-mirrors: kit-alpha-sources/Records/Example.pdf\nki-mirror-type: summarised\nki-mirror-sha256: ${'a'.repeat(64)}\n---\n# Mirror\n**Source:** \`kit-alpha-sources/Records/missing.pdf\`\n`
   )
   expect((await box.run('ki kb index --kb alpha')).exitCode).toBe(0)
   expect(
