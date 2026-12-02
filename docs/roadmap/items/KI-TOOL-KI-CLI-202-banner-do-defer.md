@@ -13,7 +13,7 @@ ki-blocks: []
 ki-blocked-by: []
 ki-baseline-ref: c8210e248489ccae243ee1e325bff386de4f3c8e
 ki-created-at: 2026-12-02T14:02:21Z
-ki-updated-at: 2026-12-02T14:12:49Z
+ki-updated-at: 2026-12-02T14:18:43Z
 ---
 
 # KI-TOOL-KI-CLI-202: Banner do and defer
@@ -39,14 +39,14 @@ None. Builds on KI-TOOL-KI-CLI-182's renderer.
 
 ### Delivered
 
-The banner shows do and defer to Gilder's fixed forms. Baseline `c8210e248489ccae243ee1e325bff386de4f3c8e`; delivered at `4e97c6df`, `bb3c2442` and the follow-up commit taking the coordinator's decisions on them. Excluded: the backpack's standard, output style and hook, and the owner word that writes a Defer clause.
+The banner shows do and defer to Gilder's fixed forms. Baseline `c8210e248489ccae243ee1e325bff386de4f3c8e`; delivered at `4e97c6df`, `bb3c2442` and `1ce52f40`, with the stale-tag follow-up on `ferris/ask-skip-stale`. Excluded: the backpack's standard, output style and hook, and the owner word that writes a Defer clause.
 
 ### Change Summary
 
-- `src/core/work/package.ts`: reads the Defer clause, matched once at the end of an item by Gilder's machine form, on open questions in both shapes, a `####` heading or a numbered item with its indented lines, and on the unticked steps of `## <n>. Steps`; a step is named by its bold lead or `<change> step <n>`, and held by the package worker, by roster name, actor id or `worker`. An `after` link resolves to the package holding the change. Project work counts its `ki-records` at `awaiting-review`.
+- `src/core/work/package.ts`: reads the Defer clause, matched once at the end of an item by Gilder's machine form, on open questions in both shapes, a `####` heading or a numbered item with its indented lines, and on the unticked steps of `## <n>. Steps`; a step is named by its bold lead or `<change> step <n>`, and held by the package worker, by roster name, actor id or `worker`. An `after` link resolves to the package holding the change. Project work counts its `ki-records` at `awaiting-review`. The parked questions' tags are kept, so a skipped `--ask` tag can be called parked.
 - `src/commands/work/banner.ts`: the counts line and items in counts-line order, the fixed words kept together in one `WORDS` table. The `🤖 do` count is the unticked steps without a Defer clause alone. Each of the four do and defer piles lists at most three items, the session's own first, then the oldest of the files', then `<glyph> <n> more in the change documents · <holders>`, counting every hidden item, the session's included, and naming their distinct holders joined by `, `, or none where none is known. The scroll's "waiting on you" counts the owner's do, and "running" the runs given.
-- `src/commands/work/index.ts`: `--do <run>`, repeatable, names a running run as `<what> · run/<name> · at <time>`, refused in any other form, and lists it as `🤖 do · <what> · run/<name> · at <time>` ahead of the steps, uncounted. `--defer <item>`, repeatable, names deferred work as `<what> · <holder> · <release>`, listed under the holder's glyph and uncounted; a number, or any other form, is refused naming the form. `--ask <tag>`, repeatable, names a query tag the reply shows; the asked questions lead the `👤 do` pile in the order given, under the cap, the oldest filling any place left, and a tag naming no open, unparked, undeferred question with the owner is refused. `--running` and `--queued` stay hidden at the coordinator's word, each accepted and ignored with a warning on standard error naming the new form; `--running` cannot be read as `--do` now that `--do` names runs rather than counting them.
-- `src/tests/cli/work/banner.test.ts`: existing cases on the new forms, and new ones for questions and steps deferred and not, releases in two time zones, another package's change, `📥` in and out of Project work, the worker's holder fallbacks, steps on hold, the refused clauses, the retired aliases' warnings and hidden help, the strict pile cap with a mixed-holder rest line counting the session's items, the run and deferred-work forms, and `--ask` in order, deduplicated and refused.
+- `src/commands/work/index.ts`: `--do <run>`, repeatable, names a running run as `<what> · run/<name> · at <time>`, refused in any other form, and lists it as `🤖 do · <what> · run/<name> · at <time>` ahead of the steps, uncounted. `--defer <item>`, repeatable, names deferred work as `<what> · <holder> · <release>`, listed under the holder's glyph and uncounted; a number, or any other form, is refused naming the form. `--ask <tag>`, repeatable, names a query tag the reply shows; the asked questions lead the `👤 do` pile in the order given, under the cap, the oldest filling any place left, and a stale tag, naming no open question or a parked or deferred one, is skipped with one warning on standard error naming the tag and why. `--running` and `--queued` stay hidden at the coordinator's word, each accepted and ignored with a warning on standard error naming the new form; `--running` cannot be read as `--do` now that `--do` names runs rather than counting them.
+- `src/tests/cli/work/banner.test.ts`: existing cases on the new forms, and new ones for questions and steps deferred and not, releases in two time zones, another package's change, `📥` in and out of Project work, the worker's holder fallbacks, steps on hold, the refused clauses, the retired aliases' warnings and hidden help, the strict pile cap with a mixed-holder rest line counting the session's items, the run and deferred-work forms, and `--ask` in order and deduplicated, skipping a missing, parked or deferred tag with a warning.
 - `man/ki.1`, `man/ki.commands.json`, `README.md`, `CHANGELOG.md`.
 
 ### Verification
@@ -75,3 +75,14 @@ Delivered do and defer in the banner with tests; all gates pass. Proposed learni
 ## Discussion
 
 Built in the `ferris/banner-do-defer` worktree off `origin/main` at the baseline.
+
+### Follow-up: a stale `--ask` tag (2 December 2026)
+
+Gilder asked that `--ask` skip a stale tag with a warning rather than refuse it, since a banner must never fail over one stale tag. A stale tag names no open question, or a parked or deferred one.
+
+Plan, delivered on `ferris/ask-skip-stale`:
+
+- Each stale tag, named once however often it is given, gets one warning on standard error, `ki: warning: --ask <tag> is skipped, as <reason>`, the reason being that no open question in the package has that tag, or that its question there is parked or deferred; the banner prints and exits 0.
+- The open tags still lead the owner's do in the order given, and the oldest open questions fill the rest under the cap, as before.
+- The package reader keeps the parked questions' tags, and on hold every open question's, so a parked tag is called parked rather than missing.
+- The tests, the manual, the help text, the command inventory and the changelog follow; the full gate runs.

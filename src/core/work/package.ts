@@ -129,6 +129,8 @@ export interface WorkPackageBanner {
   /** In Project work, the package's records awaiting the owner's acceptance; elsewhere 0. */
   readonly toAccept: number
   readonly parked: number
+  /** The parked questions' tags, named as `queries` names them; on hold, every open question's too. */
+  readonly parkedTags: readonly string[]
   readonly changes: number
   readonly held: number
   readonly meetings: number
@@ -290,6 +292,7 @@ interface DocumentItems {
   readonly questions: readonly OpenItem[]
   readonly steps: readonly OpenItem[]
   readonly parked: number
+  readonly parkedTags: readonly string[]
 }
 
 /** A step's short name: its bold lead, without the punctuation closing it. */
@@ -310,12 +313,14 @@ const documentItems = (file: MarkdownFile): DocumentItems => {
   const steps = numberedItems(section(file.body, /^## \d+\. Steps\b/, 2)).filter((item) =>
     item.first.startsWith('[ ] ')
   )
+  const what = (question: (typeof live)[number]): string => question.tag ?? `${change} question ${question.number}`
   return {
     parked: live.filter((question) => question.parked).length,
+    parkedTags: live.filter((question) => question.parked).map(what),
     questions: live
       .filter((question) => !question.parked)
       .map((question) => ({
-        what: question.tag ?? `${change} question ${question.number}`,
+        what: what(question),
         revised: timeField(file, 'ki-revised'),
         holder: 'owner',
         deferral: deferral(file, question.item),
@@ -583,6 +588,10 @@ export const readWorkPackageBanner = async (
     queries: hold ? [] : questions,
     steps: hold ? [] : steps,
     parked: hold ? parked + questions.length : parked,
+    parkedTags: [
+      ...items.flatMap((document) => document.parkedTags),
+      ...(hold ? questions.map((question) => question.what) : [])
+    ],
     changes: documents.length,
     held,
     meetings: await openMeetings(store, id, actorIds(entry.fields['ki-workers'])),

@@ -483,6 +483,9 @@ describe('ki work banner', () => {
     expect((await banner(box, 'ex.summit --host sol')).stdout).toContain(
       scrollLine(`${' '.repeat(9)}6 waiting on you  ·  nothing running${' '.repeat(9)}`)
     )
+    const deferred = await banner(box, 'ex.summit --short --ask LATER-HEAD --ask MENTION-TAG')
+    expect(deferred.stderr).toBe('ki: warning: --ask LATER-HEAD is skipped, as its question in ex.summit is deferred\n')
+    expect(deferred.stdout).toContain('- 👤 do · MENTION-TAG · owner · at yesterday 22:00\n- 👤 do · SUB-Q · ')
     box.setEnv({ TZ: 'America/New_York' })
     expect((await banner(box, 'ex.summit --short')).stdout).toContain(
       '- 🤖 defer · Bump rumdl to 0.3.5 · Gilder · until 2 December 11:30\n'
@@ -876,7 +879,7 @@ describe('ki work banner', () => {
     expect(bare.stdout).toContain('\n- 🤖 2 more in the change documents\n')
   })
 
-  test('leads the owner’s do with the tags the reply shows, in their order and under the cap, refusing a tag not open', async () => {
+  test('leads the owner’s do with the tags the reply shows, in their order and under the cap, skipping a stale tag with a warning', async () => {
     const box = await setup()
     const asked = await box.run(
       [
@@ -904,9 +907,35 @@ describe('ki work banner', () => {
         '- 🅿️ 1 query in the change documents'
       ].join('\n')
     )
-    const unknown = await banner(box, 'ex.summit --short --ask SOMETHING')
-    expect(unknown.exitCode).toBe(1)
-    expect(unknown.stderr).toContain('--ask SOMETHING names no open question with the owner in ex.summit')
+    const stale = await box.run(
+      [
+        'ki',
+        'work',
+        'banner',
+        'ex.summit',
+        '--short',
+        '--ask',
+        'SOMETHING',
+        '--ask',
+        'NO-SUCH',
+        '--ask',
+        'SOMETHING',
+        '--ask',
+        'MENTION-TAG'
+      ],
+      { now }
+    )
+    expect(stale.exitCode).toBe(0)
+    expect(stale.stderr).toBe(
+      [
+        'ki: warning: --ask SOMETHING is skipped, as its question in ex.summit is parked',
+        'ki: warning: --ask NO-SUCH is skipped, as no open question in ex.summit has that tag',
+        ''
+      ].join('\n')
+    )
+    expect(stale.stdout).toMatch(
+      /- 👤 do · MENTION-TAG · [^\n]+\n- 👤 do · SUB-Q · [^\n]+\n- 👤 do · ALPHA-ONE · [^\n]+\n- 👤 1 more in the change documents · owner\n/
+    )
   })
 
   test('accepts and ignores the retired --running and --queued, each with a warning naming the new form', async () => {

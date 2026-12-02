@@ -49,7 +49,7 @@ export interface BannerOptions {
   /** Work the session has deferred, each `<what> · <holder> · <release>`, listed under its holder but not counted. */
   readonly deferred: readonly string[]
   readonly blocked: number
-  /** The query tags the session's reply shows, which lead the `👤 do` pile in this order. */
+  /** The query tags the session's reply shows, which lead the `👤 do` pile in this order; a stale one is skipped. */
   readonly asks: readonly string[]
   /** Live items from the session, each `<glyph> do · <what> · <holder> · at <time>` or the like. */
   readonly items: readonly string[]
@@ -290,29 +290,38 @@ const pileLines = (
   ]
 }
 
-/** The owner's do pile with the tags the reply shows taken out, in the order given; a tag with no open question is refused. */
+/** The owner's do pile with the tags the reply shows taken out, in the order given; a stale tag is left out (`staleAsks`). */
 const askedFirst = (
-  banner: WorkPackageBanner,
   ownerDo: readonly WorkPackageItem[],
   asks: readonly string[]
 ): { readonly asked: readonly WorkPackageItem[]; readonly others: readonly WorkPackageItem[] } => {
-  const tags = [...new Set(asks)]
-  const asked = tags.map((tag) => {
-    const item = ownerDo.find((candidate) => candidate.what === tag)
-    if (!item)
-      throw new KiError(
-        `--ask ${tag} names no open question with the owner in ${banner.id}`,
-        1,
-        "name a tag from the package's change documents that is open, not parked and not deferred"
-      )
-    return item
-  })
+  const asked = [...new Set(asks)].flatMap((tag) => ownerDo.filter((candidate) => candidate.what === tag))
   return { asked, others: ownerDo.filter((item) => !asked.includes(item)) }
 }
 
+/** Why an asked tag is stale, naming no open question or a parked or deferred one; undefined when it is open with the owner. */
+const staleReason = (banner: WorkPackageBanner, tag: string): string | undefined => {
+  const questions = banner.queries.filter((candidate) => candidate.what === tag)
+  if (questions.some((question) => question.release === null)) return undefined
+  if (questions.length) return `its question in ${banner.id} is deferred`
+  return banner.parkedTags.includes(tag)
+    ? `its question in ${banner.id} is parked`
+    : `no open question in ${banner.id} has that tag`
+}
+
+/**
+ * One warning for each stale tag the reply shows, each named once: the banner skips such a tag and fills the owner's
+ * do as usual, since a banner never fails over one stale tag.
+ */
+export const staleAsks = (banner: WorkPackageBanner, asks: readonly string[]): readonly string[] =>
+  [...new Set(asks)].flatMap((tag) => {
+    const reason = staleReason(banner, tag)
+    return reason === undefined ? [] : [`--ask ${tag} is skipped, as ${reason}`]
+  })
+
 const itemLines = (banner: WorkPackageBanner, options: BannerOptions): readonly string[] => {
   const pile = piles(banner)
-  const { asked, others } = askedFirst(banner, pile.ownerDo, options.asks)
+  const { asked, others } = askedFirst(pile.ownerDo, options.asks)
   const given = (group: ItemGroup) => options.items.filter((item) => groupOf(item) === group)
   const runs = options.runs.map((run) => `${WORDS.robot} ${WORDS.do}${WORDS.join}${run}`)
   const deferred = (glyph: string, owner: boolean) =>

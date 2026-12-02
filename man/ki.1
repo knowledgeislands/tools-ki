@@ -1682,8 +1682,9 @@ counts its stuck or blocked items, 0 where not given.
 .B --ask
 names a query tag the session's reply shows; the asked tags lead the
 owner's do items in the order given, under the same cap, the oldest
-open questions filling any place left, and a tag that is no open,
-unparked and undeferred question with the owner is refused. The retired
+open questions filling any place left; a stale tag, one naming no open
+question or a parked or deferred one, is skipped with one warning naming
+the tag and why, so the banner never fails over it. The retired
 .B --running
 and
 .B --queued

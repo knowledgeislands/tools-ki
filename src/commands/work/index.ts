@@ -30,7 +30,7 @@ import {
 } from '../../core/work/status.ts'
 import { readCairnConfiguration, resolveCairnStore } from '../../core/work/store.ts'
 import { presentation, renderTree, type TreeEntry } from '../presentation/index.ts'
-import { renderBanner } from './banner.ts'
+import { renderBanner, staleAsks } from './banner.ts'
 
 const viewLabels: Readonly<Record<WorkView, { readonly glyph: string; readonly label: string; readonly key: string }>> =
   {
@@ -357,7 +357,7 @@ export const createWorkCommand = (context: KiContext): Command => {
       .option('--blocked <n>', 'items the session has stuck or blocked', liveCount, 0)
       .option(
         '--ask <tag>',
-        "a query tag the session's reply shows, listed first among the owner's do items, in the order given (repeatable)",
+        "a query tag the session's reply shows, listed first among the owner's do items, in the order given; a stale tag is skipped with a warning (repeatable)",
         collect,
         []
       )
@@ -403,6 +403,7 @@ export const createWorkCommand = (context: KiContext): Command => {
         const banner = await readWorkPackageBanner(store, folder, await requiredLocalRegistry(context.paths.state))
         const host = options.host ?? configuration.rig
         const timeZone = context.environment['TZ'] || undefined
+        for (const warning of staleAsks(banner, options.ask)) context.stderr.write(`ki: warning: ${warning}\n`)
         context.stdout.write(
           `${renderBanner(banner, {
             layout: options.short ? 'short' : 'full',
