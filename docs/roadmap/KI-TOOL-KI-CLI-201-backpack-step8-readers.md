@@ -7,13 +7,13 @@ purpose: corrective
 priority: medium
 size: s
 assignee: work/ki.tools
-status: in-progress
+status: awaiting-review
 horizon: now
 blocks: []
 blocked_by: []
 baseline_ref: 6185faa4da77d0a4eefda69068374a7fdf60544f
 created_at: 2026-12-02T08:54:13Z
-updated_at: 2026-12-02T08:54:13Z
+updated_at: 2026-12-02T09:04:24Z
 ---
 
 # KI-TOOL-KI-CLI-201: Backpack step 8 readers
@@ -34,6 +34,39 @@ Step 8 landed on ki-agent-backpack main at `95cc51ddf`..`b610331ea` on 2 Decembe
 ## Dependencies / blocks
 
 None. Follows KI-TOOL-KI-CLI-198.
+
+## Review
+
+### Delivered
+
+A leftover `[skills.ki-trades]` table is skipped as a retired skill, and the outside-field list comes from `ki-authoring`'s tracked data file. Baseline `6185faa4da77d0a4eefda69068374a7fdf60544f`; delivered at `1750f277` and `5d496c4c`. Excluded: the STRUCT-2 warning, which is the backpack's.
+
+### Change Summary
+
+- `src/core/configuration/declaration.ts`: `ki-trades` joins `RETIRED_SKILLS`; `declaration.test.ts` and `src/tests/cli/repo/kind-shape.test.ts` cover it, and `man/ki.1` names it.
+- `src/core/work/outside-fields.json`: `skills/keystone/ki-authoring/assets/outside-fields.json` at `bd123a1da`, copied byte for byte and excluded from Biome; `src/core/work/fields.ts` reads it, and `fields.test.ts` pins its digest. This is the vendored copy with a drift check that tools-ki already uses for the backpack's source-mirror helper. Reading the resolved backpack was not chosen: `ki work status` and the roadmap reader resolve no backpack, and the compiled binary carries the list with it.
+- `src/tests/cli/work/status.test.ts`: `title`, `description` and `argument-hint` pass without a warning.
+- `man/ki.1`, `man/ki.commands.json`, `CHANGELOG.md`.
+
+### Verification
+
+- `bun run test:coverage`: 84 files, 1,348 tests passed; 100% statements, branches, functions and lines.
+- `tsc --noEmit`, `biome check src`, `rumdl check .`, `knip`, `depcruise` over `src`, `syncpack format --check`, `mandoc -T lint man/ki.1` and the command-inventory check: clean.
+- The pre-commit and commit-msg hooks ran on every commit.
+- The `ki-trades` test failed with the change taken out.
+
+### Outstanding concerns
+
+- The roadmap reader still treats a record's `title` as the old form of `ki-title`, while the backpack's roadmap checker counts `title` as an outside field and passes it. This was set by KI-TOOL-KI-CLI-198 and kept here.
+- The pinned digest catches a change to tools-ki's copy, not a later change to the backpack's file; the copy is refreshed by hand.
+
+### Post-change review
+
+Both goals hold, and the scope held. Regression risk is low: `ki work status` now warns on fewer fields, and the roadmap reader is unchanged.
+
+### Mini recap
+
+Delivered both step 8 readers with tests; all gates pass. Proposed learning: one drift-check pattern now covers two vendored backpack files, which `ki-self`'s product-engineering standard could name.
 
 ## Discussion
 
