@@ -7,13 +7,13 @@ purpose: corrective
 priority: high
 size: l
 assignee: work/ki.tools
-status: in-progress
+status: awaiting-review
 horizon: now
 blocks: []
 blocked_by: []
 baseline_ref: null
 created_at: 2026-12-02T07:52:00Z
-updated_at: 2026-12-02T07:52:00Z
+updated_at: 2026-12-02T08:38:00Z
 ---
 
 # KI-TOOL-KI-CLI-198: Repository shapes readers
