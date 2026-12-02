@@ -1,6 +1,6 @@
 # Local backpack development — DEV
 
-This area specifies the controlled local backpack projection; see the [Specifications index](index.md) for the corpus conventions and registered prefixes.
+This area specifies the controlled local backpack projection; see the [Specifications index](_index.md) for the corpus conventions and registered prefixes.
 
 ## Projection lifecycle
 

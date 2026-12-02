@@ -1,6 +1,6 @@
 # Compatible backpacks — HARN
 
-This area specifies installed compatible backpack lifecycle behaviour; see the [Specifications index](index.md) for the corpus conventions and registered prefixes.
+This area specifies installed compatible backpack lifecycle behaviour; see the [Specifications index](_index.md) for the corpus conventions and registered prefixes.
 
 ## Verified installation
 

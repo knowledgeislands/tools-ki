@@ -1,6 +1,6 @@
 # Batch execution — BATCH
 
-This area specifies the observable lifecycle of governed batch records; see the [Specifications index](index.md) for corpus conventions and registered prefixes.
+This area specifies the observable lifecycle of governed batch records; see the [Specifications index](_index.md) for corpus conventions and registered prefixes.
 
 ## Execution and evidence
 

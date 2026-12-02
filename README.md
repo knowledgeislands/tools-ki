@@ -241,7 +241,7 @@ The tracked [ki(1) manual](man/ki.1) defines the intended V1 command surface.
 ## Documentation map
 
 - [Decision Records](docs/decisions/_index.md) explain why the platform is shaped as it is.
-- [Specifications](docs/specs/index.md) define the accepted observable behaviour and its verification evidence.
+- [Specifications](docs/specs/_index.md) define the accepted observable behaviour and its verification evidence.
 - [Guides](docs/guides/_index.md) explain how to operate, develop, and release `ki`, routed by audience: [user guides](docs/guides/user/_index.md) and [developer guides](docs/guides/developer/_index.md).
 - [Roadmap](ROADMAP.md) shows active delivery work and its lifecycle state.
 - [Changelog](CHANGELOG.md) consolidates the current pre-1.0 command surface and notable changes; tags and releases retain the exact 0.x snapshots.
