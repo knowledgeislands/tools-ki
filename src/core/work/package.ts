@@ -1,9 +1,9 @@
 import { readdir, readFile } from 'node:fs/promises'
-import { basename, join, resolve, sep } from 'node:path'
+import { basename, dirname, join, resolve, sep } from 'node:path'
 import { REPOSITORY_DECLARATION_FILE } from '../configuration/index.ts'
 import { KiError } from '../errors.ts'
 import type { LocalRegistryEntry } from '../storage/local-registry.ts'
-import { readWorkItemInventoryIfPresent, workItemLane } from './items.ts'
+import { readWorkItemInventoryIfPresent, type WorkItem, workItemLane } from './items.ts'
 import { readDeclaredPlanningSource } from './planning.ts'
 import { type WorkState, workStates } from './status.ts'
 import { directories, frontMatter, PACKAGE_ENTRY, STORE_WORK } from './store.ts'
@@ -80,11 +80,25 @@ export interface WorkPackageHold {
   readonly idle: boolean
 }
 
-export interface WorkPackageQuery {
-  /** The query's tag, or `<change> question <n>` where it carries none. */
-  readonly tag: string
+/**
+ * What a deferred item waits for, from its Defer clause: `until` a date, as the file writes it, an ISO date alone or
+ * with a UTC time; or `after` a change, by its link text, the package holding it where that is not the banner's own,
+ * and a step of it.
+ */
+export type WorkPackageRelease =
+  | { readonly until: string; readonly time: boolean }
+  | { readonly after: string; readonly package: string | null; readonly step: number | null }
+
+/** An open question or an unticked step: the owner's or a worker's, to do now, or deferred until its release. */
+export interface WorkPackageItem {
+  /** A question's tag, or `<change> question <n>`; a step's bold lead, or `<change> step <n>`. */
+  readonly what: string
   /** When the change document holding it was last revised. */
   readonly revised: string
+  /** `owner`, `run/<name>` or an actor's name: a Defer clause's, or the owner for a question and the worker for a step. */
+  readonly holder: string
+  /** Null for an item to do now. */
+  readonly release: WorkPackageRelease | null
 }
 
 export interface WorkPackageRoadmap {
@@ -108,8 +122,12 @@ export interface WorkPackageBanner {
   readonly name: string | null
   /** The seat's actor id, as `actor:loreward`, or null for a seat with no role or no active actor in it. */
   readonly actor: string | null
-  /** Open queries with the owner, oldest first; on hold, none. */
-  readonly queries: readonly WorkPackageQuery[]
+  /** Open questions, oldest first, deferred or not; on hold, none. */
+  readonly queries: readonly WorkPackageItem[]
+  /** Unticked steps, oldest first, deferred or not; on hold, none. */
+  readonly steps: readonly WorkPackageItem[]
+  /** In Project work, the package's records awaiting the owner's acceptance; elsewhere 0. */
+  readonly toAccept: number
   readonly parked: number
   readonly changes: number
   readonly held: number
@@ -161,9 +179,62 @@ const settledItem = (text: string): boolean => {
   return ANSWERED_MARK.test(rest) || (rest !== text && SETTLED_AFTER.test(rest))
 }
 
-interface DocumentQueries {
-  readonly open: readonly WorkPackageQuery[]
-  readonly parked: number
+/**
+ * A Defer clause, matched once at the end of an item: its holder, then `until` an ISO date with or without a UTC time,
+ * or `after` a linked change document and, optionally, a step of it.
+ */
+const DEFER_CLAUSE =
+  /\*\*Defer:\*\* (owner|run\/[a-z0-9-]+|[A-Z][A-Za-z-]*) · (?:until (\d{4}-\d{2}-\d{2})(?: (\d{2}:\d{2}) UTC)?|after \[([^\]]+)\]\(([^)]+\.change\.md)\)(?: step (\d+))?)\s*$/
+/** The section's closing link, which is not part of the item above it. */
+const BACK_TO_CONTENTS = /^\[Back to contents\]/
+
+/** A Defer clause where it stands, its link not yet resolved to a package. */
+interface Deferral {
+  readonly holder: string
+  readonly release:
+    | { readonly until: string; readonly time: boolean }
+    | { readonly after: string; readonly link: string; readonly step: number | null }
+}
+
+/** The Defer clause ending an item's text, if any, refusing a date that is no date. */
+const deferral = (file: MarkdownFile, text: string): Deferral | undefined => {
+  const match = DEFER_CLAUSE.exec(text.trimEnd())
+  if (!match) return undefined
+  const [, holder, date, time, after, link, step] = match as unknown as readonly (string | undefined)[]
+  if (date !== undefined) {
+    const until = time === undefined ? date : `${date}T${time}:00Z`
+    if (Number.isNaN(Date.parse(until)) || new Date(Date.parse(until)).toISOString().slice(0, 10) !== date)
+      throw missing(file.path, 'Defer', `is not a date: ${date}${time === undefined ? '' : ` ${time} UTC`}`)
+    return { holder: holder as string, release: { until, time: time !== undefined } }
+  }
+  return {
+    holder: holder as string,
+    release: { after: after as string, link: link as string, step: step === undefined ? null : Number(step) }
+  }
+}
+
+interface ListItem {
+  readonly number: number
+  /** The item's first line, after its number. */
+  readonly first: string
+  /** The whole item, its continuation lines included, for a clause at its end. */
+  readonly text: string
+}
+
+/** A numbered list's items, each running on through its indented lines until a line that is not indented. */
+const numberedItems = (lines: readonly string[]): readonly ListItem[] => {
+  const items: { number: number; first: string; lines: string[] }[] = []
+  let open = false
+  for (const line of lines) {
+    const match = /^(\d+)\. (.*)$/.exec(line)
+    if (match) {
+      items.push({ number: Number(match[1]), first: match[2] as string, lines: [match[2] as string] })
+      open = true
+    } else if (/^\s+\S/.test(line)) {
+      if (open) items.at(-1)?.lines.push(line.trim())
+    } else if (line.trim()) open = false
+  }
+  return items.map((item) => ({ number: item.number, first: item.first, text: item.lines.join('\n') }))
 }
 
 interface AskedQuestion {
@@ -173,6 +244,8 @@ interface AskedQuestion {
   readonly answered: boolean
   readonly parked: boolean
   readonly tag: string | undefined
+  /** The whole question, for a Defer clause at its end. */
+  readonly item: string
 }
 
 /** Questions asked as headings, each with the lines under it: answered by a `Done`-style lead, parked in its heading. */
@@ -188,47 +261,100 @@ const headedQuestions = (lines: readonly string[]): readonly AskedQuestion[] => 
     text: question.heading,
     answered: question.lines.some((line) => ANSWERED.test(line.trim())),
     parked: PARKED.test(question.heading),
-    tag: HEADING_TAG.exec(question.heading)?.[1]
+    tag: HEADING_TAG.exec(question.heading)?.[1],
+    item: [question.heading, ...question.lines.filter((line) => !BACK_TO_CONTENTS.test(line))].join('\n')
   }))
 }
 
 /** The older numbered questions: answered when struck through or settled (`settledItem`), parked when the item says `(parked)`. */
 const numberedQuestions = (lines: readonly string[]): readonly AskedQuestion[] =>
-  lines.flatMap((line) => {
-    const match = /^(\d+)\. (.*)$/.exec(line)
-    if (!match) return []
-    const text = match[2] as string
-    return [
-      {
-        number: Number(match[1]),
-        text,
-        answered: settledItem(text),
-        parked: PARKED.test(text),
-        tag: TAG_LEAD.exec(text)?.[1] ?? TAG_MENTION.exec(text)?.[1]
-      }
-    ]
-  })
+  numberedItems(lines).map((item) => ({
+    number: item.number,
+    text: item.first,
+    answered: settledItem(item.first),
+    parked: PARKED.test(item.first),
+    tag: TAG_LEAD.exec(item.first)?.[1] ?? TAG_MENTION.exec(item.first)?.[1],
+    item: item.text
+  }))
+
+/** An item before its Defer clause's link is resolved to a package. */
+interface OpenItem {
+  readonly what: string
+  readonly revised: string
+  readonly holder: string | null
+  readonly deferral: Deferral | undefined
+  readonly file: MarkdownFile
+}
+
+interface DocumentItems {
+  readonly questions: readonly OpenItem[]
+  readonly steps: readonly OpenItem[]
+  readonly parked: number
+}
+
+/** A step's short name: its bold lead, without the punctuation closing it. */
+const STEP_LEAD = /^\[ \] \*\*(.+?)[\s:,.;]*\*\*/
 
 /**
- * The questions of a change document's `### <n>.1 Questions` under `## <n>. Open`: answered, parked or open. Each is
- * asked in the one form, a `#### TAG: title` heading (QUESTIONS-FORM a), or, until every package converts, as a
- * numbered item.
+ * The open items of a change document: the questions of its `### <n>.1 Questions` under `## <n>. Open`, answered,
+ * parked or open, and the unticked steps of its `## <n>. Steps`. Each question is asked in the one form, a
+ * `#### TAG: title` heading (QUESTIONS-FORM a), or, until every package converts, as a numbered item. A question is
+ * the owner's and a step the worker's, to do now, unless a Defer clause ends it.
  */
-const documentQueries = (file: MarkdownFile): DocumentQueries => {
+const documentItems = (file: MarkdownFile): DocumentItems => {
   const open = section(file.body, /^## \d+\. Open\b/, 2)
   const lines = section(open.join('\n'), /^### \d+\.1 Questions\b/, 3)
   const headed = headedQuestions(lines)
   const live = (headed.length ? headed : numberedQuestions(lines)).filter((question) => !question.answered)
   const change = basename(file.path, '.change.md')
+  const steps = numberedItems(section(file.body, /^## \d+\. Steps\b/, 2)).filter((item) =>
+    item.first.startsWith('[ ] ')
+  )
   return {
     parked: live.filter((question) => question.parked).length,
-    open: live
+    questions: live
       .filter((question) => !question.parked)
       .map((question) => ({
-        tag: question.tag ?? `${change} question ${question.number}`,
-        revised: timeField(file, 'ki-revised')
-      }))
+        what: question.tag ?? `${change} question ${question.number}`,
+        revised: timeField(file, 'ki-revised'),
+        holder: 'owner',
+        deferral: deferral(file, question.item),
+        file
+      })),
+    steps: steps.map((step) => ({
+      what: STEP_LEAD.exec(step.first)?.[1] ?? `${change} step ${step.number}`,
+      revised: timeField(file, 'ki-revised'),
+      holder: null,
+      deferral: deferral(file, step.text),
+      file
+    }))
   }
+}
+
+/** The `ki-id` of the package whose folder holds a path, the nearest one up within the store's `work/`. */
+const packageHolding = async (path: string): Promise<string | undefined> => {
+  const parts = resolve(path).split(sep)
+  const index = parts.lastIndexOf(STORE_WORK)
+  for (let end = parts.length; index > 0 && end > index + 2; end--) {
+    const id = (await readMarkdown(join(parts.slice(0, end).join(sep), PACKAGE_ENTRY)))?.fields['ki-id']
+    if (typeof id === 'string') return id
+  }
+  return undefined
+}
+
+/**
+ * An open item as the banner shows it: the worker its holder where it names none, and an `after` link resolved to the
+ * package holding the change, named only where that is not the banner's own.
+ */
+const resolveItem = async (item: OpenItem, own: string, worker: string): Promise<WorkPackageItem> => {
+  const base = { what: item.what, revised: item.revised }
+  const deferred = item.deferral
+  if (deferred === undefined) return { ...base, holder: item.holder ?? worker, release: null }
+  if ('until' in deferred.release) return { ...base, holder: deferred.holder, release: deferred.release }
+  const { after, link, step } = deferred.release
+  const holding = await packageHolding(dirname(resolve(dirname(item.file.path), link)))
+  if (holding === undefined) throw missing(item.file.path, 'Defer', `links to ${link}, which is in no work package`)
+  return { ...base, holder: deferred.holder, release: { after, package: holding === own ? null : holding, step } }
 }
 
 /** Every change document of a package and its sub-packages, in folder order. */
@@ -348,11 +474,11 @@ const seat = async (
   return { glyph, name: (await rosterName(store, actor)) ?? null, actor }
 }
 
-/** The roadmap counts of the package's repositories, each found in the local registry by its name. */
-const roadmapCounts = async (
+/** The records of the package's repositories, each found in the local registry by its name, or null where none has a roadmap. */
+const roadmapRecords = async (
   entry: MarkdownFile,
   registry: readonly LocalRegistryEntry[]
-): Promise<WorkPackageRoadmap | null> => {
+): Promise<readonly WorkItem[] | null> => {
   const named = entry.fields['ki-repositories'] ?? []
   if (!Array.isArray(named) || named.some((value) => typeof value !== 'string'))
     throw missing(entry.path, 'ki-repositories', 'must be a list of <territory folder>/<repository> names')
@@ -374,8 +500,11 @@ const roadmapCounts = async (
       return inventory?.items
     })
   )
-  const items = counts.flatMap((list) => list ?? [])
-  if (counts.every((list) => list === undefined)) return null
+  return counts.every((list) => list === undefined) ? null : counts.flatMap((list) => list ?? [])
+}
+
+const roadmapCounts = (items: readonly WorkItem[] | null): WorkPackageRoadmap | null => {
+  if (items === null) return null
   const lane = (lanes: readonly string[]) => items.filter((item) => lanes.includes(workItemLane(item))).length
   const done = lane(['done', 'cancelled'])
   const ideas = lane(['triage'])
@@ -398,6 +527,25 @@ const holdOf = (entry: MarkdownFile, state: WorkState): WorkPackageHold | null =
   }
 }
 
+/**
+ * In Project work, how many of the records the package names in `ki-records` await the owner's acceptance; elsewhere,
+ * and for a record no package repository holds, none.
+ */
+const recordsToAccept = (entry: MarkdownFile, items: readonly WorkItem[] | null): number => {
+  if (entry.fields['ki-level'] !== 'project') return 0
+  const named = entry.fields['ki-records'] ?? []
+  if (!Array.isArray(named) || named.some((value) => typeof value !== 'string'))
+    throw missing(entry.path, 'ki-records', 'must be a list of record ids')
+  return (items ?? []).filter((item) => named.includes(item.id) && item.status === 'awaiting-review').length
+}
+
+/** The holder a step with no Defer clause names: the package worker, by its roster name, its actor id, or `worker`. */
+const workerHolder = (seated: { readonly name: string | null; readonly actor: string | null }): string =>
+  seated.name ?? seated.actor?.replace(/^actor:/, '') ?? 'worker'
+
+const oldestFirst = (left: WorkPackageItem, right: WorkPackageItem): number =>
+  Date.parse(left.revised) - Date.parse(right.revised)
+
 /** Reads what a package's banner shows from its folder in the Cairn store, refusing any missing or malformed field. */
 export const readWorkPackageBanner = async (
   store: string,
@@ -413,11 +561,14 @@ export const readWorkPackageBanner = async (
   const target = state === 'handoff' ? textField(entry, 'ki-target') : null
   const hold = holdOf(entry, state)
   const documents = await changeDocuments(folder)
-  const queries = documents.map(documentQueries)
-  const open = queries
-    .flatMap((document) => document.open)
-    .sort((left, right) => Date.parse(left.revised) - Date.parse(right.revised))
-  const parked = queries.reduce((total, document) => total + document.parked, 0)
+  const items = documents.map(documentItems)
+  const seated = await seat(store, entry)
+  const resolveAll = (open: readonly OpenItem[]) =>
+    Promise.all(open.map((item) => resolveItem(item, id, workerHolder(seated))))
+  const questions = [...(await resolveAll(items.flatMap((document) => document.questions)))].sort(oldestFirst)
+  const steps = [...(await resolveAll(items.flatMap((document) => document.steps)))].sort(oldestFirst)
+  const parked = items.reduce((total, document) => total + document.parked, 0)
+  const records = await roadmapRecords(entry, registry)
   const held = section(entry.body, /^## Held\s*$/, 2).filter((line) => line.startsWith('- ')).length
   const label = entry.fields['ki-label']
   return {
@@ -428,12 +579,14 @@ export const readWorkPackageBanner = async (
     hold,
     target,
     blocking: state === 'handoff-to-supervisor' && entry.fields['ki-blocking'] === true,
-    ...(await seat(store, entry)),
-    queries: hold ? [] : open,
-    parked: hold ? parked + open.length : parked,
+    ...seated,
+    queries: hold ? [] : questions,
+    steps: hold ? [] : steps,
+    parked: hold ? parked + questions.length : parked,
     changes: documents.length,
     held,
     meetings: await openMeetings(store, id, actorIds(entry.fields['ki-workers'])),
-    roadmap: await roadmapCounts(entry, registry)
+    roadmap: roadmapCounts(records),
+    toAccept: recordsToAccept(entry, records)
   }
 }

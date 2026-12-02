@@ -198,8 +198,8 @@ interface BannerCommandOptions {
   readonly full?: boolean
   readonly short?: boolean
   readonly art: boolean
-  readonly running: number
-  readonly queued: number
+  readonly do: number
+  readonly defer: number
   readonly blocked: number
   readonly item: readonly string[]
   readonly headingFor?: string
@@ -313,12 +313,12 @@ export const createWorkCommand = (context: KiContext): Command => {
         new Option('--short', 'the Medium and Short banner: no art, roadmap or package lines').conflicts('full')
       )
       .option('--no-art', 'leave the art out of a Full banner')
-      .option('--running <n>', 'runs the session has running', liveCount, 0)
-      .option('--queued <n>', 'runs the session has queued', liveCount, 0)
+      .option('--do <n>', "runs the session has running, counted beside the worker's open steps", liveCount, 0)
+      .option('--defer <n>', 'work the session has deferred, counted beside the deferred steps', liveCount, 0)
       .option('--blocked <n>', 'items the session has stuck or blocked', liveCount, 0)
       .option(
         '--item <line>',
-        'a live item from the session, <glyph> <what> · <holder> · at <time> (repeatable)',
+        'a live item from the session, as <glyph> do · <what> · <holder> · at <time> (repeatable)',
         collect,
         []
       )
@@ -354,8 +354,8 @@ export const createWorkCommand = (context: KiContext): Command => {
           `${renderBanner(banner, {
             layout: options.short ? 'short' : 'full',
             art: options.art,
-            running: options.running,
-            queued: options.queued,
+            do: options.do,
+            defer: options.defer,
             blocked: options.blocked,
             items: options.item,
             meetings: await readSessionMeetings(store, options.meeting, banner.actor),

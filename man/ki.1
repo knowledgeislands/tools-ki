@@ -334,7 +334,7 @@ Show the Cairn store's work packages naming a repository, by view, read-only.
 .B ki work base [--repo <dir>] [--store <dir>] [--format text|json]
 Flag store change documents whose ki-inputs moved past their version refs.
 .TP
-.B ki work banner [<package>] [--store <dir>] [--full|--short] [--no-art] [--running <n>] [--queued <n>] [--blocked <n>] [--item <line>]... [--heading-for <line>] [--meeting <id>]... [--host <name>]
+.B ki work banner [<package>] [--store <dir>] [--full|--short] [--no-art] [--do <n>] [--defer <n>] [--blocked <n>] [--item <line>]... [--heading-for <line>] [--meeting <id>]... [--host <name>]
 Print a work package's closing banner from the Cairn store.
 .SS Estate convergence
 \&
@@ -1603,7 +1603,7 @@ and reason, each input with its verdict, files and reason, and the closed
 documents. The command exits 0 when every checked document is current and
 1 when any is moved or unknown.
 .TP
-.B ki work banner [<package>] [--store <dir>] [--full|--short] [--no-art] [--running <n>] [--queued <n>] [--blocked <n>] [--item <line>]... [--heading-for <line>] [--meeting <id>]... [--host <name>]
+.B ki work banner [<package>] [--store <dir>] [--full|--short] [--no-art] [--do <n>] [--defer <n>] [--blocked <n>] [--item <line>]... [--heading-for <line>] [--meeting <id>]... [--host <name>]
 Print a work package's closing banner, read-only, exactly as the
 .B ki-coordination
 standard lays it out: the Knowledge Islands art with its scroll, the
@@ -1626,15 +1626,48 @@ in the rig's
 with none named, it is the package whose folder holds the working
 directory. The command reads the package's
 .I _index.md
-for its state, hold and seat, the open queries of its change
-documents, oldest first, the open meetings it sits in, the seat's role
-glyph and actor name from the store's roster, and the roadmap records
-of each repository the package names, through the local registry.
-.BR --running ,
-.B --queued
-and
+for its state, hold and seat, the open questions and unticked steps of
+its change documents, oldest first, the open meetings it sits in, the
+seat's role glyph and actor name from the store's roster, and the
+roadmap records of each repository the package names, through the
+local registry.
+The counts line gives the agents' do and defer under one
+.B 🤖
+and the owner's under one
+.BR 👤 ,
+then blocked and parked, every count written even when 0, as
+.IR "🤖 1 do · 2 defer · 👤 3 do · 1 defer · ⛔ 0 blocked · 🅿️ 0 parked" ;
+in Project work,
+.I "· 📥 <n> to accept"
+follows, counting the records
+.I ki-records
+names that await the owner's acceptance, only when there is one or
+more. An open question is the owner's do and an unticked step the
+package worker's, unless the item ends with a Defer clause,
+.I "**Defer:** <holder> · until <YYYY-MM-DD>[ <HH:MM> UTC]"
+or
+.IR "**Defer:** <holder> · after [<change title> (<n>)](<path>)[ step <k>]" ,
+which makes it the holder's defer:
+.I owner
+for the owner,
+.I run/<name>
+or an actor's name for an agent. Each item reads
+.I "<glyph> do · <what> · <holder> · at <time>"
+or
+.IR "<glyph> defer · <what> · <holder> · <release>" ,
+the release in local time, as
+.IR "until 4 December" ,
+or
+.IR "after <change title> (<n>)" ,
+the package's id first where the change is another package's. A Defer
+clause with a date that is no date, or a link to no work package, is
+refused.
+.B --do
+counts the session's running runs beside the worker's open steps,
+.B --defer
+the work it has deferred beside the deferred steps, and
 .B --blocked
-give the session's live counts, each 0 where not given;
+its stuck or blocked items, each 0 where not given;
 .B --item
 adds a live item,
 .B --heading-for

@@ -216,16 +216,16 @@ describe('ki work banner', () => {
         '',
         '### 🤖 With worker · at 01:00 GMT',
         '',
-        '🤖 0 running · ⏳ 0 queued · 👤 4 with you · ⛔ 0 blocked · 🅿️ 1 parked',
+        '🤖 0 do · 0 defer · 👤 4 do · 0 defer · ⛔ 0 blocked · 🅿️ 1 parked',
         '',
         '🗺️ roadmap · 3 records · 1 open · 1 done awaiting prune · 1 idea',
         '',
         '📦 package · changes 3 · open 4 · held 2 · meetings 2',
         '',
-        '- 👤 SUB-Q · owner · at Tuesday 17 November 10:00',
-        '- 👤 ALPHA-ONE · owner · at yesterday 22:00',
-        '- 👤 MENTION-TAG · owner · at yesterday 22:00',
-        '- 👤 10-alpha question 5 · owner · at yesterday 22:00',
+        '- 👤 do · SUB-Q · owner · at Tuesday 17 November 10:00',
+        '- 👤 do · ALPHA-ONE · owner · at yesterday 22:00',
+        '- 👤 do · MENTION-TAG · owner · at yesterday 22:00',
+        '- 👤 do · 10-alpha question 5 · owner · at yesterday 22:00',
         '- 🅿️ 1 query in the change documents',
         '',
         'Ward (🏛️ 🔑 ex.summit)',
@@ -281,12 +281,12 @@ describe('ki work banner', () => {
       [
         '### 🤖 With worker · at 01:00 GMT',
         '',
-        '🤖 0 running · ⏳ 0 queued · 👤 4 with you · ⛔ 0 blocked · 🅿️ 1 parked',
+        '🤖 0 do · 0 defer · 👤 4 do · 0 defer · ⛔ 0 blocked · 🅿️ 1 parked',
         '',
-        '- 👤 SUB-Q · owner · at Tuesday 17 November 10:00',
-        '- 👤 ALPHA-ONE · owner · at yesterday 22:00',
-        '- 👤 MENTION-TAG · owner · at yesterday 22:00',
-        '- 👤 10-alpha question 5 · owner · at yesterday 22:00',
+        '- 👤 do · SUB-Q · owner · at Tuesday 17 November 10:00',
+        '- 👤 do · ALPHA-ONE · owner · at yesterday 22:00',
+        '- 👤 do · MENTION-TAG · owner · at yesterday 22:00',
+        '- 👤 do · 10-alpha question 5 · owner · at yesterday 22:00',
         '- 🅿️ 1 query in the change documents',
         '',
         'Ward (🏛️ 🔑 ex.summit)',
@@ -343,15 +343,15 @@ describe('ki work banner', () => {
     expect(result.exitCode).toBe(0)
     expect(result.stdout).toContain(
       [
-        '🤖 0 running · ⏳ 0 queued · 👤 7 with you · ⛔ 0 blocked · 🅿️ 2 parked',
+        '🤖 0 do · 0 defer · 👤 7 do · 0 defer · ⛔ 0 blocked · 🅿️ 2 parked',
         '',
-        '- 👤 SUB-Q · owner · at Tuesday 17 November 10:00',
-        '- 👤 ALPHA-ONE · owner · at yesterday 22:00',
-        '- 👤 MENTION-TAG · owner · at yesterday 22:00',
-        '- 👤 10-alpha question 5 · owner · at yesterday 22:00',
-        '- 👤 ACCEPT-BANNER · owner · at 00:30',
-        '- 👤 OLD-DASH · owner · at 00:30',
-        '- 👤 20-beta question 5 · owner · at 00:30',
+        '- 👤 do · SUB-Q · owner · at Tuesday 17 November 10:00',
+        '- 👤 do · ALPHA-ONE · owner · at yesterday 22:00',
+        '- 👤 do · MENTION-TAG · owner · at yesterday 22:00',
+        '- 👤 do · 10-alpha question 5 · owner · at yesterday 22:00',
+        '- 👤 do · ACCEPT-BANNER · owner · at 00:30',
+        '- 👤 do · OLD-DASH · owner · at 00:30',
+        '- 👤 do · 20-beta question 5 · owner · at 00:30',
         '- 🅿️ 2 queries in the change documents'
       ].join('\n')
     )
@@ -373,16 +373,201 @@ describe('ki work banner', () => {
     expect(result.exitCode).toBe(0)
     expect(result.stdout).toContain(
       [
-        '🤖 0 running · ⏳ 0 queued · 👤 5 with you · ⛔ 0 blocked · 🅿️ 1 parked',
+        '🤖 0 do · 0 defer · 👤 5 do · 0 defer · ⛔ 0 blocked · 🅿️ 1 parked',
         '',
-        '- 👤 SUB-Q · owner · at Tuesday 17 November 10:00',
-        '- 👤 ALPHA-ONE · owner · at yesterday 22:00',
-        '- 👤 MENTION-TAG · owner · at yesterday 22:00',
-        '- 👤 10-alpha question 5 · owner · at yesterday 22:00',
-        '- 👤 MATURITY-DECLARE · owner · at 00:30',
+        '- 👤 do · SUB-Q · owner · at Tuesday 17 November 10:00',
+        '- 👤 do · ALPHA-ONE · owner · at yesterday 22:00',
+        '- 👤 do · MENTION-TAG · owner · at yesterday 22:00',
+        '- 👤 do · 10-alpha question 5 · owner · at yesterday 22:00',
+        '- 👤 do · MATURITY-DECLARE · owner · at 00:30',
         '- 🅿️ 1 query in the change documents'
       ].join('\n')
     )
+  })
+
+  test('counts and lists each holder’s do and defer from the questions and steps, with each deferred item’s release', async () => {
+    const box = await setup()
+    await box.project.write('store/work/cairn/cairn.summit/_index.md', markdown({ 'ki-id': 'cairn.summit' }, '#\n'))
+    await box.project.write(
+      'store/work/ex/ex.summit/30-gamma.change.md',
+      markdown(
+        { 'ki-document-type': 'change@e11cee07f', 'ki-revised': '2026-11-19T02:00:00Z' },
+        [
+          '# Gamma',
+          '',
+          '## 5. Steps',
+          '',
+          '1. [x] **Done already.**',
+          '2. [ ] **Land the reader:** fast-forward main.',
+          '3. [ ] Tidy, with no lead.',
+          '4. [ ] **Bump rumdl to 0.3.5** with its MD076 reformat. **Defer:** Gilder · until 2026-12-02 16:30 UTC',
+          '5. [ ] **Ask Kris** to sign. **Defer:** owner · after [Repository shapes (11)](../../cairn/cairn.summit/11-repository-shapes.change.md) step 4',
+          '6. [ ] **Review run**',
+          '   on a second line. **Defer:** run/review · after [Alpha (10)](10-alpha.change.md)',
+          '7. [ ] **Not quite** deferred. **Defer:** owner · until 2026-12-04.',
+          '',
+          '## 7. Open',
+          '',
+          '### 7.1 Questions',
+          '',
+          '#### LATER-HEAD: a heading question deferred',
+          '',
+          '- **Query.** Later?',
+          '',
+          'Benefit: low · Waits on: none. **Defer:** owner · after [Sub (10)](sub/10-sub.change.md)',
+          '',
+          '#### NOW-HEAD: a heading question to do',
+          '',
+          '- **Query.** Now?',
+          '',
+          '[Back to contents](#contents)',
+          ''
+        ].join('\n')
+      )
+    )
+    await box.project.write(
+      'store/work/ex/ex.summit/40-delta.change.md',
+      markdown(
+        { 'ki-document-type': 'change@e11cee07f', 'ki-revised': '2026-11-19T01:00:00Z' },
+        [
+          '# Delta',
+          '',
+          '## 7. Open',
+          '',
+          '### 7.1 Questions',
+          '',
+          '1. **CAPITAL-INOUT: the managed set.**',
+          '   - **Query:** which folders?',
+          '',
+          '   - Benefit: medium · Waits on: none. **Defer:** owner · until 2026-12-04',
+          '',
+          '2. **OPEN-NUM:** to do now. **Defer:** owner · until 2026-12-04',
+          '   More context, so the clause is not at the end.',
+          'A line not indented closes the item.',
+          '   **Defer:** owner · until 2026-12-05',
+          ''
+        ].join('\n')
+      )
+    )
+    const result = await banner(box, 'ex.summit --no-art')
+    expect(result.stderr).toBe('')
+    expect(result.stdout).toBe(
+      [
+        '### 🤖 With worker · at 01:00 GMT',
+        '',
+        '🤖 3 do · 2 defer · 👤 6 do · 3 defer · ⛔ 0 blocked · 🅿️ 1 parked',
+        '',
+        '🗺️ roadmap · 3 records · 1 open · 1 done awaiting prune · 1 idea',
+        '',
+        '📦 package · changes 5 · open 8 · held 2 · meetings 2',
+        '',
+        '- 🤖 do · Land the reader · Ward · at 02:00',
+        '- 🤖 do · 30-gamma step 3 · Ward · at 02:00',
+        '- 🤖 do · Not quite · Ward · at 02:00',
+        '- 🤖 defer · Bump rumdl to 0.3.5 · Gilder · until 2 December 16:30',
+        '- 🤖 defer · Review run · run/review · after Alpha (10)',
+        '- 👤 do · SUB-Q · owner · at Tuesday 17 November 10:00',
+        '- 👤 do · ALPHA-ONE · owner · at yesterday 22:00',
+        '- 👤 do · MENTION-TAG · owner · at yesterday 22:00',
+        '- 👤 do · 10-alpha question 5 · owner · at yesterday 22:00',
+        '- 👤 do · OPEN-NUM · owner · at 01:00',
+        '- 👤 do · NOW-HEAD · owner · at 02:00',
+        '- 👤 defer · CAPITAL-INOUT · owner · until 4 December',
+        '- 👤 defer · LATER-HEAD · owner · after ex.summit+sub Sub (10)',
+        '- 👤 defer · Ask Kris · owner · after cairn.summit Repository shapes (11) step 4',
+        '- 🅿️ 1 query in the change documents',
+        '',
+        'Ward (🏛️ 🔑 ex.summit)',
+        ''
+      ].join('\n')
+    )
+    expect((await banner(box, 'ex.summit --host sol')).stdout).toContain(
+      scrollLine(`${' '.repeat(9)}6 waiting on you  ·  nothing running${' '.repeat(9)}`)
+    )
+    box.setEnv({ TZ: 'America/New_York' })
+    expect((await banner(box, 'ex.summit --short')).stdout).toContain(
+      '- 🤖 defer · Bump rumdl to 0.3.5 · Gilder · until 2 December 11:30\n'
+    )
+  })
+
+  test('names a step’s worker by its actor id or as worker where the roster names none, and drops steps on hold', async () => {
+    const box = await setup({ 'ki-workers': '\n  - id: actor:nobody\n    role: governor' })
+    await box.project.write(
+      'store/work/ex/ex.summit/20-beta.change.md',
+      markdown(
+        { 'ki-document-type': 'change@e11cee07f', 'ki-revised': '2026-11-19T00:30:00Z' },
+        '# Beta\n\n## 4. Steps\n\n1. [ ] **Build it.**\n'
+      )
+    )
+    expect((await banner(box, 'ex.summit --short')).stdout).toContain('\n- 🤖 do · Build it · nobody · at 00:30\n')
+    await box.project.write('store/work/ex/ex.summit/_index.md', entry({ 'ki-workers': undefined }))
+    expect((await banner(box, 'ex.summit --short')).stdout).toContain('\n- 🤖 do · Build it · worker · at 00:30\n')
+    await box.project.write(
+      'store/work/ex/ex.summit/_index.md',
+      entry({ 'ki-state': 'on-hold', 'ki-hold': '{reason: snoozing}' })
+    )
+    const held = await banner(box, 'ex.summit --short')
+    expect(held.stdout).toContain('💤 waiting for a message · 🅿️ 5 queries parked')
+    expect(held.stdout).not.toContain('Build it')
+  })
+
+  test.each([
+    [
+      'a link in no package',
+      'after [Away (1)](../other/1-away.change.md)',
+      'Defer links to ../other/1-away.change.md, which is in no work package'
+    ],
+    [
+      'a link out of the store',
+      'after [Away (1)](/nowhere/1-away.change.md)',
+      'Defer links to /nowhere/1-away.change.md, which is in no work package'
+    ],
+    ['a day the month lacks', 'until 2026-02-30', 'Defer is not a date: 2026-02-30'],
+    ['an hour the day lacks', 'until 2026-12-02 25:00 UTC', 'Defer is not a date: 2026-12-02 25:00 UTC']
+  ])('refuses a Defer clause with %s, naming the file', async (_case, release, message) => {
+    const box = await setup()
+    await box.project.write(
+      'store/work/ex/ex.summit/20-beta.change.md',
+      markdown(
+        { 'ki-document-type': 'change@e11cee07f', 'ki-revised': '2026-11-19T00:30:00Z' },
+        `# Beta\n\n## 4. Steps\n\n1. [ ] **Build it.** **Defer:** Ferris · ${release}\n`
+      )
+    )
+    const result = await banner(box, 'ex.summit --short')
+    expect(result.exitCode).toBe(1)
+    expect(result.stderr).toContain(`20-beta.change.md: ${message}`)
+  })
+
+  test('counts records to accept last in Project work, only where one or more await the owner', async () => {
+    const box = await setup({ 'ki-level': 'project', 'ki-records': '\n  - EX-001\n  - EX-004\n  - EX-009' })
+    await box.project.write(
+      'principal/docs/roadmap/items/EX-004-review.md',
+      record(4, ['ki-horizon: now', 'ki-status: awaiting-review'])
+    )
+    await box.project.write(
+      'principal/docs/roadmap/items/EX-005-other.md',
+      record(5, ['ki-horizon: now', 'ki-status: awaiting-review'])
+    )
+    const counts = '🤖 0 do · 0 defer · 👤 4 do · 0 defer · ⛔ 0 blocked · 🅿️ 1 parked'
+    expect((await banner(box, 'ex.summit --short')).stdout).toContain(`\n${counts} · 📥 1 to accept\n`)
+    await box.project.write('store/work/ex/ex.summit/_index.md', entry({ 'ki-records': '\n  - EX-004' }))
+    expect((await banner(box, 'ex.summit --short')).stdout).toContain(`\n${counts}\n`)
+    await box.project.write('store/work/ex/ex.summit/_index.md', entry({ 'ki-level': 'project' }))
+    expect((await banner(box, 'ex.summit --short')).stdout).toContain(`\n${counts}\n`)
+    await box.project.write(
+      'store/work/ex/ex.summit/_index.md',
+      entry({ 'ki-level': 'project', 'ki-repositories': '[]', 'ki-records': '\n  - EX-004' })
+    )
+    expect((await banner(box, 'ex.summit --short')).stdout).toContain(`\n${counts}\n`)
+    await box.project.write(
+      'store/work/ex/ex.summit/_index.md',
+      entry({ 'ki-level': 'project', 'ki-records': 'EX-004' })
+    )
+    const refused = await banner(box, 'ex.summit --short')
+    expect(refused.exitCode).toBe(1)
+    expect(refused.stderr).toContain('_index.md: ki-records must be a list of record ids')
+    await box.project.write('store/work/ex/ex.summit/_index.md', entry({ 'ki-level': 'project', 'ki-records': '[4]' }))
+    expect((await banner(box, 'ex.summit --short')).stderr).toContain('ki-records must be a list of record ids')
   })
 
   test('takes the live counts, items, heading-for line and meetings from the session, in the standard’s order', async () => {
@@ -394,9 +579,9 @@ describe('ki work banner', () => {
         'banner',
         'ex.summit',
         '--short',
-        '--running',
+        '--do',
         '2',
-        '--queued',
+        '--defer',
         '1',
         '--blocked',
         '1',
@@ -405,13 +590,17 @@ describe('ki work banner', () => {
         '--item',
         '⛔ package commit · repo/ki-cairn-store · at 02:40',
         '--item',
-        '🤖 work-model · run/work-model · at 03:20',
+        '🤖 do · work-model · run/work-model · at 03:20',
         '--item',
-        '⏳ review · run/review · at 03:30',
+        '🤖 defer · review · Ferris · until 4 December',
         '--item',
-        '👤 WORK-HOME · owner · at 02:58',
+        '👤 do · WORK-HOME · owner · at 02:58',
         '--item',
         '🅿️ a tangent · owner · at 01:10',
+        '--item',
+        '👤 defer · LATER · owner · after Beta (20)',
+        '--item',
+        '⏳ an old queued run · run/old · at 03:00',
         '--item',
         '🤖 tools fix · work/ex.tools · at 03:05',
         '--heading-for',
@@ -428,20 +617,22 @@ describe('ki work banner', () => {
       [
         '### 🤖 With worker · at 01:00 GMT',
         '',
-        '🤖 2 running · ⏳ 1 queued · 👤 4 with you · ⛔ 1 blocked · 🅿️ 1 parked',
+        '🤖 2 do · 1 defer · 👤 4 do · 0 defer · ⛔ 1 blocked · 🅿️ 1 parked',
         '',
-        '- 🤖 work-model · run/work-model · at 03:20',
+        '- 🤖 do · work-model · run/work-model · at 03:20',
         '- 🤖 tools fix · work/ex.tools · at 03:05',
-        '- ⏳ review · run/review · at 03:30',
-        '- 👤 SUB-Q · owner · at Tuesday 17 November 10:00',
-        '- 👤 ALPHA-ONE · owner · at yesterday 22:00',
-        '- 👤 MENTION-TAG · owner · at yesterday 22:00',
-        '- 👤 10-alpha question 5 · owner · at yesterday 22:00',
-        '- 👤 WORK-HOME · owner · at 02:58',
+        '- 🤖 defer · review · Ferris · until 4 December',
+        '- 👤 do · SUB-Q · owner · at Tuesday 17 November 10:00',
+        '- 👤 do · ALPHA-ONE · owner · at yesterday 22:00',
+        '- 👤 do · MENTION-TAG · owner · at yesterday 22:00',
+        '- 👤 do · 10-alpha question 5 · owner · at yesterday 22:00',
+        '- 👤 do · WORK-HOME · owner · at 02:58',
+        '- 👤 defer · LATER · owner · after Beta (20)',
         '- ⛔ package commit · repo/ki-cairn-store · at 02:40',
         '- 🅿️ 1 query in the change documents',
         '- 🅿️ a tangent · owner · at 01:10',
         '- 🪟 until 08:00 · stop wake',
+        '- ⏳ an old queued run · run/old · at 03:00',
         '',
         '↪️ draining → ⏸️ On hold',
         '',
@@ -468,11 +659,11 @@ describe('ki work banner', () => {
       'ALL CLEAR'
     ],
     [{}, '### 🤖 With worker · at 01:00 GMT', 'ALL CLEAR']
-  ])('heads %o with the state’s own heading and the five views', async (fields, heading, scroll) => {
+  ])('heads %o with the state’s own heading and the do and defer counts', async (fields, heading, scroll) => {
     const box = await setup(fields)
     await box.project.write('store/work/ex/ex.summit/10-alpha.change.md', change('2026-11-18T22:00:00Z', []))
     await box.project.write('store/work/ex/ex.summit/sub/10-sub.change.md', change('2026-11-17T10:00:00Z', []))
-    const result = await banner(box, 'ex.summit --host sol --running 1')
+    const result = await banner(box, 'ex.summit --host sol --do 1')
     expect(result.exitCode).toBe(0)
     const lines = result.stdout.split('\n')
     const host = `SOL  ·  ${scroll}`
@@ -480,7 +671,7 @@ describe('ki work banner', () => {
     expect(lines[6]).toBe(scrollLine(`${' '.repeat(left)}${host}${' '.repeat(54 - host.length - left)}`))
     expect(lines[8]).toContain('nothing waiting on you  ·  1 running')
     expect(lines[14]).toBe(heading)
-    expect(lines[16]).toBe('🤖 1 running · ⏳ 0 queued · 👤 0 with you · ⛔ 0 blocked · 🅿️ 0 parked')
+    expect(lines[16]).toBe('🤖 1 do · 0 defer · 👤 0 do · 0 defer · ⛔ 0 blocked · 🅿️ 0 parked')
   })
 
   test('heads a Snoozing hold, idle when the worker set it, with its own counts and release', async () => {
@@ -489,7 +680,7 @@ describe('ki work banner', () => {
       'ki-hold': '\n  reason: more-expected\n  set_by: worker',
       'ki-since': '2026-11-18T23:58:00Z'
     })
-    const idle = await banner(box, 'ex.summit --host sol --running 3')
+    const idle = await banner(box, 'ex.summit --host sol --do 3')
     expect(idle.exitCode).toBe(0)
     expect(idle.stdout).toContain(scrollLine(`${' '.repeat(19)}SOL  ·  SNOOZING${' '.repeat(19)}`))
     expect(idle.stdout).toContain(scrollLine(`${' '.repeat(9)}5 waiting on you  ·  nothing running${' '.repeat(9)}`))
@@ -513,7 +704,7 @@ describe('ki work banner', () => {
 
   test('closes a Finished package with its label and no counts line', async () => {
     const box = await setup({ 'ki-state': 'finished', 'ki-label': 'Example summit' })
-    const result = await banner(box, 'ex.summit --host sol --running 2')
+    const result = await banner(box, 'ex.summit --host sol --do 2')
     expect(result.exitCode).toBe(0)
     expect(result.stdout).toContain(scrollLine(`${' '.repeat(19)}SOL  ·  FINISHED${' '.repeat(19)}`))
     expect(result.stdout).toContain(scrollLine(`${' '.repeat(9)}4 waiting on you  ·  nothing running${' '.repeat(9)}`))
@@ -633,7 +824,7 @@ describe('ki work banner', () => {
   })
 
   test.each([
-    ['ex.summit --short --running two', 'a live count must be a whole number, zero or more, not two', 2],
+    ['ex.summit --short --do two', 'a live count must be a whole number, zero or more, not two', 2],
     ['ex.summit --short --full', "option '--full' cannot be used with option '--short'", 2],
     ['ex.summit --short --heading-for x', '', 0],
     ['ex.summit --host a-very-long-host-name-for-a-scroll-line-that-cannot-fit', "over the scroll's 54", 1],

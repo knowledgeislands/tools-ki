@@ -1,6 +1,11 @@
 import art from '../../assets/banner-art.txt' with { type: 'text' }
 import { KiError } from '../../core/errors.ts'
-import type { WorkPackageBanner, WorkPackageMeeting } from '../../core/work/package.ts'
+import type {
+  WorkPackageBanner,
+  WorkPackageItem,
+  WorkPackageMeeting,
+  WorkPackageRelease
+} from '../../core/work/package.ts'
 
 /** The scroll's four lines sit at these lines of the art, each between the `|` marks at these columns. */
 const SCROLL_FIRST_LINE = 5
@@ -8,14 +13,39 @@ const SCROLL_START = 17
 const SCROLL_WIDTH = 54
 const SEPARATOR = '  ·  '
 
+/**
+ * The counts line's and the items' fixed words, as the ki-coordination standard writes them: the robot's and the
+ * owner's do and defer under their one glyph each, then blocked, parked and, in Project work, records to accept.
+ */
+const WORDS = {
+  join: ' · ',
+  robot: '🤖',
+  owner: '👤',
+  blocked: '⛔',
+  parked: '🅿️',
+  accept: '📥',
+  do: 'do',
+  defer: 'defer',
+  ownerHolder: 'owner',
+  blockedView: 'blocked',
+  parkedView: 'parked',
+  acceptView: 'to accept',
+  at: 'at',
+  until: 'until',
+  after: 'after',
+  step: 'step'
+} as const
+
 export interface BannerOptions {
   /** Full prints the art, the roadmap and the package lines; short is the Medium and Short layouts' banner. */
   readonly layout: 'full' | 'short'
   readonly art: boolean
-  readonly running: number
-  readonly queued: number
+  /** Runs the session has running, beside the worker's open steps. */
+  readonly do: number
+  /** Work the session has deferred, beside the deferred steps. */
+  readonly defer: number
   readonly blocked: number
-  /** Live items from the session, each `<glyph> <what> · <holder> · at <time>`. */
+  /** Live items from the session, each `<glyph> do · <what> · <holder> · at <time>` or the like. */
   readonly items: readonly string[]
   /** The F7 line's text after `↪️`, while the work heads for a hold or a handoff. */
   readonly headingFor?: string
@@ -76,8 +106,29 @@ const plural = (count: number, one: string, many: string): string => `${count} $
 
 const onHold = (banner: WorkPackageBanner): boolean => banner.hold !== null
 
-/** What waits on Kris: the queries with him, and on hold the parked ones too. */
-const waiting = (banner: WorkPackageBanner): number => banner.queries.length + (onHold(banner) ? banner.parked : 0)
+interface Piles {
+  readonly robotDo: readonly WorkPackageItem[]
+  readonly robotDefer: readonly WorkPackageItem[]
+  readonly ownerDo: readonly WorkPackageItem[]
+  readonly ownerDefer: readonly WorkPackageItem[]
+}
+
+/** The package's open questions and steps by holder, the owner's or an agent's, and by do or defer. */
+const piles = (banner: WorkPackageBanner): Piles => {
+  const items = [...banner.queries, ...banner.steps]
+  const owner = items.filter((item) => item.holder === WORDS.ownerHolder)
+  const robot = items.filter((item) => item.holder !== WORDS.ownerHolder)
+  return {
+    robotDo: robot.filter((item) => item.release === null),
+    robotDefer: robot.filter((item) => item.release !== null),
+    ownerDo: owner.filter((item) => item.release === null),
+    ownerDefer: owner.filter((item) => item.release !== null)
+  }
+}
+
+/** What waits on Kris: what he has to do now, and on hold the parked queries too. */
+const waiting = (banner: WorkPackageBanner): number =>
+  piles(banner).ownerDo.length + (onHold(banner) ? banner.parked : 0)
 
 /** The scroll's state, in Kris's terms: the hold or finish, or whether anything waits on him. */
 const scrollState = (banner: WorkPackageBanner): string => {
@@ -105,7 +156,7 @@ const renderArt = (banner: WorkPackageBanner, options: BannerOptions): string =>
     )
   const count = (value: number, words: string): string => `${value === 0 ? 'nothing' : value} ${words}`
   const now = localTime(options.now, options.timeZone)
-  const running = banner.hold || banner.state === 'finished' ? 0 : options.running
+  const running = banner.hold || banner.state === 'finished' ? 0 : options.do
   const scroll = [
     `${options.host.toUpperCase()}${SEPARATOR}${scrollState(banner)}`,
     '',
@@ -148,13 +199,16 @@ const countsLine = (banner: WorkPackageBanner, options: BannerOptions): string |
   if (banner.hold?.kind === 'paused') return `⏸️ drained · ${parked}`
   if (banner.hold) return `💤 waiting for a message · ${parked}`
   if (banner.state === 'finished') return undefined
+  const pile = piles(banner)
   return [
-    `🤖 ${options.running} running`,
-    `⏳ ${options.queued} queued`,
-    `👤 ${banner.queries.length} with you`,
-    `⛔ ${options.blocked} blocked`,
-    `🅿️ ${banner.parked} parked`
-  ].join(' · ')
+    `${WORDS.robot} ${pile.robotDo.length + options.do} ${WORDS.do}`,
+    `${pile.robotDefer.length + options.defer} ${WORDS.defer}`,
+    `${WORDS.owner} ${pile.ownerDo.length} ${WORDS.do}`,
+    `${pile.ownerDefer.length} ${WORDS.defer}`,
+    `${WORDS.blocked} ${options.blocked} ${WORDS.blockedView}`,
+    `${WORDS.parked} ${banner.parked} ${WORDS.parkedView}`,
+    ...(banner.toAccept > 0 ? [`${WORDS.accept} ${banner.toAccept} ${WORDS.acceptView}`] : [])
+  ].join(WORDS.join)
 }
 
 const roadmapLine = (banner: WorkPackageBanner): string => {
@@ -172,22 +226,55 @@ const roadmapLine = (banner: WorkPackageBanner): string => {
 const packageLine = (banner: WorkPackageBanner): string =>
   `📦 package · changes ${banner.changes} · open ${banner.queries.length} · held ${banner.held} · meetings ${banner.meetings}`
 
-/** The standard's item order: running, queued, with you, blocked, parked, a hold's release, then the rest as given. */
-const ITEM_ORDER = ['🤖', '⏳', '👤', '⛔', '🅿️'] as const
+/** A deferred item's release in local time: `until 4 December`, `until 4 December 16:30`, or `after <change> (<n>)`. */
+const releaseText = (release: WorkPackageRelease, options: BannerOptions): string => {
+  if ('until' in release) {
+    const moment = localTime(new Date(release.until), release.time ? options.timeZone : 'UTC')
+    const day = moment.date.replace(/ \d+$/, '')
+    return `${WORDS.until} ${release.time ? `${day} ${moment.time}` : day}`
+  }
+  const change = release.package === null ? release.after : `${release.package} ${release.after}`
+  return `${WORDS.after} ${change}${release.step === null ? '' : ` ${WORDS.step} ${release.step}`}`
+}
+
+/** An item from the package's files: `<glyph> do · <what> · <holder> · at <time>`, or `<glyph> defer` and its release. */
+const fileItem = (glyph: string, item: WorkPackageItem, options: BannerOptions): string =>
+  item.release === null
+    ? [`${glyph} ${WORDS.do}`, item.what, item.holder, `${WORDS.at} ${friendly(item.revised, options, false)}`].join(
+        WORDS.join
+      )
+    : [`${glyph} ${WORDS.defer}`, item.what, item.holder, releaseText(item.release, options)].join(WORDS.join)
+
+/** The standard's item order, the counts line's: each glyph's do, then its defer, then blocked and parked. */
+const ITEM_GROUPS = ['🤖 do', '🤖 defer', '👤 do', '👤 defer', '⛔', '🅿️'] as const
+type ItemGroup = (typeof ITEM_GROUPS)[number]
+
+/** The group a given item joins: `<glyph> defer` by its lead, any other item under a do glyph as do, or none. */
+const groupOf = (item: string): ItemGroup | undefined => {
+  for (const glyph of [WORDS.robot, WORDS.owner] as const)
+    if (item.startsWith(glyph)) return item.startsWith(`${glyph} ${WORDS.defer} `) ? `${glyph} defer` : `${glyph} do`
+  return ITEM_GROUPS.find((group) => item.startsWith(group))
+}
 
 const itemLines = (banner: WorkPackageBanner, options: BannerOptions): readonly string[] => {
-  const given = (glyph: string) => options.items.filter((item) => item.startsWith(glyph))
-  const own: Readonly<Record<string, readonly string[]>> = {
-    '👤': banner.queries.map((query) => `👤 ${query.tag} · owner · at ${friendly(query.revised, options, false)}`),
+  const pile = piles(banner)
+  const own: Readonly<Record<ItemGroup, readonly string[]>> = {
+    '🤖 do': pile.robotDo.map((item) => fileItem(WORDS.robot, item, options)),
+    '🤖 defer': pile.robotDefer.map((item) => fileItem(WORDS.robot, item, options)),
+    '👤 do': pile.ownerDo.map((item) => fileItem(WORDS.owner, item, options)),
+    '👤 defer': pile.ownerDefer.map((item) => fileItem(WORDS.owner, item, options)),
+    '⛔': [],
     '🅿️': banner.parked ? [`🅿️ ${plural(banner.parked, 'query', 'queries')} in the change documents`] : []
   }
   const release = banner.hold
     ? [banner.hold.kind === 'paused' ? `⏸️ ${banner.hold.release}, or \`resume\`` : '💤 a message arrives, or `resume`']
     : []
-  const rest = options.items.filter((item) => !ITEM_ORDER.some((glyph) => item.startsWith(glyph)))
-  return [...ITEM_ORDER.flatMap((glyph) => [...(own[glyph] ?? []), ...given(glyph)]), ...release, ...rest].map(
-    (item) => `- ${item}`
-  )
+  const rest = options.items.filter((item) => groupOf(item) === undefined)
+  return [
+    ...ITEM_GROUPS.flatMap((group) => [...own[group], ...options.items.filter((item) => groupOf(item) === group)]),
+    ...release,
+    ...rest
+  ].map((item) => `- ${item}`)
 }
 
 /** The meeting line, F8: each meeting by its id, then `· with` the others there, two or more joined by `, `. */
