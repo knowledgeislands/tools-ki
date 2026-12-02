@@ -1,8 +1,8 @@
 import { Command, Option } from 'commander'
 import type { KiContext } from '../../context.ts'
 import {
-  declaredKnowledgeBaseStoreRoles,
   declaredRepositoryIdentity,
+  declaredStoreRoles,
   readRepositoryDeclaration
 } from '../../core/configuration/index.ts'
 import { KiError } from '../../core/errors.ts'
@@ -66,7 +66,7 @@ export const createRepoOpenCommand = (
         roots.push(repository.root)
         if (!includeStores) continue
         const declaration = await readRepositoryDeclaration(repository.declaration)
-        const roles = externalStoreRoles(declaredKnowledgeBaseStoreRoles(declaration))
+        const roles = externalStoreRoles(declaredStoreRoles(declaration))
         if (!roles.length) continue
         const registry = await inspectLocalRegistry(context.paths.state)
         if (registry.state === 'invalid') throw invalidRegistryError(context.paths.state, registry.errors)
@@ -79,7 +79,7 @@ export const createRepoOpenCommand = (
           if ('root' in store) roots.push(store.root)
           else if ('unavailable' in store)
             context.stderr.write(
-              `ki: warning: Knowledge Base ${repository.root} opens without its ${store.role} store, unavailable on this host (${store.unavailable}); fix: ${await repositoryStoreFix(context.homeDirectory, repository.root, entry?.key, store.role, Boolean(entry?.stores?.[store.role]))}\n`
+              `ki: warning: repository ${repository.root} opens without its ${store.role} store, unavailable on this host (${store.unavailable}); fix: ${await repositoryStoreFix(context.homeDirectory, repository.root, entry?.key, store.role, Boolean(entry?.stores?.[store.role]))}\n`
             )
       }
       const result = await openLocalTarget(options.target, roots, {

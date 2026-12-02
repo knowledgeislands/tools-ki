@@ -62,7 +62,7 @@ If acquisition fails, KI names the affected root and warns; the catalogue leaves
 
 ## Manage declared stores
 
-A Knowledge Base declares stable store roles in `.ki.toml`; your machine binds external roles separately. Inspect one repository or a selected set:
+A Knowledge Base declares stable store roles in `.ki.toml`, and a project repository may declare `store_roles = ["sources"]`, the `sources` role only; your machine binds external roles separately. Inspect one repository or a selected set:
 
 ```sh
 ki repo store list
@@ -76,7 +76,7 @@ ki repo store scan
 ki repo --estate store scan
 ```
 
-The scan includes Projects as well as Knowledge Bases. It warns about undeclared directories and suggests a declaration, migration, or retirement decision; it never changes the directory or binding. Unsafe store paths and unreadable declarations return a non-zero diagnostic.
+The scan includes Projects as well as Knowledge Bases. It warns about undeclared directories and suggests declaring and binding the `sources` role, which either kind may declare, or retiring the directory; it never changes the directory or binding. Unsafe store paths and unreadable declarations return a non-zero diagnostic.
 
 The store commands take repository selection from `ki repo`, so the selector goes before `store`, as in `ki repo --repo <checkout> store list`. `notes` is always the repository root and cannot be rebound. Bind an existing `sources` or `legacy` directory by previewing first, then writing the machine-local registry:
 

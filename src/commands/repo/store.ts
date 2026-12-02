@@ -3,8 +3,8 @@ import { Command, Option } from 'commander'
 import type { KiContext } from '../../context.ts'
 import type { KnowledgeBaseStoreRole } from '../../core/configuration/declaration.ts'
 import {
-  declaredKnowledgeBaseStoreRoles,
   declaredRepositoryIdentity,
+  declaredStoreRoles,
   readRepositoryDeclaration
 } from '../../core/configuration/index.ts'
 import { grammarError, KiError, KiExit } from '../../core/errors.ts'
@@ -58,12 +58,12 @@ const selected = async (
   return Promise.all(
     repositories.map(async (repository) => {
       const declaration = await readRepositoryDeclaration(repository.declaration)
-      const roles = declaredKnowledgeBaseStoreRoles(declaration)
+      const roles = declaredStoreRoles(declaration)
       if (!roles.length)
         throw new KiError(
-          `repository does not declare Knowledge Base store roles: ${repository.root}`,
+          `repository does not declare store roles: ${repository.root}`,
           1,
-          'select a Knowledge Base: ki repo --repo <knowledge-base-checkout> store list'
+          'select a Knowledge Base, or a project repository declaring store_roles = ["sources"]: ki repo --repo <checkout> store list'
         )
       return {
         root: repository.root,
@@ -220,10 +220,7 @@ const createStoreScanCommand = (context: KiContext, selection: SelectRepositorie
                     children: [
                       { label: store.path },
                       {
-                        label:
-                          store.kind === 'kb'
-                            ? 'decision: declare and bind sources, or retire the directory'
-                            : 'decision: migrate to a Knowledge Base, or retire the directory'
+                        label: 'decision: declare and bind sources, or retire the directory'
                       }
                     ]
                   }))

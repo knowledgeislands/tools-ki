@@ -37,7 +37,7 @@ afterEach(() => {
 })
 
 const declaration = (name: string, kind: 'project' | 'kb', roles = ['notes']): string =>
-  `[repo]\nbackpacks = ["example/backpack"]\n\n[skills.${kind === 'kb' ? 'ki-repo-kb' : 'ki-repo-project'}]\n\n[skills.ki-repo]\nrepo_type = "${kind}"\nprimary_shape = "${kind === 'kb' ? 'ki-repo-kb' : 'ki-repo-project'}"\nrepository = "https://github.com/example/${name}"\ncapital = "https://github.com/example/capital"\n${kind === 'kb' ? `store_roles = ${JSON.stringify(roles)}\n` : ''}`
+  `[repo]\nbackpacks = ["example/backpack"]\n\n[skills.${kind === 'kb' ? 'ki-repo-kb' : 'ki-repo-project'}]\n\n[skills.ki-repo]\nrepo_type = "${kind}"\nprimary_shape = "${kind === 'kb' ? 'ki-repo-kb' : 'ki-repo-project'}"\nrepository = "https://github.com/example/${name}"\ncapital = "https://github.com/example/capital"\n${kind === 'kb' || roles.includes('sources') ? `store_roles = ${JSON.stringify(roles)}\n` : ''}`
 
 const registry = (entries: readonly { name: string; path: string }[]): string =>
   `schema = 1\n${entries
@@ -54,6 +54,7 @@ test('warns about undeclared direct source stores without changing the registry 
     ['application', 'project', ['notes']],
     ['knowledge', 'kb', ['notes']],
     ['declared', 'kb', ['notes', 'sources']],
+    ['sourced', 'project', ['sources']],
     ['absent', 'project', ['notes']]
   ] as const) {
     const path = await box.project.mkdir(name)
@@ -70,10 +71,12 @@ test('warns about undeclared direct source stores without changing the registry 
   expect(result.output).toContain('KI REPO STORE SCAN')
   expect(result.output).toContain('undeclared (2)')
   expect(result.output).toContain('example/application [project]')
-  expect(result.output).toContain('migrate to a Knowledge Base, or retire')
   expect(result.output).toContain('example/knowledge [kb]')
-  expect(result.output).toContain('declare and bind sources, or retire')
+  // Either kind may declare a sources store (STORE-ROLES a), so the decision is the same for both.
+  expect(result.output.match(/declare and bind sources, or retire/g)).toHaveLength(2)
+  expect(result.output).not.toContain('migrate to a Knowledge Base')
   expect(result.output).not.toContain('example/declared')
+  expect(result.output).not.toContain('example/sourced')
   expect(result.output).not.toContain('example/absent')
   expect(result.output).toContain('summary: UNDECLARED=2 DIAGNOSTICS=0')
   expect(await box.state.read('ki/registry.toml')).toBe(source)

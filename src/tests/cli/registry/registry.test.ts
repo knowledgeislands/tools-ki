@@ -977,13 +977,18 @@ test('retires registry-owned source binding options', async () => {
   expect((await box.run('ki registry add --sources anywhere')).exitCode).toBe(2)
 })
 
-test('rejects every malformed Knowledge Base store-role declaration through the store boundary', async () => {
+test('rejects every malformed store-role declaration through the store boundary', async () => {
   const box = await sandbox()
   const base =
     '[repo]\nbackpacks = ["example/backpack"]\n\n[skills.ki-repo-project]\n\n[skills.ki-repo-kb]\n\n[skills.ki-repo]\nrepository = "https://github.com/example/knowledge"\n'
   const cases = [
-    ['repo_type = "project"\nstore_roles = ["notes"]', 'store_roles requires repo_type = "kb"'],
-    ['repo_type = "kb"', 'store_roles must be a non-empty array of named KB stores'],
+    ['repo_type = "project"\nstore_roles = ["notes"]', 'in a project repository may only be ["sources"]'],
+    ['repo_type = "project"\nstore_roles = ["legacy"]', 'in a project repository may only be ["sources"]'],
+    ['repo_type = "project"\nstore_roles = ["sources", "legacy"]', 'in a project repository may only be ["sources"]'],
+    ['repo_type = "project"\nstore_roles = ["notes", "sources"]', 'in a project repository may only be ["sources"]'],
+    ['repo_type = "project"\nstore_roles = ["sources", "sources"]', 'store_roles must not repeat a store role'],
+    ['repo_type = "project"\nstore_roles = []', 'store_roles must be a non-empty array of named stores'],
+    ['repo_type = "kb"', 'store_roles must be a non-empty array of named stores'],
     ['repo_type = "kb"\nstore_roles = ["notes", "other"]', 'store_roles may contain only notes, sources, or legacy'],
     ['repo_type = "kb"\nstore_roles = ["notes", "notes"]', 'store_roles must not repeat a store role'],
     ['repo_type = "kb"\nstore_roles = ["sources"]', 'store_roles must include notes']

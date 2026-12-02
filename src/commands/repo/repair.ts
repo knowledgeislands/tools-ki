@@ -4,8 +4,8 @@ import { inspectUserConfiguration } from '../../agents/index.ts'
 import { linkManagedSkill } from '../../agents/skills.ts'
 import type { KiContext } from '../../context.ts'
 import {
-  declaredKnowledgeBaseStoreRoles,
   declaredRepositoryIdentity,
+  declaredStoreRoles,
   readRepositoryDeclaration,
   renameRetiredRepositoryKey,
   retiredRepositoryKeyNotice
@@ -78,7 +78,7 @@ export const createRepairCommand = (
             )
           const declaration = await readRepositoryDeclaration(repository.declaration)
           const identity = declaredRepositoryIdentity(declaration)
-          const roles = externalStoreRoles(declaredKnowledgeBaseStoreRoles(declaration))
+          const roles = externalStoreRoles(declaredStoreRoles(declaration))
           // An invalid registry lists no entries; writing the proposal then reports it as invalid.
           const registry = await inspectLocalRegistry(context.paths.state)
           const entry = registryEntryForRepository(repository.root, identity, registry.repositories)

@@ -48,6 +48,26 @@ describe('ki repo store', () => {
     expect((await box.run(['ki', 'repo', 'store', 'bind', 'sources', sources])).output).toContain('would bind')
   })
 
+  test('lists and binds the sources store a project repository declares, and no other role', async () => {
+    const box = await sandbox()
+    const root = await realpath(box.project.path)
+    const sources = await box.root.mkdir('project-sources')
+    await box.project.write(
+      '.ki.toml',
+      '[repo]\nbackpacks = ["example/backpack"]\n\n[skills.ki-repo]\nrepo_type = "project"\nprimary_shape = "ki-repo-project"\nrepository = "https://github.com/example/project"\nstore_roles = ["sources"]\n'
+    )
+
+    expect(JSON.parse((await box.run('ki repo store list --format json')).output).repositories[0].stores).toEqual([
+      { role: 'sources', state: 'unbound', availability: 'missing' }
+    ])
+    expect((await box.run(['ki', 'repo', 'store', 'bind', 'sources', sources, '--write'])).exitCode).toBe(0)
+    expect((await box.run('ki repo store list')).output).toContain(`sources: bound ${sources}`)
+    expect(await box.state.read('ki/registry.toml')).toContain(`path = ${JSON.stringify(root)}`)
+    const notes = await box.run('ki repo store unbind notes')
+    expect(notes.exitCode).toBe(2)
+    expect(notes.output).toContain(`repository does not declare notes store: ${root}`)
+  })
+
   test('previews, binds, replaces, and non-destructively unbinds external roles', async () => {
     const box = await sandbox()
     const root = await realpath(box.project.path)
@@ -338,9 +358,9 @@ describe('ki repo store', () => {
       '[repo]\nbackpacks = ["example/backpack"]\n\n[skills.ki-repo-project]\n\n[skills.ki-repo]\nrepo_type = "project"\nprimary_shape = "ki-repo-project"\nrepository = "https://github.com/example/project"\n'
     )
 
-    expect((await box.run('ki repo store list')).output).toContain('does not declare Knowledge Base store roles')
+    expect((await box.run('ki repo store list')).output).toContain('does not declare store roles')
     expect((await box.run('ki repo store list')).output).toContain(
-      '\nnext: select a Knowledge Base: ki repo --repo <knowledge-base-checkout> store list\n'
+      '\nnext: select a Knowledge Base, or a project repository declaring store_roles = ["sources"]: ki repo --repo <checkout> store list\n'
     )
   })
 

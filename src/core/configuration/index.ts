@@ -1,9 +1,9 @@
 export type { DeclaredSkill } from './declaration.ts'
 export {
   DEFAULT_BACKPACK,
-  declaredKnowledgeBaseStoreRoles,
   declaredRepositoryIdentity,
   declaredRepositoryKind,
+  declaredStoreRoles,
   declareRepositorySkill,
   isRecord,
   REPOSITORY_DECLARATION_FILE,

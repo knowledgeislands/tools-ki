@@ -55,7 +55,7 @@ Show share-safe installation facts; --full includes paths and local identities.
 .TP
 .B ki doctor
 Check user configuration, agents, backpacks, user-skill links, registered
-Knowledge Base stores, and direct-CWD legacy KI state and configuration.
+repositories' declared stores, and direct-CWD legacy KI state and configuration.
 .TP
 .B ki repair [--apply | --dry-run]
 Preview user-skill and configuration repairs; --apply writes them.
@@ -125,7 +125,7 @@ and register its physical root in the machine-local registry.
 .TP
 .B ki repo [repo-options] open --target <zed|vscode|delta> [--stores|--no-stores]
 Open selected canonical repositories in one local target. Zed and VS Code
-include locally registered Knowledge Base external stores by default.
+include locally registered external stores by default.
 .TP
 .B ki repo [repo-options] store list [--format <text|json>]
 List declared repository stores and their machine-local bindings.
@@ -500,7 +500,7 @@ backpacks, and configured KI user-skill links without changing state. It also
 reports direct-CWD legacy \fB.ki-meta/\fR and \fB.ki/\fR directories, without
 searching for or operating on a repository. It validates a regular direct-CWD
 \fB.ki.toml\fR declaration without resolving its providers. For every
-registered Knowledge Base it warns once per declared external store that is
+registered repository it warns once per declared external store that is
 unavailable on this host, naming its fix, and passes when every declared
 store is available or marked absent; a warning never changes the exit status.
 A failing
@@ -1130,9 +1130,12 @@ unreadable record, and never stages or commits. Unreadable records are
 diagnostics that make the command exit with status 1.
 .TP
 .B ki repo [repo-options] store list [--format <text|json>]
-List every store role declared by selected Knowledge Bases. The \fBnotes\fR role
-is the repository root; external roles show their explicit machine-local path
-or unbound state and their availability on this host: a bound store is
+List every store role declared by the selected repositories: a Knowledge
+Base's, and the \fBsources\fR role a project repository may declare with
+\fBstore_roles = ["sources"]\fR, the only role it may declare. The \fBnotes\fR
+role is a Knowledge Base's repository root; external roles show their
+explicit machine-local path or unbound state and their availability on this
+host: a bound store is
 \fBavailable\fR or \fBunavailable\fR, with its reason, and an unbound one is
 \fBabsent\fR by choice or \fBmissing\fR. Unavailable and missing stores name
 their fix: the bind command, with the path filled in when the current
@@ -1153,8 +1156,9 @@ Inspect selected repositories for direct conventional OneDrive
 \fBsources-<territory-code>/<repository>\fR directories, then the older
 \fBsources-<name>\fR ones, without a matching declared
 \fBsources\fR store role. Warnings identify the repository kind and an explicit
-decision to declare and bind, migrate to a Knowledge Base, or retire the
-directory; warnings exit successfully. Unsafe paths or unreadable repository
+decision to declare and bind the \fBsources\fR role, which a project
+repository may declare too, or retire the directory; warnings exit
+successfully. Unsafe paths or unreadable repository
 declarations remain diagnostics and cause a non-zero exit, as does a territory
 folder that is not a direct directory. The older names are a territory
 Capital's canonical handle, then the repository basename, which also finds a
@@ -1210,7 +1214,7 @@ Record each selected physical repository root in the local user register, then
 reconcile only missing, dangling, or stale KI-managed compatible projections.
 It never creates a declaration, adds an undeclared skill, overwrites foreign
 content, guesses a provider or runtime, or follows a symbolic declaration.
-A Knowledge Base's declared external store that is unavailable on this host is
+A repository's declared external store that is unavailable on this host is
 a warning naming its fix, and one marked absent is reported as information;
 neither fails the repair.
 The command writes by default. \fB--dry-run\fR reports the same actions

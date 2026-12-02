@@ -4,7 +4,7 @@ import { Command } from 'commander'
 import { agentSkillDirectory, compatibleWithSkill, configuredAgents, localBackpack } from '../../agents/index.ts'
 import type { KiContext } from '../../context.ts'
 import { canonicalBackpackIdentifier, discoverInstalledBackpacks } from '../../core/backpack/index.ts'
-import { declaredKnowledgeBaseStoreRoles, readRepositoryDeclaration } from '../../core/configuration/index.ts'
+import { declaredStoreRoles, readRepositoryDeclaration } from '../../core/configuration/index.ts'
 import { KiExit } from '../../core/errors.ts'
 import {
   inspectManageDoctor,
@@ -27,7 +27,7 @@ import { manageConfiguration } from './manage-configuration.ts'
 
 const mark = (status: ManageCheckStatus): string => presentation(`status.${status}`).terminal
 
-/** Each registered Knowledge Base's declared external stores; an unreadable declaration is another check's finding. */
+/** Each registered repository's declared external stores; an unreadable declaration is another check's finding. */
 const registeredStores = async (context: KiContext): Promise<readonly ManageStoreState[]> => {
   const stores: ManageStoreState[] = []
   for (const entry of await requiredLocalRegistry(context.paths.state)) {
@@ -35,7 +35,7 @@ const registeredStores = async (context: KiContext): Promise<readonly ManageStor
     if (!declaration) continue
     for (const store of await knowledgeBaseStoreAvailability(
       entry,
-      externalStoreRoles(declaredKnowledgeBaseStoreRoles(declaration)),
+      externalStoreRoles(declaredStoreRoles(declaration)),
       context.platform
     ))
       stores.push(

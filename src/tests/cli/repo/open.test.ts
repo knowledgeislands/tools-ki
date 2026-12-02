@@ -84,7 +84,7 @@ describe('[ki repo open]', () => {
     const unbound = await box.run('ki repo open --target vscode')
     expect(unbound.exitCode).toBe(0)
     expect(unbound.stderr).toBe(
-      `ki: warning: Knowledge Base ${notes} opens without its sources store, unavailable on this host (not bound); fix: ki repo --repo ${notes} store bind sources <absolute-path> --write, or ki repo --repo ${notes} store absent sources --write\n`
+      `ki: warning: repository ${notes} opens without its sources store, unavailable on this host (not bound); fix: ki repo --repo ${notes} store bind sources <absolute-path> --write, or ki repo --repo ${notes} store absent sources --write\n`
     )
     expect(calls).toEqual([`code --new-window ${notes}`, `code --new-window ${notes}`])
   })
@@ -114,7 +114,7 @@ describe('[ki repo open]', () => {
     expect(opened.exitCode).toBe(0)
     expect(opened.stdout).toBe('ki repo open --target vscode: opened 2 repositories\n')
     expect(opened.stderr).toBe(
-      `ki: warning: Knowledge Base ${second} opens without its sources store, unavailable on this host (not bound); fix: ki repo --repo ${second} store bind sources ${secondSources} --write, or ki repo --repo ${second} store absent sources --write\n`
+      `ki: warning: repository ${second} opens without its sources store, unavailable on this host (not bound); fix: ki repo --repo ${second} store bind sources ${secondSources} --write, or ki repo --repo ${second} store absent sources --write\n`
     )
     expect(calls).toEqual([`code --new-window ${first} ${second}`])
   })

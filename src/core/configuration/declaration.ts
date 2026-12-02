@@ -321,23 +321,31 @@ export const declaredRepositoryMetadata = (declaration: RepositoryDeclaration): 
   }
 }
 
-export const declaredKnowledgeBaseStoreRoles = (
-  declaration: RepositoryDeclaration
-): readonly KnowledgeBaseStoreRole[] => {
+/**
+ * The store roles a repository declares. A Knowledge Base names `notes`, itself, with optional `sources` and `legacy`;
+ * a project repository may declare `store_roles = ["sources"]` and no other role, its own files being its notes, and
+ * declares none by leaving the key out (STORE-ROLES a). Roles are identities; bindings stay machine-local.
+ */
+export const declaredStoreRoles = (declaration: RepositoryDeclaration): readonly KnowledgeBaseStoreRole[] => {
   const configuration = declaration.skills.find((skill) => skill.name === 'ki-repo')?.configuration
   const repositoryType = declaredRepositoryKind(declaration)
   const storeRoles = configuration?.['store_roles']
-  if (repositoryType === 'project') {
-    if (storeRoles !== undefined) throw new KiError('[skills.ki-repo].store_roles requires repo_type = "kb"', 1)
-    return []
-  }
+  if (repositoryType === 'project' && storeRoles === undefined) return []
   if (!Array.isArray(storeRoles) || !storeRoles.length || storeRoles.some((role) => typeof role !== 'string'))
-    throw new KiError('[skills.ki-repo].store_roles must be a non-empty array of named KB stores', 1)
+    throw new KiError('[skills.ki-repo].store_roles must be a non-empty array of named stores', 1)
   const roles = storeRoles as string[]
-  if (roles.some((role) => !['notes', 'sources', 'legacy'].includes(role)))
-    throw new KiError('[skills.ki-repo].store_roles may contain only notes, sources, or legacy', 1)
   if (new Set(roles).size !== roles.length)
     throw new KiError('[skills.ki-repo].store_roles must not repeat a store role', 1)
+  if (repositoryType === 'project') {
+    if (roles.length !== 1 || roles[0] !== 'sources')
+      throw new KiError(
+        '[skills.ki-repo].store_roles in a project repository may only be ["sources"]; notes and legacy are a Knowledge Base\'s',
+        1
+      )
+    return ['sources']
+  }
+  if (roles.some((role) => !['notes', 'sources', 'legacy'].includes(role)))
+    throw new KiError('[skills.ki-repo].store_roles may contain only notes, sources, or legacy', 1)
   if (!roles.includes('notes')) throw new KiError('[skills.ki-repo].store_roles must include notes', 1)
   return roles as KnowledgeBaseStoreRole[]
 }

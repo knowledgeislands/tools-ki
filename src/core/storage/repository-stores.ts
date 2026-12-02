@@ -2,9 +2,9 @@ import { lstat } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import type { KnowledgeBaseStoreRole } from '../configuration/declaration.ts'
 import {
-  declaredKnowledgeBaseStoreRoles,
   declaredRepositoryIdentity,
   declaredRepositoryKind,
+  declaredStoreRoles,
   REPOSITORY_DECLARATION_FILE,
   readRepositoryDeclaration
 } from '../configuration/declaration.ts'
@@ -264,7 +264,7 @@ const inspectSourcesStore = async (
     if (entry.repository && identity !== entry.repository)
       throw new KiError('repository declaration does not match its registered identity', 1)
     const kind = declaredRepositoryKind(declaration)
-    if (declaredKnowledgeBaseStoreRoles(declaration).includes('sources')) return
+    if (declaredStoreRoles(declaration).includes('sources')) return
     undeclared.push({ repository: identity, root: entry.path, path, kind })
   } catch (error) {
     diagnostics.push({ repository: entry.repository ?? entry.path, path, message: errorWithNext(error as Error) })

@@ -2,9 +2,9 @@ import { lstat, readFile, realpath } from 'node:fs/promises'
 import { join } from 'node:path'
 import { parse } from 'smol-toml'
 import {
-  declaredKnowledgeBaseStoreRoles,
   declaredRepositoryKind,
   declaredRepositoryMetadata,
+  declaredStoreRoles,
   parseRepositoryDeclaration
 } from '../configuration/declaration.ts'
 import { requiredLocalRegistry } from '../storage/local-registry.ts'
@@ -48,7 +48,7 @@ export const kbAuthority = async (state: string, id: string | undefined, cwd: st
     purpose: { title: metadata.title, description: metadata.description },
     zones,
     declaration_sha256: sha256(bytes),
-    source_store_declared: declaredKnowledgeBaseStoreRoles(declaration).includes('sources'),
+    source_store_declared: declaredStoreRoles(declaration).includes('sources'),
     source_store_binding_declared: Boolean(entry.stores?.sources)
   }
 }
