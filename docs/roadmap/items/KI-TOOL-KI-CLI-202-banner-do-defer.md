@@ -13,7 +13,7 @@ ki-blocks: []
 ki-blocked-by: []
 ki-baseline-ref: c8210e248489ccae243ee1e325bff386de4f3c8e
 ki-created-at: 2026-12-02T14:02:21Z
-ki-updated-at: 2026-12-02T14:02:57Z
+ki-updated-at: 2026-12-02T14:07:44Z
 ---
 
 # KI-TOOL-KI-CLI-202: Banner do and defer
@@ -28,7 +28,7 @@ Kris decided on 2 December 2026, under ki.summit's Query priority (33) in the Ca
 
 ## Boundary
 
-- **In:** the counts line and items to Gilder's forms; Defer clauses read on questions, in both the heading and the numbered shape, and on unticked steps; releases rendered in local time, another package's change named by its package id; `📥 <n> to accept` from the package's `ki-records` in Project work; `--do` and `--defer` in place of `--running` and `--queued`; the manual, README and changelog.
+- **In:** the counts line and items to Gilder's forms, with the answers Gilder gave on 2 December 2026: the counts read from the files alone, runs listed but not counted, and each pile capped at three items and a rest line; Defer clauses read on questions, in both the heading and the numbered shape, and on unticked steps; releases rendered in local time, another package's change named by its package id; `📥 <n> to accept` from the package's `ki-records` in Project work; `--do <run>` and `--defer` in place of `--running` and `--queued`, the old two kept as hidden aliases; the manual, README and changelog.
 - **Out:** the backpack's standard, output style and Stop hook, which are Gilder's; the coordinator's `defer <thing> until <time or work>` owner word, which writes the clause; bringing any package's change documents into line; the art scroll's words, which are Cairn's.
 
 ## Dependencies / blocks
@@ -39,29 +39,30 @@ None. Builds on KI-TOOL-KI-CLI-182's renderer.
 
 ### Delivered
 
-The banner shows do and defer to Gilder's fixed forms. Baseline `c8210e248489ccae243ee1e325bff386de4f3c8e`; delivered at `4e97c6df`. Excluded: the backpack's standard, output style and hook, and the owner word that writes a Defer clause.
+The banner shows do and defer to Gilder's fixed forms. Baseline `c8210e248489ccae243ee1e325bff386de4f3c8e`; delivered at `4e97c6df` and the follow-up commit taking Gilder's answers. Excluded: the backpack's standard, output style and hook, and the owner word that writes a Defer clause.
 
 ### Change Summary
 
 - `src/core/work/package.ts`: reads the Defer clause, matched once at the end of an item by Gilder's machine form, on open questions in both shapes, a `####` heading or a numbered item with its indented lines, and on the unticked steps of `## <n>. Steps`; a step is named by its bold lead or `<change> step <n>`, and held by the package worker, by roster name, actor id or `worker`. An `after` link resolves to the package holding the change. Project work counts its `ki-records` at `awaiting-review`.
-- `src/commands/work/banner.ts`: the counts line and items in counts-line order, the fixed words kept together in one `WORDS` table; the scroll's "waiting on you" counts the owner's do.
-- `src/commands/work/index.ts`: `--do` and `--defer` replace `--running` and `--queued`.
-- `src/tests/cli/work/banner.test.ts`: existing cases on the new forms, and new ones for questions and steps deferred and not, releases in two time zones, another package's change, `📥` in and out of Project work, the worker's holder fallbacks, steps on hold, and the refused clauses.
+- `src/commands/work/banner.ts`: the counts line and items in counts-line order, the fixed words kept together in one `WORDS` table. The `🤖 do` count is the unticked steps without a Defer clause alone. Each of the four do and defer piles lists the session's own items, then the oldest of the files' up to three in all, then `<glyph> <n> more in the change documents · <holders>`, the hidden items' distinct holders joined by `, `. The scroll's "waiting on you" counts the owner's do, and "running" the runs given.
+- `src/commands/work/index.ts`: `--do <run>`, repeatable, names a running run as `<what> · run/<name> · at <time>`, refused in any other form, and lists it as `🤖 do · <what> · run/<name> · at <time>` ahead of the steps, uncounted. `--defer <n>` replaces `--queued`. `--running` and `--queued` stay hidden at the coordinator's word, each accepted and ignored with a warning on standard error naming the new form; `--running` cannot be read as `--do` now that `--do` names runs rather than counting them.
+- `src/tests/cli/work/banner.test.ts`: existing cases on the new forms, and new ones for questions and steps deferred and not, releases in two time zones, another package's change, `📥` in and out of Project work, the worker's holder fallbacks, steps on hold, the refused clauses, the retired aliases' warnings and hidden help, the pile cap with a mixed-holder rest line, and the run form.
 - `man/ki.1`, `man/ki.commands.json`, `README.md`, `CHANGELOG.md`.
 
 ### Verification
 
-- `vitest run --coverage`: 84 files, 1,355 tests passed; 100% statements, branches, functions and lines.
+- `vitest run --coverage`: 84 files, 1,357 tests passed; 100% statements, branches, functions and lines.
 - `tsc --noEmit`, `biome check src`, `rumdl check .`, `knip`, `depcruise` over `src`, `syncpack format --check`, `mandoc -T lint man/ki.1` and the command-inventory check: clean.
 - The pre-commit and commit-msg hooks ran on every commit.
-- The built `dist/ki` read ki.tools and cairn.summit read-only: `🤖 18 do · 0 defer · 👤 19 do · 0 defer · ⛔ 0 blocked · 🅿️ 4 parked` for ki.tools, as no change document yet carries a Defer clause.
+- The built `dist/ki` read ki.tools and cairn.summit read-only: `🤖 18 do · 0 defer · 👤 19 do · 0 defer · ⛔ 0 blocked · 🅿️ 4 parked` for ki.tools, three items and a rest line in each do pile, as no change document yet carries a Defer clause.
 
 ### Outstanding concerns
 
-- Every unticked step now counts as the worker's do, so a package with many steps lists them all, 18 in ki.tools, including steps that wait on Kris or on another step until a Defer clause marks them.
-- `--do` adds the session's running runs to the step count; a run working a listed step is counted twice.
+- Every unticked step without a Defer clause counts as the worker's do, whatever its Waits on says, as Gilder confirmed; the cap keeps the list short, but the count stays full, 18 in ki.tools.
+- `--defer <n>` still adds the session's deferred work to the files' count, unlike `--do`, which no longer counts; whether it should follow `--do` is open.
+- The session's own items always show, so a pile given more than three of them lists more than three.
 - A sub-package's steps are held by the banner package's worker, not the sub-package's own.
-- `--running` and `--queued` are gone, so a coordinator still passing them gets a usage error until the output style moves to `--do` and `--defer`.
+- The `--running` and `--queued` aliases are temporary, and both are ignored: both go once the output style no longer passes them, in a follow-up record. The coordinator asked for `--running` to stand for `--do`, but Gilder's answer made `--do` a run's item, not a count, so it cannot.
 - A clause with anything after it, even a full stop, is not read and the item stays do, as the machine form says.
 
 ### Post-change review

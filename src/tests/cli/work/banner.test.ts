@@ -225,7 +225,7 @@ describe('ki work banner', () => {
         '- 👤 do · SUB-Q · owner · at Tuesday 17 November 10:00',
         '- 👤 do · ALPHA-ONE · owner · at yesterday 22:00',
         '- 👤 do · MENTION-TAG · owner · at yesterday 22:00',
-        '- 👤 do · 10-alpha question 5 · owner · at yesterday 22:00',
+        '- 👤 1 more in the change documents · owner',
         '- 🅿️ 1 query in the change documents',
         '',
         'Ward (🏛️ 🔑 ex.summit)',
@@ -286,7 +286,7 @@ describe('ki work banner', () => {
         '- 👤 do · SUB-Q · owner · at Tuesday 17 November 10:00',
         '- 👤 do · ALPHA-ONE · owner · at yesterday 22:00',
         '- 👤 do · MENTION-TAG · owner · at yesterday 22:00',
-        '- 👤 do · 10-alpha question 5 · owner · at yesterday 22:00',
+        '- 👤 1 more in the change documents · owner',
         '- 🅿️ 1 query in the change documents',
         '',
         'Ward (🏛️ 🔑 ex.summit)',
@@ -348,10 +348,7 @@ describe('ki work banner', () => {
         '- 👤 do · SUB-Q · owner · at Tuesday 17 November 10:00',
         '- 👤 do · ALPHA-ONE · owner · at yesterday 22:00',
         '- 👤 do · MENTION-TAG · owner · at yesterday 22:00',
-        '- 👤 do · 10-alpha question 5 · owner · at yesterday 22:00',
-        '- 👤 do · ACCEPT-BANNER · owner · at 00:30',
-        '- 👤 do · OLD-DASH · owner · at 00:30',
-        '- 👤 do · 20-beta question 5 · owner · at 00:30',
+        '- 👤 4 more in the change documents · owner',
         '- 🅿️ 2 queries in the change documents'
       ].join('\n')
     )
@@ -378,8 +375,7 @@ describe('ki work banner', () => {
         '- 👤 do · SUB-Q · owner · at Tuesday 17 November 10:00',
         '- 👤 do · ALPHA-ONE · owner · at yesterday 22:00',
         '- 👤 do · MENTION-TAG · owner · at yesterday 22:00',
-        '- 👤 do · 10-alpha question 5 · owner · at yesterday 22:00',
-        '- 👤 do · MATURITY-DECLARE · owner · at 00:30',
+        '- 👤 2 more in the change documents · owner',
         '- 🅿️ 1 query in the change documents'
       ].join('\n')
     )
@@ -405,6 +401,9 @@ describe('ki work banner', () => {
           '6. [ ] **Review run**',
           '   on a second line. **Defer:** run/review · after [Alpha (10)](10-alpha.change.md)',
           '7. [ ] **Not quite** deferred. **Defer:** owner · until 2026-12-04.',
+          '8. [ ] **Later A** **Defer:** Gilder · until 2026-12-05',
+          '9. [ ] **Later B** **Defer:** Ferris · until 2026-12-05',
+          '10. [ ] **Later C** **Defer:** Gilder · until 2026-12-06',
           '',
           '## 7. Open',
           '',
@@ -455,7 +454,7 @@ describe('ki work banner', () => {
       [
         '### 🤖 With worker · at 01:00 GMT',
         '',
-        '🤖 3 do · 2 defer · 👤 6 do · 3 defer · ⛔ 0 blocked · 🅿️ 1 parked',
+        '🤖 3 do · 5 defer · 👤 6 do · 3 defer · ⛔ 0 blocked · 🅿️ 1 parked',
         '',
         '🗺️ roadmap · 3 records · 1 open · 1 done awaiting prune · 1 idea',
         '',
@@ -466,12 +465,12 @@ describe('ki work banner', () => {
         '- 🤖 do · Not quite · Ward · at 02:00',
         '- 🤖 defer · Bump rumdl to 0.3.5 · Gilder · until 2 December 16:30',
         '- 🤖 defer · Review run · run/review · after Alpha (10)',
+        '- 🤖 defer · Later A · Gilder · until 5 December',
+        '- 🤖 2 more in the change documents · Ferris, Gilder',
         '- 👤 do · SUB-Q · owner · at Tuesday 17 November 10:00',
         '- 👤 do · ALPHA-ONE · owner · at yesterday 22:00',
         '- 👤 do · MENTION-TAG · owner · at yesterday 22:00',
-        '- 👤 do · 10-alpha question 5 · owner · at yesterday 22:00',
-        '- 👤 do · OPEN-NUM · owner · at 01:00',
-        '- 👤 do · NOW-HEAD · owner · at 02:00',
+        '- 👤 3 more in the change documents · owner',
         '- 👤 defer · CAPITAL-INOUT · owner · until 4 December',
         '- 👤 defer · LATER-HEAD · owner · after ex.summit+sub Sub (10)',
         '- 👤 defer · Ask Kris · owner · after cairn.summit Repository shapes (11) step 4',
@@ -580,7 +579,9 @@ describe('ki work banner', () => {
         'ex.summit',
         '--short',
         '--do',
-        '2',
+        'work-model · run/work-model · at 03:20',
+        '--do',
+        'review · run/review · at 03:30',
         '--defer',
         '1',
         '--blocked',
@@ -589,8 +590,6 @@ describe('ki work banner', () => {
         '🪟 until 08:00 · stop wake',
         '--item',
         '⛔ package commit · repo/ki-cairn-store · at 02:40',
-        '--item',
-        '🤖 do · work-model · run/work-model · at 03:20',
         '--item',
         '🤖 defer · review · Ferris · until 4 December',
         '--item',
@@ -617,16 +616,16 @@ describe('ki work banner', () => {
       [
         '### 🤖 With worker · at 01:00 GMT',
         '',
-        '🤖 2 do · 1 defer · 👤 4 do · 0 defer · ⛔ 1 blocked · 🅿️ 1 parked',
+        '🤖 0 do · 1 defer · 👤 4 do · 0 defer · ⛔ 1 blocked · 🅿️ 1 parked',
         '',
         '- 🤖 do · work-model · run/work-model · at 03:20',
+        '- 🤖 do · review · run/review · at 03:30',
         '- 🤖 tools fix · work/ex.tools · at 03:05',
         '- 🤖 defer · review · Ferris · until 4 December',
+        '- 👤 do · WORK-HOME · owner · at 02:58',
         '- 👤 do · SUB-Q · owner · at Tuesday 17 November 10:00',
         '- 👤 do · ALPHA-ONE · owner · at yesterday 22:00',
-        '- 👤 do · MENTION-TAG · owner · at yesterday 22:00',
-        '- 👤 do · 10-alpha question 5 · owner · at yesterday 22:00',
-        '- 👤 do · WORK-HOME · owner · at 02:58',
+        '- 👤 2 more in the change documents · owner',
         '- 👤 defer · LATER · owner · after Beta (20)',
         '- ⛔ package commit · repo/ki-cairn-store · at 02:40',
         '- 🅿️ 1 query in the change documents',
@@ -663,7 +662,12 @@ describe('ki work banner', () => {
     const box = await setup(fields)
     await box.project.write('store/work/ex/ex.summit/10-alpha.change.md', change('2026-11-18T22:00:00Z', []))
     await box.project.write('store/work/ex/ex.summit/sub/10-sub.change.md', change('2026-11-17T10:00:00Z', []))
-    const result = await banner(box, 'ex.summit --host sol --do 1')
+    const result = await box.run(
+      ['ki', 'work', 'banner', 'ex.summit', '--host', 'sol', '--do', 'x · run/x · at 01:00'],
+      {
+        now
+      }
+    )
     expect(result.exitCode).toBe(0)
     const lines = result.stdout.split('\n')
     const host = `SOL  ·  ${scroll}`
@@ -671,7 +675,8 @@ describe('ki work banner', () => {
     expect(lines[6]).toBe(scrollLine(`${' '.repeat(left)}${host}${' '.repeat(54 - host.length - left)}`))
     expect(lines[8]).toContain('nothing waiting on you  ·  1 running')
     expect(lines[14]).toBe(heading)
-    expect(lines[16]).toBe('🤖 1 do · 0 defer · 👤 0 do · 0 defer · ⛔ 0 blocked · 🅿️ 0 parked')
+    expect(lines[16]).toBe('🤖 0 do · 0 defer · 👤 0 do · 0 defer · ⛔ 0 blocked · 🅿️ 0 parked')
+    expect(result.stdout).toContain('\n\n- 🤖 do · x · run/x · at 01:00\n')
   })
 
   test('heads a Snoozing hold, idle when the worker set it, with its own counts and release', async () => {
@@ -680,7 +685,7 @@ describe('ki work banner', () => {
       'ki-hold': '\n  reason: more-expected\n  set_by: worker',
       'ki-since': '2026-11-18T23:58:00Z'
     })
-    const idle = await banner(box, 'ex.summit --host sol --do 3')
+    const idle = await banner(box, 'ex.summit --host sol')
     expect(idle.exitCode).toBe(0)
     expect(idle.stdout).toContain(scrollLine(`${' '.repeat(19)}SOL  ·  SNOOZING${' '.repeat(19)}`))
     expect(idle.stdout).toContain(scrollLine(`${' '.repeat(9)}5 waiting on you  ·  nothing running${' '.repeat(9)}`))
@@ -704,7 +709,7 @@ describe('ki work banner', () => {
 
   test('closes a Finished package with its label and no counts line', async () => {
     const box = await setup({ 'ki-state': 'finished', 'ki-label': 'Example summit' })
-    const result = await banner(box, 'ex.summit --host sol --do 2')
+    const result = await banner(box, 'ex.summit --host sol')
     expect(result.exitCode).toBe(0)
     expect(result.stdout).toContain(scrollLine(`${' '.repeat(19)}SOL  ·  FINISHED${' '.repeat(19)}`))
     expect(result.stdout).toContain(scrollLine(`${' '.repeat(9)}4 waiting on you  ·  nothing running${' '.repeat(9)}`))
@@ -824,7 +829,8 @@ describe('ki work banner', () => {
   })
 
   test.each([
-    ['ex.summit --short --do two', 'a live count must be a whole number, zero or more, not two', 2],
+    ['ex.summit --short --defer two', 'a live count must be a whole number, zero or more, not two', 2],
+    ['ex.summit --short --do two', 'a run must read <what> · run/<name> · at <time>', 2],
     ['ex.summit --short --full', "option '--full' cannot be used with option '--short'", 2],
     ['ex.summit --short --heading-for x', '', 0],
     ['ex.summit --host a-very-long-host-name-for-a-scroll-line-that-cannot-fit', "over the scroll's 54", 1],
@@ -835,6 +841,24 @@ describe('ki work banner', () => {
     const result = await banner(box, arguments_)
     expect(result.exitCode).toBe(code)
     expect(result.stderr).toContain(message)
+  })
+
+  test('accepts and ignores the retired --running and --queued, each with a warning naming the new form', async () => {
+    const box = await setup()
+    const result = await banner(box, 'ex.summit --short --running 2 --queued 3')
+    expect(result.exitCode).toBe(0)
+    expect(result.stderr).toBe(
+      [
+        'ki: warning: --running is retired and ignored; pass each run as --do "<what> · run/<name> · at <time>"',
+        'ki: warning: --queued is retired and ignored, as queued is no longer a view; leave it out',
+        ''
+      ].join('\n')
+    )
+    expect(result.stdout).toContain('\n🤖 0 do · 0 defer · 👤 4 do · 0 defer · ⛔ 0 blocked · 🅿️ 1 parked\n')
+    const help = await banner(box, '--help')
+    expect(help.stdout).toContain('--do <run>')
+    expect(help.stdout).not.toContain('--running')
+    expect(help.stdout).not.toContain('--queued')
   })
 
   test('refuses --heading-for unless the work is With worker, and the art without a host', async () => {

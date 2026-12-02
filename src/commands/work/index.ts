@@ -193,13 +193,28 @@ const liveCount = (value: string): number => {
 
 const collect = (value: string, previous: readonly string[] = []): readonly string[] => [...previous, value]
 
+/** A run the session has running, `<what> · run/<name> · at <time>`, as its `🤖 do` item reads after the lead. */
+const RUN_ITEM = /^\S.*? · run\/[a-z0-9-]+ · at \S.*$/
+
+const collectRun = (value: string, previous: readonly string[] = []): readonly string[] => {
+  if (!RUN_ITEM.test(value))
+    throw grammarError(
+      `a run must read <what> · run/<name> · at <time>, as "review · run/review · at 14:05", not ${value}`
+    )
+  return [...previous, value]
+}
+
 interface BannerCommandOptions {
   readonly store?: string
   readonly full?: boolean
   readonly short?: boolean
   readonly art: boolean
-  readonly do: number
+  readonly do: readonly string[]
   readonly defer: number
+  /** The retired running count, accepted and ignored until the output style no longer passes it. */
+  readonly running?: number
+  /** The retired queued count, accepted and ignored until the output style no longer passes it. */
+  readonly queued?: number
   readonly blocked: number
   readonly item: readonly string[]
   readonly headingFor?: string
@@ -313,8 +328,15 @@ export const createWorkCommand = (context: KiContext): Command => {
         new Option('--short', 'the Medium and Short banner: no art, roadmap or package lines').conflicts('full')
       )
       .option('--no-art', 'leave the art out of a Full banner')
-      .option('--do <n>', "runs the session has running, counted beside the worker's open steps", liveCount, 0)
+      .option(
+        '--do <run>',
+        'a run the session has running, <what> · run/<name> · at <time>, listed as a 🤖 do item before the steps (repeatable)',
+        collectRun,
+        []
+      )
       .option('--defer <n>', 'work the session has deferred, counted beside the deferred steps', liveCount, 0)
+      .addOption(new Option('--running <n>').argParser(liveCount).hideHelp())
+      .addOption(new Option('--queued <n>').argParser(liveCount).hideHelp())
       .option('--blocked <n>', 'items the session has stuck or blocked', liveCount, 0)
       .option(
         '--item <line>',
@@ -334,6 +356,14 @@ export const createWorkCommand = (context: KiContext): Command => {
       )
       .option('--host <name>', "the art scroll's host; default, [rig] name in the rig's cairn/config.toml")
       .action(async (id: string | undefined, options: BannerCommandOptions) => {
+        if (options.running !== undefined)
+          context.stderr.write(
+            'ki: warning: --running is retired and ignored; pass each run as --do "<what> · run/<name> · at <time>"\n'
+          )
+        if (options.queued !== undefined)
+          context.stderr.write(
+            'ki: warning: --queued is retired and ignored, as queued is no longer a view; leave it out\n'
+          )
         const configuration = await readCairnConfiguration(xdgConfigHome(context.environment), context.homeDirectory)
         const { store, folder } =
           id === undefined
@@ -354,7 +384,7 @@ export const createWorkCommand = (context: KiContext): Command => {
           `${renderBanner(banner, {
             layout: options.short ? 'short' : 'full',
             art: options.art,
-            do: options.do,
+            runs: options.do,
             defer: options.defer,
             blocked: options.blocked,
             items: options.item,

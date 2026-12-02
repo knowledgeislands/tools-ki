@@ -33,15 +33,19 @@ const WORDS = {
   at: 'at',
   until: 'until',
   after: 'after',
-  step: 'step'
+  step: 'step',
+  more: 'more in the change documents'
 } as const
+
+/** The most items a pile lists before its rest line; the counts line always counts them all. */
+const PILE_CAP = 3
 
 export interface BannerOptions {
   /** Full prints the art, the roadmap and the package lines; short is the Medium and Short layouts' banner. */
   readonly layout: 'full' | 'short'
   readonly art: boolean
-  /** Runs the session has running, beside the worker's open steps. */
-  readonly do: number
+  /** Runs the session has running, each `<what> · run/<name> · at <time>`, listed but not counted. */
+  readonly runs: readonly string[]
   /** Work the session has deferred, beside the deferred steps. */
   readonly defer: number
   readonly blocked: number
@@ -156,7 +160,7 @@ const renderArt = (banner: WorkPackageBanner, options: BannerOptions): string =>
     )
   const count = (value: number, words: string): string => `${value === 0 ? 'nothing' : value} ${words}`
   const now = localTime(options.now, options.timeZone)
-  const running = banner.hold || banner.state === 'finished' ? 0 : options.do
+  const running = banner.hold || banner.state === 'finished' ? 0 : options.runs.length
   const scroll = [
     `${options.host.toUpperCase()}${SEPARATOR}${scrollState(banner)}`,
     '',
@@ -201,7 +205,7 @@ const countsLine = (banner: WorkPackageBanner, options: BannerOptions): string |
   if (banner.state === 'finished') return undefined
   const pile = piles(banner)
   return [
-    `${WORDS.robot} ${pile.robotDo.length + options.do} ${WORDS.do}`,
+    `${WORDS.robot} ${pile.robotDo.length} ${WORDS.do}`,
     `${pile.robotDefer.length + options.defer} ${WORDS.defer}`,
     `${WORDS.owner} ${pile.ownerDo.length} ${WORDS.do}`,
     `${pile.ownerDefer.length} ${WORDS.defer}`,
@@ -256,25 +260,46 @@ const groupOf = (item: string): ItemGroup | undefined => {
   return ITEM_GROUPS.find((group) => item.startsWith(group))
 }
 
+/**
+ * One pile's lines: the session's own items first, all of them, then the oldest of the package's items up to the
+ * pile's cap, then one rest line counting the others and naming their holders.
+ */
+const pileLines = (
+  glyph: string,
+  session: readonly string[],
+  items: readonly WorkPackageItem[],
+  options: BannerOptions
+): readonly string[] => {
+  const room = Math.max(PILE_CAP - session.length, 0)
+  const hidden = items.slice(room)
+  const holders = [...new Set(hidden.map((item) => item.holder))].join(', ')
+  return [
+    ...session,
+    ...items.slice(0, room).map((item) => fileItem(glyph, item, options)),
+    ...(hidden.length ? [`${glyph} ${hidden.length} ${WORDS.more}${WORDS.join}${holders}`] : [])
+  ]
+}
+
 const itemLines = (banner: WorkPackageBanner, options: BannerOptions): readonly string[] => {
   const pile = piles(banner)
-  const own: Readonly<Record<ItemGroup, readonly string[]>> = {
-    '🤖 do': pile.robotDo.map((item) => fileItem(WORDS.robot, item, options)),
-    '🤖 defer': pile.robotDefer.map((item) => fileItem(WORDS.robot, item, options)),
-    '👤 do': pile.ownerDo.map((item) => fileItem(WORDS.owner, item, options)),
-    '👤 defer': pile.ownerDefer.map((item) => fileItem(WORDS.owner, item, options)),
-    '⛔': [],
-    '🅿️': banner.parked ? [`🅿️ ${plural(banner.parked, 'query', 'queries')} in the change documents`] : []
+  const given = (group: ItemGroup) => options.items.filter((item) => groupOf(item) === group)
+  const runs = options.runs.map((run) => `${WORDS.robot} ${WORDS.do}${WORDS.join}${run}`)
+  const groups: Readonly<Record<ItemGroup, readonly string[]>> = {
+    '🤖 do': pileLines(WORDS.robot, [...runs, ...given('🤖 do')], pile.robotDo, options),
+    '🤖 defer': pileLines(WORDS.robot, given('🤖 defer'), pile.robotDefer, options),
+    '👤 do': pileLines(WORDS.owner, given('👤 do'), pile.ownerDo, options),
+    '👤 defer': pileLines(WORDS.owner, given('👤 defer'), pile.ownerDefer, options),
+    '⛔': given('⛔'),
+    '🅿️': [
+      ...(banner.parked ? [`🅿️ ${plural(banner.parked, 'query', 'queries')} in the change documents`] : []),
+      ...given('🅿️')
+    ]
   }
   const release = banner.hold
     ? [banner.hold.kind === 'paused' ? `⏸️ ${banner.hold.release}, or \`resume\`` : '💤 a message arrives, or `resume`']
     : []
   const rest = options.items.filter((item) => groupOf(item) === undefined)
-  return [
-    ...ITEM_GROUPS.flatMap((group) => [...own[group], ...options.items.filter((item) => groupOf(item) === group)]),
-    ...release,
-    ...rest
-  ].map((item) => `- ${item}`)
+  return [...ITEM_GROUPS.flatMap((group) => groups[group]), ...release, ...rest].map((item) => `- ${item}`)
 }
 
 /** The meeting line, F8: each meeting by its id, then `· with` the others there, two or more joined by `, `. */

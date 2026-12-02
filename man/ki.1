@@ -334,7 +334,7 @@ Show the Cairn store's work packages naming a repository, by view, read-only.
 .B ki work base [--repo <dir>] [--store <dir>] [--format text|json]
 Flag store change documents whose ki-inputs moved past their version refs.
 .TP
-.B ki work banner [<package>] [--store <dir>] [--full|--short] [--no-art] [--do <n>] [--defer <n>] [--blocked <n>] [--item <line>]... [--heading-for <line>] [--meeting <id>]... [--host <name>]
+.B ki work banner [<package>] [--store <dir>] [--full|--short] [--no-art] [--do <run>]... [--defer <n>] [--blocked <n>] [--item <line>]... [--heading-for <line>] [--meeting <id>]... [--host <name>]
 Print a work package's closing banner from the Cairn store.
 .SS Estate convergence
 \&
@@ -1603,7 +1603,7 @@ and reason, each input with its verdict, files and reason, and the closed
 documents. The command exits 0 when every checked document is current and
 1 when any is moved or unknown.
 .TP
-.B ki work banner [<package>] [--store <dir>] [--full|--short] [--no-art] [--do <n>] [--defer <n>] [--blocked <n>] [--item <line>]... [--heading-for <line>] [--meeting <id>]... [--host <name>]
+.B ki work banner [<package>] [--store <dir>] [--full|--short] [--no-art] [--do <run>]... [--defer <n>] [--blocked <n>] [--item <line>]... [--heading-for <line>] [--meeting <id>]... [--host <name>]
 Print a work package's closing banner, read-only, exactly as the
 .B ki-coordination
 standard lays it out: the Knowledge Islands art with its scroll, the
@@ -1661,13 +1661,26 @@ or
 .IR "after <change title> (<n>)" ,
 the package's id first where the change is another package's. A Defer
 clause with a date that is no date, or a link to no work package, is
-refused.
+refused. The counts are read from the files alone, and always count
+everything; each of the four do and defer piles lists at most three
+items, the session's own first, then the oldest, and closes with
+.I "<glyph> <n> more in the change documents · <holders>"
+for the rest.
 .B --do
-counts the session's running runs beside the worker's open steps,
+names a run the session has running, as
+.IR "<what> · run/<name> · at <time>" ,
+listed as a
+.I "🤖 do"
+item ahead of the steps and not counted;
 .B --defer
-the work it has deferred beside the deferred steps, and
+counts the work the session has deferred beside the deferred steps, and
 .B --blocked
-its stuck or blocked items, each 0 where not given;
+its stuck or blocked items, each 0 where not given. The retired
+.B --running
+and
+.B --queued
+are accepted and ignored with a warning until the coordinator output
+style no longer passes them;
 .B --item
 adds a live item,
 .B --heading-for
