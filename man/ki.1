@@ -901,8 +901,9 @@ tool's fields keep theirs, the record's \fBtitle\fR and Obsidian's
 \fBtags\fR, \fBaliases\fR and \fBcssclasses\fR, so there is no
 \fBki-title\fR, and nested keys, such as \fBki-hold\fR's \fBreason\fR,
 keep their names. A record
-carrying a field in a retired form, unprefixed or prefix-then-snake, is
-unreadable, the fault naming each field and its new name. Retired positions
+carrying a known field in an old form, unprefixed or prefix-then-snake, is
+not read: it gets one warning naming each old form and its new name, and no
+fault, until the one-time migration renames them. Retired positions
 are never read, and each is a warning that never changes the exit status:
 records directly under \fBdocs/roadmap/\fR, a \fBStreams/Roadmap/\fR
 folder, the ledger under its retired name \fB_ISSUES.md\fR or with its

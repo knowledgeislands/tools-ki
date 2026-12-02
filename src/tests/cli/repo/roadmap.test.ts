@@ -448,7 +448,8 @@ describe('[ki repo roadmap]', () => {
     expect(strict.output).not.toContain('unknown field ki-owner')
   })
 
-  test('names retired field forms in a record rather than reading them', async () => {
+  test('warns on a record on old field forms and does not read it, without a fault', async () => {
+    // As the backpack's roadmap checker does (ITEM-2): one warning per record, naming each old form and its new name.
     const box = await sandbox()
     await box.project.write('knowledge/.ki.toml', knowledgeBaseConfiguration())
     await box.project.write(
@@ -459,15 +460,38 @@ describe('[ki repo roadmap]', () => {
       'knowledge/docs/roadmap/items/KBS-002-snake.md',
       item({ id: 'KBS-002', created_at: undefined, 'ki-created_at': '2026-09-01T00:00:00Z' })
     )
-
-    const result = await box.run('ki repo --repo knowledge roadmap list')
-
-    expect(result.exitCode).toBe(1)
-    expect(result.output).toContain(
-      'work item KBS-001-unprefixed.md uses retired field names id, status, blocks, blocked_by, baseline_ref, created_at, updated_at, note_type; fields are ki- and kebab case, as ki-id, ki-status, ki-blocks, ki-blocked-by, ki-baseline-ref, ki-created-at, ki-updated-at, ki-note-type'
+    await box.project.write('knowledge/docs/roadmap/items/KBS-003-current.md', item({ id: 'KBS-003' }))
+    await box.project.write(
+      'project/.ki.toml',
+      '[repo]\nbackpacks = ["example/backpack"]\n\n[skills.ki-repo-project]\n\n[skills.ki-work]\nadapter = "roadmap"\n\n[skills.ki-work-roadmap]\n\n[skills.ki-repo]\nrepo_type = "project"\nprimary_shape = "ki-repo-project"\n'
     )
-    expect(result.output).toContain(
-      'work item KBS-002-snake.md uses retired field names ki-created_at; fields are ki- and kebab case, as ki-created-at'
+    for (const [slug, field] of [
+      ['housekeeping', 'ki-housekeeping_template'],
+      ['scheduled', 'ki-scheduled_for']
+    ] as const)
+      await box.project.write(
+        `project/docs/roadmap/items/KI-TOOL-KI-CLI-00${slug === 'housekeeping' ? 3 : 4}-${slug}.md`,
+        item({ id: `KI-TOOL-KI-CLI-00${slug === 'housekeeping' ? 3 : 4}`, [field]: 'HK-001' })
+      )
+
+    const result = await box.run('ki repo --repo knowledge roadmap list --format json')
+    const project = await box.run('ki repo --repo project roadmap list')
+
+    expect(result.exitCode, result.output).toBe(0)
+    const [knowledge] = JSON.parse(result.output).repositories
+    expect(knowledge.faults).toBeUndefined()
+    expect(knowledge.warnings).toEqual([
+      'KBS-001-unprefixed.md: old field forms id, status, blocks, blocked_by, baseline_ref, created_at, updated_at, note_type for ki-id, ki-status, ki-blocks, ki-blocked-by, ki-baseline-ref, ki-created-at, ki-updated-at, ki-note-type; the one-time migration renames them, and the record is not read until then',
+      'KBS-002-snake.md: old field form ki-created_at for ki-created-at; the one-time migration renames it, and the record is not read until then'
+    ])
+    // Only the current record is read; the two on old forms are neither listed nor faulted.
+    expect(knowledge.items).toBe(1)
+    expect(project.exitCode, project.output).toBe(0)
+    expect(project.output).toContain(
+      'KI-TOOL-KI-CLI-003-housekeeping.md: old field form ki-housekeeping_template for ki-housekeeping-template; the one-time migration renames it, and the record is not read until then'
+    )
+    expect(project.output).toContain(
+      'KI-TOOL-KI-CLI-004-scheduled.md: old field form ki-scheduled_for for ki-scheduled-for'
     )
   })
 
@@ -1362,16 +1386,6 @@ describe('[ki repo roadmap]', () => {
         'KI-TOOL-KI-CLI-003-candidate.md',
         item({ candidate: 'true' }),
         'has unsupported or repeated field ki-candidate'
-      ],
-      [
-        'KI-TOOL-KI-CLI-003-housekeeping.md',
-        item({ 'ki-housekeeping_template': 'HK-001' }),
-        'uses retired field names ki-housekeeping_template; fields are ki- and kebab case, as ki-housekeeping-template'
-      ],
-      [
-        'KI-TOOL-KI-CLI-003-scheduled.md',
-        item({ 'ki-scheduled_for': '2026-08-09' }),
-        'uses retired field names ki-scheduled_for; fields are ki- and kebab case, as ki-scheduled-for'
       ],
       ['KI-TOOL-KI-CLI-003-list.md', item({ blocks: '[wrong]' }), 'ki-blocks must be an identifier array']
     ] as const

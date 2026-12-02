@@ -219,11 +219,30 @@ export interface WorkItemFault {
 export interface WorkItemInventory {
   readonly items: readonly WorkItem[]
   readonly faults: readonly WorkItemFault[]
-  /** One line per record and unknown field; warnings never fault a record. */
+  /** One line per record on old field forms, which is not read, and per unknown field; warnings never fault a record. */
   readonly warnings: readonly string[]
 }
 
 const itemError = (file: string, message: string): KiError => new KiError(`work item ${file} ${message}`, 2)
+
+/**
+ * A record carrying an old form of a known field, unprefixed or prefix-then-snake: not read, and named in one warning
+ * rather than a fault, as the backpack's roadmap checker does (ITEM-2). A reader that needs every record, such as a
+ * historical snapshot, still stops on it.
+ */
+class OldFormRecord extends KiError {
+  public readonly warning: string
+
+  public constructor(file: string, retired: readonly (readonly [string, string])[]) {
+    const [old, current] = [retired.map(([key]) => key).join(', '), retired.map(([, name]) => name).join(', ')]
+    const many = retired.length > 1
+    super(
+      `work item ${file} uses old field form${many ? 's' : ''} ${old}; fields are ki- and kebab case, as ${current}`,
+      2
+    )
+    this.warning = `${file}: old field form${many ? 's' : ''} ${old} for ${current}; the one-time migration renames ${many ? 'them' : 'it'}, and the record is not read until then`
+  }
+}
 
 const roadmapDirectoryState = async (directory: string) => {
   try {
@@ -337,11 +356,7 @@ const frontmatter = (
     const current = key === undefined ? undefined : retiredFieldName(key)
     return current === undefined ? [] : [[key as string, current] as const]
   })
-  if (retired.length)
-    throw itemError(
-      file,
-      `uses retired field names ${retired.map(([key]) => key).join(', ')}; fields are ki- and kebab case, as ${retired.map(([, current]) => current).join(', ')}`
-    )
+  if (retired.length) throw new OldFormRecord(file, retired)
   for (let index = 0; index < lines.length; index++) {
     const line = lines[index] as string
     const entry = /^([a-z_-]+):(?: (.*))?$/.exec(line)
@@ -656,10 +671,11 @@ export const readWorkItemRecordInventory = async (
     entries
       .filter((entry) => isWorkItemFile(entry))
       .sort()
-      .map(async (entry): Promise<{ record: WorkItemRecord } | { fault: WorkItemFault }> => {
+      .map(async (entry): Promise<{ record: WorkItemRecord } | { fault: WorkItemFault } | { warning: string }> => {
         try {
           return { record: await readItem(directory, entry, planning) }
         } catch (error) {
+          if (error instanceof OldFormRecord) return { warning: error.warning }
           // readItem normalizes every rejection to a KiError before this boundary.
           /* v8 ignore next */
           return { fault: { file: entry, message: error instanceof Error ? error.message : String(error) } }
@@ -677,10 +693,15 @@ export const readWorkItemRecordInventory = async (
     records: readable
       .filter((record) => !duplicated(record))
       .sort((left, right) => left.item.id.localeCompare(right.item.id)),
-    warnings: readable.flatMap((record) =>
-      record.unknownFields.map((field) => unknownFieldWarning(record.file, field))
+    warnings: outcomes.flatMap((outcome) =>
+      'warning' in outcome
+        ? [outcome.warning]
+        : 'record' in outcome
+          ? outcome.record.unknownFields.map((field) => unknownFieldWarning(outcome.record.file, field))
+          : []
     ),
     faults: outcomes.flatMap((outcome) => {
+      if ('warning' in outcome) return []
       if ('fault' in outcome) return [outcome.fault]
       const { record } = outcome
       return duplicated(record)
