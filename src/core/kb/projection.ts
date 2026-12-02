@@ -10,6 +10,7 @@ import {
   ENGINE,
   fail,
   modelPaths,
+  record,
   type SearchMapping,
   safePath,
   scopedFile,
@@ -164,6 +165,8 @@ export const publishMapping = async (state: string, mapping: SearchMapping): Pro
     } catch {
       return fail('unmanaged mapping collision')
     }
+    // A mapping written before Streams left the search zones (Repository shapes (11)) is still ours to replace.
+    if (record(value) && record(value['zones'])) delete value['zones']['Streams']
     validateMapping(value, state, mapping.registry_id)
   }
   const writes = await prepareWrites(base, [

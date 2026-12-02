@@ -400,6 +400,24 @@ test('canonical declared zone aliases select sources before engine indexing', as
   }
 })
 
+// A mapping published before Streams retired (Repository shapes (11)) is replaced by the next index, not refused.
+test('an index replaces a mapping published with the retired Streams zone', async () => {
+  const { box } = await fixture()
+  expect((await box.run('ki kb index --kb alpha')).exitCode).toBe(0)
+  const old = JSON.parse(await box.state.read('ki/search/alpha/mapping.json'))
+  old.zones.Streams = 'Streams'
+  await box.state.write('ki/search/alpha/mapping.json', JSON.stringify(old))
+  expect((await box.run('ki kb search Budget --kb alpha --mode search')).exitCode).toBe(1)
+  const result = await box.run('ki kb index --kb alpha')
+  expect(result.exitCode, result.output).toBe(0)
+  const next = JSON.parse(await box.state.read('ki/search/alpha/mapping.json'))
+  expect(Object.keys(next.zones)).not.toContain('Streams')
+  for (const unmanaged of ['null', JSON.stringify({ ...next, zones: 3 })]) {
+    await box.state.write('ki/search/alpha/mapping.json', unmanaged)
+    expect((await box.run('ki kb index --kb alpha')).exitCode).toBe(1)
+  }
+})
+
 test('nested configured alias through an outside symlink never traverses or ingests that tree', async () => {
   const { box, calls } = await fixture()
   await box.root.write('outside/Hidden/Canary.md', 'EXTERNAL_PRIVATE_CANARY')
