@@ -139,15 +139,20 @@ test('isolates fresh projection and authenticates every visible field from local
   expect(JSON.parse(status.stdout)).toMatchObject({ reachable: true, index_attested: false })
 })
 
-test.each(['--mode bad', '--limit 0', '--limit 51', '--limit 1.5', '--zone Secret', '--path-prefix ../private'])(
-  'rejects bounded request %s before retrieval',
-  async (options) => {
-    const { box, calls } = await fixture()
-    const result = await box.run(`ki kb search budget --kb alpha ${options}`)
-    expect(result.exitCode).toBe(1)
-    expect(calls).toHaveLength(0)
-  }
-)
+test.each([
+  '--mode bad',
+  '--limit 0',
+  '--limit 51',
+  '--limit 1.5',
+  '--zone Secret',
+  '--zone Streams',
+  '--path-prefix ../private'
+])('rejects bounded request %s before retrieval', async (options) => {
+  const { box, calls } = await fixture()
+  const result = await box.run(`ki kb search budget --kb alpha ${options}`)
+  expect(result.exitCode).toBe(1)
+  expect(calls).toHaveLength(0)
+})
 test('rejects missing boundary, unknown registry ID and unmanaged collisions without engine reads', async () => {
   const { box, calls } = await fixture()
   expect((await box.run('ki kb index --kb missing')).exitCode).toBe(1)
@@ -385,6 +390,8 @@ test('canonical declared zone aliases select sources before engine indexing', as
   ).toEqual(['Incoming/Packet.md', 'Library/Authorized.md'])
   for (const extra of [
     '\n[skills.ki-repo-kb.zones]\nOther = "Other"\n',
+    // Streams retired with Repository shapes (11): it is no longer a search zone.
+    '\n[skills.ki-repo-kb.zones]\nStreams = "Streams"\n',
     '\n[skills.ki-repo-kb]\nzones = 3\n',
     '\n[knowledgeislands-kb.zones]\nResources = "Outside"\n'
   ]) {

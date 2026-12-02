@@ -14,8 +14,14 @@ export type SourceMirrorLabel = {
 
 /** A source mirror's fields, `ki-` and kebab case (FM-PREFIX, FIELD-CASE a). */
 const MIRROR_KEYS = ['ki-mirrors', 'ki-mirror-type', 'ki-mirror-sha256']
-/** The fields' retired names, never read: a note still carrying one is labelled unknown rather than taken for no mirror. */
-const RETIRED_MIRROR_KEYS = ['mirrors', 'mirror_type', 'mirror_sha256', 'ki-mirror_type', 'ki-mirror_sha256']
+/** The mirror fields' old forms, warned on and never read; the one-time migration renames them. */
+const OLD_MIRROR_KEYS: Readonly<Record<string, string>> = {
+  mirrors: 'ki-mirrors',
+  mirror_type: 'ki-mirror-type',
+  mirror_sha256: 'ki-mirror-sha256',
+  'ki-mirror_type': 'ki-mirror-type',
+  'ki-mirror_sha256': 'ki-mirror-sha256'
+}
 
 /** Conservative eligibility check, not a YAML parser. Quoted values remain supported. */
 export const ambiguousMirrorFrontmatter = (raw: string): boolean => {
@@ -23,7 +29,7 @@ export const ambiguousMirrorFrontmatter = (raw: string): boolean => {
   for (const line of raw.split(/\r?\n/)) {
     if (!line.trim() || /^\s*#/.test(line)) continue
     if (/^[ \t]/.test(line)) {
-      if (/^\s*(?:<<|["']?(?:ki-)?mirror(?:s|[-_]type|[-_]sha256)["']?)\s*:/.test(line)) return true
+      if (/^\s*(?:<<|["']?(?:ki-)?mirror(?:s|[_-]type|[_-]sha256)["']?)\s*:/.test(line)) return true
       continue
     }
     const match = /^([a-z][a-z0-9_-]*)\s*:\s*(.*)$/.exec(line)
@@ -46,7 +52,15 @@ export const classifySourceMirror = ({
   malformed?: boolean
   frontmatter?: string
 }): SourceMirrorLabel => {
+  const referenceLabels = new Set(
+    [...body.matchAll(/^ {0,3}\[([^\]\n]+)\]:/gm)].map((match) => match[1]!.trim().replace(/\s+/g, ' ').toLowerCase())
+  )
   const text = body
+    .replace(/^ {0,3}\[[^\]]+\]:.*$/gm, '')
+    .replace(/!?\[[^\]\n]*\]\[[^\]\n]*\]/g, '')
+    .replace(/!?\[([^\]\n]+)\](?![[(])/g, (link, label: string) =>
+      referenceLabels.has(label.trim().replace(/\s+/g, ' ').toLowerCase()) ? '' : link
+    )
     .replace(/<!--[\s\S]*?-->/g, '')
     .replace(/^\s{0,3}#{1,6}\s+.*$/gm, '')
     .replace(/!?\[[^\]]*\]\([^)]*\)/g, '')
@@ -66,12 +80,14 @@ export const classifySourceMirror = ({
   }
   if (malformed || (frontmatter !== undefined && ambiguousMirrorFrontmatter(frontmatter)))
     return { ...empty, mirror_content: 'unknown', issues: ['malformed or unsupported frontmatter'] }
-  const retired = fields ? RETIRED_MIRROR_KEYS.filter((key) => Object.hasOwn(fields, key)) : []
-  if (retired.length)
+  const old = fields ? Object.keys(OLD_MIRROR_KEYS).filter((key) => Object.hasOwn(fields, key)) : []
+  if (old.length)
     return {
       ...empty,
       mirror_content: 'unknown',
-      issues: [`${retired.join(', ')}: retired field names, not read; use ${MIRROR_KEYS.join(', ')}`]
+      issues: old.map(
+        (key) => `\`${key}\` is the old form of \`${OLD_MIRROR_KEYS[key]}\`; the one-time migration renames it`
+      )
     }
   if (!fields || !MIRROR_KEYS.some((key) => Object.hasOwn(fields, key))) return empty
   const path = typeof fields['ki-mirrors'] === 'string' ? fields['ki-mirrors'] : null

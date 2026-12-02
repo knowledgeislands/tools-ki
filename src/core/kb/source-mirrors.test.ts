@@ -18,21 +18,33 @@ test('ordinary notes retain no mirror label and malformed provenance stays unkno
   ).toBe('unknown')
 })
 
-test('retired mirror field names are named and never read, so a renamed mirror is not taken for no mirror', () => {
-  for (const retired of [
-    { mirrors: fields['ki-mirrors'], mirror_type: 'summarised', mirror_sha256: fields['ki-mirror-sha256'] },
-    { ...fields, 'ki-mirror-type': undefined, 'ki-mirror_type': 'summarised' }
-  ])
-    expect(classifySourceMirror({ fields: retired, body: extract })).toMatchObject({
-      mirror_content: 'unknown',
-      mirrors: null,
-      issues: [
-        expect.stringMatching(/retired field names, not read; use ki-mirrors, ki-mirror-type, ki-mirror-sha256$/)
-      ]
+test('old mirror field forms are named with their ki- forms and never read, so a renamed mirror is not taken for no mirror', () => {
+  const renamed = (key: string, current: string) =>
+    `\`${key}\` is the old form of \`${current}\`; the one-time migration renames it`
+  expect(
+    classifySourceMirror({
+      fields: { mirrors: fields['ki-mirrors'], mirror_type: 'summarised', mirror_sha256: fields['ki-mirror-sha256'] },
+      body: extract
     })
-  expect(classifySourceMirror({ fields: { mirror_type: 'summarised' }, body: extract }).issues).toEqual([
-    'mirror_type: retired field names, not read; use ki-mirrors, ki-mirror-type, ki-mirror-sha256'
-  ])
+  ).toMatchObject({
+    mirror_content: 'unknown',
+    mirrors: null,
+    issues: [
+      renamed('mirrors', 'ki-mirrors'),
+      renamed('mirror_type', 'ki-mirror-type'),
+      renamed('mirror_sha256', 'ki-mirror-sha256')
+    ]
+  })
+  expect(
+    classifySourceMirror({
+      fields: { ...fields, 'ki-mirror-type': undefined, 'ki-mirror_type': 'summarised', 'ki-mirror_sha256': 'b' },
+      body: extract
+    })
+  ).toMatchObject({
+    mirror_content: 'unknown',
+    mirrors: null,
+    issues: [renamed('ki-mirror_type', 'ki-mirror-type'), renamed('ki-mirror_sha256', 'ki-mirror-sha256')]
+  })
 })
 
 test('source provenance is a separate relationship and never makes a mirror', () => {
@@ -125,13 +137,12 @@ test('raw provenance grammar cannot accept last-wins, quoted-key, merge, flow or
   ).toBe(false)
 })
 
-// The receipt froze the bytes vendored from ki-agent-backpack's ki-repo-kb helper. Repository shapes (11), step 9,
-// moved this copy ahead to the ki- kebab mirror fields before the backpack's helper does in step 8; it is re-vendored
-// byte for byte, with a fresh receipt, once that helper lands.
+// The receipt freezes the bytes vendored from ki-agent-backpack's ki-repo-kb helper,
+// skills/repository/ki-repo-kb/scripts/internal/source-mirrors.ts at 5aad7b65b, copied byte for byte.
 test('byte-vendored canonical mirror helper retains frozen upstream receipt', async () => {
   const bytes = await readFile(new URL('./source-mirrors.ts', import.meta.url))
   expect(createHash('sha256').update(bytes).digest('hex')).toBe(
-    '9cce8cd5e0418b448bcaa90e942797bc25b5d86f174cb15269b57b0bacd4097b'
+    '3433e9ef0503bdd12ecd596263395617383561e9387ed4fd03db5969e0ace6b7'
   )
 })
 
@@ -140,4 +151,20 @@ test('unrelated nested fields, blank lines and comments never invent mirror auth
   expect(
     ambiguousMirrorFrontmatter('ki-note-type: resource\n  ki-mirrors: kit-example-sources/Records/Source.pdf')
   ).toBe(true)
+})
+
+test('Markdown pointer links do not masquerade as mirror content', () => {
+  for (const body of [
+    '[Source](<Records/Some File.pdf>)',
+    '[Source](Records/Some%20File.pdf)',
+    '[Source][record]\n\n[record]: <Records/Some File.pdf>',
+    '[Source][]\n\n[Source]: Records/Some%20File.pdf',
+    '[Source]\n\n[source]: <Records/Some File.pdf>'
+  ]) {
+    expect(classifySourceMirror({ fields, body })).toMatchObject({ word_count: 0, mirror_content: 'pointer' })
+  }
+  expect(classifySourceMirror({ fields, body: '[Bracketed words] stay content' })).toMatchObject({
+    word_count: 4,
+    mirror_content: 'extract'
+  })
 })

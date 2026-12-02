@@ -18,7 +18,7 @@ _Verify:_ isolated public CLI fixtures for assignment, duplicate boundaries, pro
 
 ### KB-SEARCH-002 — Authorized sources before indexing
 
-The engine MUST read only an owned projection of Markdown inside the KB's configured zones. Authority is `[skills.ki-repo-kb.zones]`, with five canonical zone keys and quoted `"+"`/`"-"` staging keys projected as `inbound`/`outbound`; retired `[knowledgeislands-kb.zones]` is rejected for indexing until explicitly migrated. Dot paths, root repository metadata, symlinks, nested repository checkouts, undeclared folders and binary source stores MUST be excluded before any indexing or embedding. Projection publication MUST reject unmanaged collisions and unsafe ancestry; pruning MUST only remove previously owned derived files and never original sources.
+The engine MUST read only an owned projection of Markdown inside the KB's configured zones. Authority is `[skills.ki-repo-kb.zones]`, with four canonical zone keys and quoted `"+"`/`"-"` staging keys projected as `inbound`/`outbound`; retired `[knowledgeislands-kb.zones]` is rejected for indexing until explicitly migrated. Dot paths, root repository metadata, symlinks, nested repository checkouts, undeclared folders and binary source stores MUST be excluded before any indexing or embedding. Projection publication MUST reject unmanaged collisions and unsafe ancestry; pruning MUST only remove previously owned derived files and never original sources.
 
 _Conformance:_ conforming
 
@@ -51,7 +51,7 @@ _Verify:_ deterministic mapping output, identity mismatch, physical-root mismatc
 | `engine` | object | `name: qmd`, `version: 2.8.3`, and the pinned full `revision`. |
 | `collections` | string array | Exactly one entry equal to `index`. |
 | `purpose` | object | Exact declared `title` and `description`. |
-| `zones` | object | Seven canonical zone keys mapped to their configured relative folders. |
+| `zones` | object | Six canonical zone keys mapped to their configured relative folders. |
 | `declaration_sha256` | string | Complete SHA-256 of the authoritative raw `.ki.toml`. |
 | `projection` | string | Owned generation's absolute `projection` directory. |
 | `config` | string | Owned generation's absolute `config/<index>.yml`. |
@@ -62,7 +62,7 @@ _Verify:_ deterministic mapping output, identity mismatch, physical-root mismatc
 | `source_store_binding_declared` | boolean | An explicit registry sources binding is declared. |
 | `documents` | object | Engine path to original-path/full-digest record. |
 
-Every `documents` key is `documents/<sha256(original-relative-path)>.md`; its value has exactly `path` (original repository-relative path) and `sha256` (complete raw source-content SHA-256). This keeps engine URI names unambiguous while preserving the original path for citations. The canonical zone keys are `Calendar`, `Pillars`, `Resources`, `Streams`, `Admin`, `inbound` and `outbound`.
+Every `documents` key is `documents/<sha256(original-relative-path)>.md`; its value has exactly `path` (original repository-relative path) and `sha256` (complete raw source-content SHA-256). This keeps engine URI names unambiguous while preserving the original path for citations. The canonical zone keys are `Calendar`, `Pillars`, `Resources`, `Admin`, `inbound` and `outbound`; `Streams` retired with Repository shapes (11), and a declared `Streams` zone is an unknown zone.
 
 Search returns schema `ki/kb-search-result/v1` with registry identity, explicit boundary, index, generation, mode, profile, candidate limit, `exhaustive: false`, truncation and explicit source-store declaration/binding booleans. Each result carries `path`, locally generated `title` and `snippet`, finite `score`, corroborated local `docid`, positive `line_start`/`line_end`, canonical `mirror_content`, and the safely projected mirror declaration `mirrors`/`mirror_type`/`mirror_sha256`. Only mirror fields produce a mirror label; `source_path`/`source_sha256` provenance on derived notes is not projected. Invalid absolute, unaliased, backslash, control-bearing or otherwise unsafe declaration strings become null while `mirror_content: unknown` is retained. A valid declaration remains exact and does not attest source existence, fidelity or freshness. The full source digest establishes indexed-content identity; a six-character docid never establishes access or authenticates backend text.
 

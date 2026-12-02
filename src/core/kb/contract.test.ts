@@ -34,7 +34,6 @@ const mapping = () => ({
     Calendar: 'Calendar',
     Pillars: 'Pillars',
     Resources: 'Resources',
-    Streams: 'Streams',
     Admin: 'Admin',
     inbound: '+',
     outbound: '-'
