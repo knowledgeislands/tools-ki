@@ -30,7 +30,8 @@ test.each([
   'ki-repo-kb-live-artifacts',
   'ki-repo-kb-principal',
   'ki-repo-kb-streams',
-  'ki-repo-website-app'
+  'ki-repo-website-app',
+  'ki-trades'
 ])('skips the retired [skills.%s] table a repository has not yet removed', async (retired) => {
   const box = await sandbox()
   await box.project.write(
