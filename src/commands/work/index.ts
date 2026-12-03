@@ -355,13 +355,13 @@ export const createWorkCommand = (context: KiContext): Command => {
       .option('--no-art', 'leave the art out of a Full banner')
       .option(
         '--do <run>',
-        'a run the session has running, <what> · run/<name> · at <time>, listed as a 🤖 do item before the steps (repeatable)',
+        'a run the session has running, <what> · run/<name> · at <time>, listed and counted as a 🤖 do item before the steps (repeatable)',
         collectRun,
         []
       )
       .option(
         '--defer <item>',
-        "work the session has deferred, <what> · <holder> · <release>, listed as a defer item before the files' and not counted (repeatable)",
+        "work the session has deferred, <what> · <holder> · <release>, listed and counted as a defer item before the files' (repeatable)",
         collectDeferred,
         []
       )
@@ -370,7 +370,7 @@ export const createWorkCommand = (context: KiContext): Command => {
       .addOption(new Option('--blocked <n>').argParser(liveCount).hideHelp())
       .option(
         '--stuck <item>',
-        "stuck work the session sees, <what> stuck · <holder> · at <time>, listed as a ⛔ item after the files' blocked items and not counted (repeatable)",
+        "stuck work the session sees, <what> stuck · <holder> · at <time>, listed and counted as a ⛔ item after the files' blocked items (repeatable)",
         collectStuck,
         []
       )
@@ -382,7 +382,7 @@ export const createWorkCommand = (context: KiContext): Command => {
       )
       .option(
         '--item <line>',
-        'a live item from the session, as <glyph> do · <what> · <holder> · at <time> (repeatable)',
+        "a live item from the session, as <glyph> do · <what> · <holder> · at <time>, counted under its glyph's pile (repeatable)",
         collect,
         []
       )

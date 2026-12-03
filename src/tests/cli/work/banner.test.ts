@@ -218,6 +218,32 @@ const expectOneClauseWarning = (stderr: string, fileAndItem: string, reason: str
   expect(stderr).toContain(`/store/work/ex/ex.summit/${fileAndItem}: ${reason}, so it is read as do\n`)
 }
 
+/**
+ * The counts line that the listed items add up to: each item under its pile, a rest line's number standing for the
+ * items it hides, and the parked line's number for the parked queries in the change documents.
+ */
+const tally = (stdout: string): string => {
+  const counts = new Map<string, number>()
+  const add = (pile: string, value: number): void => {
+    counts.set(pile, (counts.get(pile) ?? 0) + value)
+  }
+  let pile = '🤖 do'
+  for (const item of stdout.split('\n').flatMap((line) => (line.startsWith('- ') ? [line.slice(2)] : []))) {
+    const hidden = /^(?:🤖|👤) (\d+) more in the change documents/u.exec(item)
+    const parked = /^🅿️ (\d+) quer(?:y|ies) in the change documents$/u.exec(item)
+    if (hidden) add(pile, Number(hidden[1]))
+    else if (parked) add('🅿️', Number(parked[1]))
+    else if (/^(?:⛔|🅿️)/u.test(item)) add(item.startsWith('⛔') ? '⛔' : '🅿️', 1)
+    else if (/^(?:🤖|👤)/u.test(item)) {
+      const glyph = item.startsWith('🤖') ? '🤖' : '👤'
+      pile = `${glyph} ${item.startsWith(`${glyph} defer `) ? 'defer' : 'do'}`
+      add(pile, 1)
+    }
+  }
+  const count = (key: string): number => counts.get(key) ?? 0
+  return `🤖 ${count('🤖 do')} do · ${count('🤖 defer')} defer · 👤 ${count('👤 do')} do · ${count('👤 defer')} defer · ⛔ ${count('⛔')} blocked · 🅿️ ${count('🅿️')} parked`
+}
+
 const banner = (box: Sandbox, arguments_: string) => box.run(`ki work banner ${arguments_}`.trim(), { now })
 
 describe('ki work banner', () => {
@@ -555,7 +581,7 @@ describe('ki work banner', () => {
       [
         '### 🤖 With worker · at 01:00 GMT',
         '',
-        '🤖 1 do · 0 defer · 👤 4 do · 0 defer · ⛔ 4 blocked · 🅿️ 1 parked',
+        '🤖 1 do · 0 defer · 👤 4 do · 0 defer · ⛔ 5 blocked · 🅿️ 1 parked',
         '',
         '🗺️ roadmap · 3 records · 2 open · 1 done awaiting prune · 2 ideas',
         '',
@@ -792,7 +818,7 @@ describe('ki work banner', () => {
       [
         '### 🤖 With worker · at 01:00 GMT',
         '',
-        '🤖 0 do · 0 defer · 👤 4 do · 0 defer · ⛔ 0 blocked · 🅿️ 1 parked',
+        '🤖 3 do · 1 defer · 👤 5 do · 2 defer · ⛔ 2 blocked · 🅿️ 2 parked',
         '',
         '- 🤖 do · work-model · run/work-model · at 03:20',
         '- 🤖 do · review · run/review · at 03:30',
@@ -853,7 +879,7 @@ describe('ki work banner', () => {
     expect(lines[6]).toBe(scrollLine(`${' '.repeat(left)}${host}${' '.repeat(54 - host.length - left)}`))
     expect(lines[8]).toContain('nothing waiting on you  ·  1 running')
     expect(lines[14]).toBe(heading)
-    expect(lines[16]).toBe('🤖 0 do · 0 defer · 👤 0 do · 0 defer · ⛔ 0 blocked · 🅿️ 0 parked')
+    expect(lines[16]).toBe('🤖 1 do · 0 defer · 👤 0 do · 0 defer · ⛔ 0 blocked · 🅿️ 0 parked')
     expect(result.stdout).toContain('\n\n- 🤖 do · x · run/x · at 01:00\n')
   })
 
@@ -1069,7 +1095,7 @@ describe('ki work banner', () => {
     expect(result.exitCode).toBe(0)
     expect(result.stdout).toContain(
       [
-        '🤖 0 do · 0 defer · 👤 4 do · 0 defer · ⛔ 0 blocked · 🅿️ 1 parked',
+        '🤖 5 do · 0 defer · 👤 4 do · 0 defer · ⛔ 0 blocked · 🅿️ 1 parked',
         '',
         '- 🤖 do · a · run/a · at 03:00',
         '- 🤖 do · b · run/b · at 03:01',
@@ -1079,10 +1105,195 @@ describe('ki work banner', () => {
       ].join('\n')
     )
     const bare = await box.run(
-      ['ki', 'work', 'banner', 'ex.summit', '--short', ...runs.slice(0, 6), '--item', '🤖', '--item', '🤖 x'],
+      [
+        'ki',
+        'work',
+        'banner',
+        'ex.summit',
+        '--short',
+        ...runs.slice(0, 6),
+        '--item',
+        '🤖',
+        '--item',
+        '🤖 x',
+        '--item',
+        '🤖 do'
+      ],
       { now }
     )
-    expect(bare.stdout).toContain('\n- 🤖 2 more in the change documents\n')
+    expect(bare.stdout).toContain('\n🤖 6 do · 0 defer · 👤 4 do · 0 defer · ⛔ 0 blocked · 🅿️ 1 parked\n')
+    expect(bare.stdout).toContain('\n- 🤖 3 more in the change documents\n')
+  })
+
+  test('counts the session’s --do, --defer, --stuck and --item lines in the piles that list them, the scroll too', async () => {
+    const box = await setup()
+    const result = await box.run(
+      [
+        'ki',
+        'work',
+        'banner',
+        'ex.summit',
+        '--host',
+        'sol',
+        '--do',
+        'work-model · run/work-model · at 03:20',
+        '--defer',
+        'review · Ferris · until 4 December',
+        '--defer',
+        'LATER · owner · after Beta (20)',
+        '--stuck',
+        'work-model stuck · run/work-model · at 03:25',
+        '--item',
+        '👤 do · WORK-HOME · owner · at 02:58',
+        '--item',
+        '🤖 do · tidy · run/tidy · at 03:10',
+        '--item',
+        '🅿️ a tangent · owner · at 01:10'
+      ],
+      { now }
+    )
+    expect(result.exitCode).toBe(0)
+    expect(result.stdout).toContain(scrollLine(`${' '.repeat(12)}5 waiting on you  ·  2 running${' '.repeat(12)}`))
+    expect(result.stdout).toContain('\n🤖 2 do · 1 defer · 👤 5 do · 1 defer · ⛔ 1 blocked · 🅿️ 2 parked\n')
+    expect(result.stdout).toContain(`\n${tally(result.stdout)}\n`)
+    expect(result.stdout).toContain(
+      [
+        '- 🤖 do · work-model · run/work-model · at 03:20',
+        '- 🤖 do · tidy · run/tidy · at 03:10',
+        '- 🤖 defer · review · Ferris · until 4 December',
+        '- 👤 do · WORK-HOME · owner · at 02:58',
+        '- 👤 do · SUB-Q · owner · at Tuesday 17 November 10:00',
+        '- 👤 do · ALPHA-ONE · owner · at yesterday 22:00',
+        '- 👤 2 more in the change documents · owner',
+        '- 👤 defer · LATER · owner · after Beta (20)',
+        '- ⛔ work-model stuck · run/work-model · at 03:25',
+        '- 🅿️ 1 query in the change documents',
+        '- 🅿️ a tangent · owner · at 01:10'
+      ].join('\n')
+    )
+    await box.project.write(
+      'store/work/ex/ex.summit/_index.md',
+      entry({ 'ki-state': 'on-hold', 'ki-hold': '{reason: paused, release: 4 December}' })
+    )
+    const held = await box.run(
+      ['ki', 'work', 'banner', 'ex.summit', '--short', '--item', '🅿️ a tangent · owner · at 01:10'],
+      { now }
+    )
+    expect(held.stdout).toContain('\n⏸️ drained · 🅿️ 6 queries parked\n')
+    expect(held.stdout).toContain('\n- 🅿️ 5 queries in the change documents\n- 🅿️ a tangent · owner · at 01:10\n')
+  })
+
+  test('counts and lists once a session line repeating a file question, step or parked query, but not a near match', async () => {
+    const box = await setup()
+    await box.project.write(
+      'store/work/ex/ex.summit/30-gamma.change.md',
+      markdown(
+        { 'ki-document-type': 'change@e11cee07f', 'ki-revised': '2026-11-19T02:00:00Z' },
+        [
+          '# Gamma',
+          '',
+          '## 5. Steps',
+          '',
+          '1. [ ] **Land the reader:** fast-forward main.',
+          "2. [ ] **Wait for rumdl** **Blocked:** Gilder · since 2026-11-18 16:30 UTC · on rumdl's release",
+          '3. [ ] Tidy, with no lead.',
+          ''
+        ].join('\n')
+      )
+    )
+    const result = await box.run(
+      [
+        'ki',
+        'work',
+        'banner',
+        'ex.summit',
+        '--host',
+        'sol',
+        '--do',
+        'LAND THE READER · run/land · at 03:00',
+        '--do',
+        '30-Gamma Step 3   · run/tidy · at 03:01',
+        '--do',
+        'Land the readers · run/near · at 03:02',
+        '--defer',
+        'alpha-one · owner · until 4 December',
+        '--defer',
+        'ALPHA · owner · until 4 December',
+        '--stuck',
+        'wait for rumdl stuck · Gilder · at 03:10',
+        '--stuck',
+        'Wait for rumdl 0.3.6 stuck · Gilder · at 03:11',
+        '--item',
+        '🅿️ something · owner · at 01:10',
+        '--item',
+        '👤 do · sub-q · owner · at 02:58',
+        '--item',
+        '👤 do · SUB-Q2 · owner · at 02:59',
+        '--item',
+        '⛔ Land the reader · Ward · at 03:12'
+      ],
+      { now }
+    )
+    expect(result.exitCode).toBe(0)
+    expect(result.stdout).toContain(scrollLine(`${' '.repeat(12)}5 waiting on you  ·  1 running${' '.repeat(12)}`))
+    expect(result.stdout).toContain(
+      [
+        '🤖 3 do · 0 defer · 👤 5 do · 1 defer · ⛔ 2 blocked · 🅿️ 1 parked',
+        '',
+        '🗺️ roadmap · 3 records · 2 open · 1 done awaiting prune · 2 ideas',
+        '',
+        '📦 package · changes 4 · open 4 · held 2 · meetings 2',
+        '',
+        '- 🤖 do · Land the readers · run/near · at 03:02',
+        '- 🤖 do · Land the reader · Ward · at 02:00',
+        '- 🤖 do · 30-gamma step 3 · Ward · at 02:00',
+        '- 👤 do · SUB-Q2 · owner · at 02:59',
+        '- 👤 do · SUB-Q · owner · at Tuesday 17 November 10:00',
+        '- 👤 do · ALPHA-ONE · owner · at yesterday 22:00',
+        '- 👤 2 more in the change documents · owner',
+        '- 👤 defer · ALPHA · owner · until 4 December',
+        '- ⛔ Wait for rumdl · Gilder · at 18 November 16:30',
+        '- ⛔ Wait for rumdl 0.3.6 stuck · Gilder · at 03:11',
+        '- 🅿️ 1 query in the change documents',
+        ''
+      ].join('\n')
+    )
+    expect(result.stdout).toContain(`\n${tally(result.stdout)}\n`)
+  })
+
+  test('keeps each count equal to its capped pile’s lines and rest line, the rest line counting every hidden item', async () => {
+    const box = await setup()
+    const runs = ['a', 'b', 'c', 'd', 'e'].flatMap((name) => ['--do', `${name} · run/${name} · at 03:00`])
+    const deferred = ['A', 'B', 'C', 'D'].flatMap((name) => [
+      '--defer',
+      `${name} · Gilder · until 4 December`,
+      '--defer',
+      `O-${name} · owner · until 4 December`
+    ])
+    const result = await box.run(
+      [
+        'ki',
+        'work',
+        'banner',
+        'ex.summit',
+        '--short',
+        ...runs,
+        ...deferred,
+        '--item',
+        '👤 do · WORK-HOME · owner · at 02:58',
+        '--item',
+        '👤 do · ALPHA-ONE · owner · at 02:59'
+      ],
+      { now }
+    )
+    expect(result.exitCode).toBe(0)
+    expect(result.stdout).toContain('\n🤖 5 do · 4 defer · 👤 5 do · 4 defer · ⛔ 0 blocked · 🅿️ 1 parked\n')
+    expect(result.stdout).toContain(`\n${tally(result.stdout)}\n`)
+    expect(result.stdout).toContain('\n- 🤖 2 more in the change documents · run/d, run/e\n')
+    expect(result.stdout).toContain('\n- 🤖 1 more in the change documents · Gilder\n')
+    expect(result.stdout).toContain('\n- 👤 2 more in the change documents · owner\n')
+    expect(result.stdout).toContain('\n- 👤 1 more in the change documents · owner\n')
+    expect(result.stdout.match(/- 👤 do · ALPHA-ONE /gu)).toHaveLength(1)
   })
 
   test('leads the owner’s do with the tags the reply shows, in their order and under the cap, skipping a stale tag with a warning', async () => {

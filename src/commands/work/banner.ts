@@ -45,11 +45,11 @@ export interface BannerOptions {
   /** Full prints the art, the roadmap and the package lines; short is the Medium and Short layouts' banner. */
   readonly layout: 'full' | 'short'
   readonly art: boolean
-  /** Runs the session has running, each `<what> · run/<name> · at <time>`, listed but not counted. */
+  /** Runs the session has running, each `<what> · run/<name> · at <time>`, listed and counted under `🤖 do`. */
   readonly runs: readonly string[]
-  /** Work the session has deferred, each `<what> · <holder> · <release>`, listed under its holder but not counted. */
+  /** Work the session has deferred, each `<what> · <holder> · <release>`, listed and counted under its holder. */
   readonly deferred: readonly string[]
-  /** Stuck work the session sees, each `<what> stuck · <holder> · at <time>`, listed under `⛔` but not counted. */
+  /** Stuck work the session sees, each `<what> stuck · <holder> · at <time>`, listed and counted under `⛔`. */
   readonly stuck: readonly string[]
   /** The query tags the session's reply shows, which lead the `👤 do` pile in this order; a stale one is skipped. */
   readonly asks: readonly string[]
@@ -146,16 +146,16 @@ const piles = (banner: WorkPackageBanner): Piles => {
   }
 }
 
-/** What waits on Kris: what he has to do now, and on hold the parked queries too. */
-const waiting = (banner: WorkPackageBanner): number =>
-  piles(banner).ownerDo.length + (onHold(banner) ? banner.parked : 0)
+/** What waits on Kris, as listed: what he has to do now, and on hold the parked queries too. */
+const waiting = (banner: WorkPackageBanner, listing: Listing): number =>
+  listing.lines['👤 do'].length + (onHold(banner) ? listing.parked : 0)
 
 /** The scroll's state, in Kris's terms: the hold or finish, or whether anything waits on him. */
-const scrollState = (banner: WorkPackageBanner): string => {
+const scrollState = (banner: WorkPackageBanner, listing: Listing): string => {
   if (banner.hold) return banner.hold.kind === 'paused' ? 'ON HOLD' : 'SNOOZING'
   if (banner.state === 'finished') return 'FINISHED'
   const withOwner = banner.state === 'with-supervisor' || banner.state === 'handoff-to-supervisor'
-  return withOwner || waiting(banner) > 0 ? 'WITH YOU' : 'ALL CLEAR'
+  return withOwner || waiting(banner, listing) > 0 ? 'WITH YOU' : 'ALL CLEAR'
 }
 
 /** Centres a line in the scroll's space, any odd space going on the right. */
@@ -167,7 +167,7 @@ const centreScrollLine = (text: string): string => {
   return `${' '.repeat(left)}${text}${' '.repeat(SCROLL_WIDTH - width - left)}`
 }
 
-const renderArt = (banner: WorkPackageBanner, options: BannerOptions): string => {
+const renderArt = (banner: WorkPackageBanner, listing: Listing, options: BannerOptions): string => {
   if (options.host === undefined)
     throw new KiError(
       'no host for the art scroll',
@@ -176,11 +176,15 @@ const renderArt = (banner: WorkPackageBanner, options: BannerOptions): string =>
     )
   const count = (value: number, words: string): string => `${value === 0 ? 'nothing' : value} ${words}`
   const now = localTime(options.now, options.timeZone)
-  const running = banner.hold || banner.state === 'finished' ? 0 : options.runs.length
+  // Running counts the run lines `🤖 do` lists; a run repeating a file step is listed, and so counted, as that step.
+  const running =
+    banner.hold || banner.state === 'finished'
+      ? 0
+      : listing.lines['🤖 do'].filter((entry) => entry.holder.startsWith('run/')).length
   const scroll = [
-    `${options.host.toUpperCase()}${SEPARATOR}${scrollState(banner)}`,
+    `${options.host.toUpperCase()}${SEPARATOR}${scrollState(banner, listing)}`,
     '',
-    `${count(waiting(banner), 'waiting on you')}${SEPARATOR}${count(running, 'running')}`,
+    `${count(waiting(banner, listing), 'waiting on you')}${SEPARATOR}${count(running, 'running')}`,
     `${now.weekday} ${now.date}${SEPARATOR}${now.time} ${now.zone}`
   ]
   const lines = art.trimEnd().split('\n')
@@ -214,19 +218,20 @@ const heading = (banner: WorkPackageBanner, at: string): string => {
   }
 }
 
-const countsLine = (banner: WorkPackageBanner): string | undefined => {
-  const parked = `🅿️ ${plural(banner.parked, 'query', 'queries')} parked`
+/** The counts line, each count covering every line its pile lists, the session's as well as the files'. */
+const countsLine = (banner: WorkPackageBanner, listing: Listing): string | undefined => {
+  const parked = `🅿️ ${plural(listing.parked, 'query', 'queries')} parked`
   if (banner.hold?.kind === 'paused') return `⏸️ drained · ${parked}`
   if (banner.hold) return `💤 waiting for a message · ${parked}`
   if (banner.state === 'finished') return undefined
-  const pile = piles(banner)
+  const count = (group: ItemGroup): number => listing.lines[group].length
   return [
-    `${WORDS.robot} ${pile.robotDo.length} ${WORDS.do}`,
-    `${pile.robotDefer.length} ${WORDS.defer}`,
-    `${WORDS.owner} ${pile.ownerDo.length} ${WORDS.do}`,
-    `${pile.ownerDefer.length} ${WORDS.defer}`,
-    `${WORDS.blocked} ${pile.blocked.length} ${WORDS.blockedView}`,
-    `${WORDS.parked} ${banner.parked} ${WORDS.parkedView}`,
+    `${WORDS.robot} ${count('🤖 do')} ${WORDS.do}`,
+    `${count('🤖 defer')} ${WORDS.defer}`,
+    `${WORDS.owner} ${count('👤 do')} ${WORDS.do}`,
+    `${count('👤 defer')} ${WORDS.defer}`,
+    `${WORDS.blocked} ${count('⛔')} ${WORDS.blockedView}`,
+    `${WORDS.parked} ${listing.parked} ${WORDS.parkedView}`,
     ...(banner.toAccept > 0 ? [`${WORDS.accept} ${banner.toAccept} ${WORDS.acceptView}`] : [])
   ].join(WORDS.join)
 }
@@ -298,23 +303,41 @@ const sessionHolder = (item: string): string => {
 }
 
 /**
- * One pile's lines, strictly capped: the session's own items first, then the oldest of the package's, at most three
- * in all, then one rest line counting every other, the session's included, and naming their holders.
+ * A session item's what: the part after a `do` or `defer` lead, or else after the glyph, a stuck item's trailing
+ * `stuck` left off, so `⛔ work-model stuck · …` names `work-model`.
  */
-const pileLines = (
-  glyph: string,
-  session: readonly string[],
-  items: readonly WorkPackageItem[],
-  options: BannerOptions
-): readonly string[] => {
-  const all = [
-    ...session.map((line) => ({ line, holder: sessionHolder(line) })),
-    ...items.map((item) => ({ line: fileItem(glyph, item, options), holder: item.holder }))
-  ]
-  const hidden = all.slice(PILE_CAP)
-  const holders = [...new Set(hidden.map((item) => item.holder).filter(Boolean))].join(', ')
+const sessionWhat = (item: string): string => {
+  const parts = item.split(WORDS.join)
+  const lead = parts[0] as string
+  const what = / (?:do|defer)$/.test(lead) ? (parts[1] ?? '') : lead.replace(/^\S+/u, '')
+  return item.startsWith(WORDS.blocked) ? what.replace(/\s+stuck\s*$/, '') : what
+}
+
+/** How a what is matched against a file item's name: exactly, after trimming whitespace and ignoring case. */
+const matchKey = (what: string): string => what.trim().toLowerCase()
+
+/** A listed line and its holder, named in a rest line when the cap hides it. */
+interface Entry {
+  readonly line: string
+  readonly holder: string
+}
+
+/**
+ * Every line the banner lists under each group before any cap, the session's and the files' alike, so that each count
+ * counts exactly what its pile lists, and the parked count beside the parked lines.
+ */
+interface Listing {
+  readonly lines: Readonly<Record<ItemGroup, readonly Entry[]>>
+  /** The files' parked queries and the session's own parked items. */
+  readonly parked: number
+}
+
+/** One pile's lines, strictly capped at three, then one rest line counting every other and naming their holders. */
+const capped = (glyph: string, entries: readonly Entry[]): readonly string[] => {
+  const hidden = entries.slice(PILE_CAP)
+  const holders = [...new Set(hidden.map((entry) => entry.holder).filter(Boolean))].join(', ')
   return [
-    ...all.slice(0, PILE_CAP).map((item) => item.line),
+    ...entries.slice(0, PILE_CAP).map((entry) => entry.line),
     ...(hidden.length ? [`${glyph} ${hidden.length} ${WORDS.more}${holders ? `${WORDS.join}${holders}` : ''}`] : [])
   ]
 }
@@ -352,50 +375,70 @@ export const staleAsks = (banner: WorkPackageBanner, asks: readonly string[]): r
     return reason === undefined ? [] : [`--ask ${tag} is skipped, as ${reason}`]
   })
 
-const itemLines = (banner: WorkPackageBanner, options: BannerOptions): readonly string[] => {
+/**
+ * The banner's listing: in each pile the session's own lines first, then the files', the owner's do led by the asked
+ * questions. A session line whose what names one of the package's open questions, steps or parked queries repeats
+ * that item, so it is left out, and the file item's line stands for both.
+ */
+const listingOf = (banner: WorkPackageBanner, options: BannerOptions): Listing => {
   const pile = piles(banner)
   const { asked, others } = askedFirst(pile.ownerDo, options.asks)
+  const named = new Set(
+    [...[...banner.queries, ...banner.steps].map((item) => item.what), ...banner.parkedTags]
+      .map(matchKey)
+      .filter(Boolean)
+  )
+  const session = (lines: readonly string[]): readonly Entry[] =>
+    lines
+      .filter((line) => !named.has(matchKey(sessionWhat(line))))
+      .map((line) => ({ line, holder: sessionHolder(line) }))
+  const files = (glyph: string, items: readonly WorkPackageItem[]): readonly Entry[] =>
+    items.map((item) => ({ line: fileItem(glyph, item, options), holder: item.holder }))
   const given = (group: ItemGroup) => options.items.filter((item) => groupOf(item) === group)
   const runs = options.runs.map((run) => `${WORDS.robot} ${WORDS.do}${WORDS.join}${run}`)
   const deferred = (glyph: string, owner: boolean) =>
     options.deferred
-      .filter((item) => (sessionHolder(`${glyph} ${WORDS.defer}${WORDS.join}${item}`) === WORDS.ownerHolder) === owner)
       .map((item) => `${glyph} ${WORDS.defer}${WORDS.join}${item}`)
-  const groups: Readonly<Record<ItemGroup, readonly string[]>> = {
-    '🤖 do': pileLines(WORDS.robot, [...runs, ...given('🤖 do')], pile.robotDo, options),
-    '🤖 defer': pileLines(
-      WORDS.robot,
-      [...deferred(WORDS.robot, false), ...given('🤖 defer')],
-      pile.robotDefer,
-      options
-    ),
-    '👤 do': pileLines(
-      WORDS.owner,
-      [...asked.map((item) => fileItem(WORDS.owner, item, options)), ...given('👤 do')],
-      others,
-      options
-    ),
-    '👤 defer': pileLines(
-      WORDS.owner,
-      [...deferred(WORDS.owner, true), ...given('👤 defer')],
-      pile.ownerDefer,
-      options
-    ),
-    '⛔': [
-      ...pile.blocked.map((item) => blockedItem(item, options)),
-      ...options.stuck.map((item) => `${WORDS.blocked} ${item}`),
-      ...given('⛔')
-    ],
-    '🅿️': [
-      ...(banner.parked ? [`🅿️ ${plural(banner.parked, 'query', 'queries')} in the change documents`] : []),
-      ...given('🅿️')
-    ]
+      .filter((item) => (sessionHolder(item) === WORDS.ownerHolder) === owner)
+  const parked = session(given('🅿️'))
+  return {
+    lines: {
+      '🤖 do': [...session([...runs, ...given('🤖 do')]), ...files(WORDS.robot, pile.robotDo)],
+      '🤖 defer': [
+        ...session([...deferred(WORDS.robot, false), ...given('🤖 defer')]),
+        ...files(WORDS.robot, pile.robotDefer)
+      ],
+      '👤 do': [...files(WORDS.owner, asked), ...session(given('👤 do')), ...files(WORDS.owner, others)],
+      '👤 defer': [
+        ...session([...deferred(WORDS.owner, true), ...given('👤 defer')]),
+        ...files(WORDS.owner, pile.ownerDefer)
+      ],
+      '⛔': [
+        ...pile.blocked.map((item) => ({ line: blockedItem(item, options), holder: item.holder })),
+        ...session([...options.stuck.map((item) => `${WORDS.blocked} ${item}`), ...given('⛔')])
+      ],
+      '🅿️': [
+        ...(banner.parked
+          ? [{ line: `🅿️ ${plural(banner.parked, 'query', 'queries')} in the change documents`, holder: '' }]
+          : []),
+        ...parked
+      ]
+    },
+    parked: banner.parked + parked.length
   }
+}
+
+const itemLines = (banner: WorkPackageBanner, listing: Listing, options: BannerOptions): readonly string[] => {
+  const groups = ITEM_GROUPS.flatMap((group) => {
+    const entries = listing.lines[group]
+    if (group === '⛔' || group === '🅿️') return entries.map((entry) => entry.line)
+    return capped(group.startsWith(WORDS.robot) ? WORDS.robot : WORDS.owner, entries)
+  })
   const release = banner.hold
     ? [banner.hold.kind === 'paused' ? `⏸️ ${banner.hold.release}, or \`resume\`` : '💤 a message arrives, or `resume`']
     : []
   const rest = options.items.filter((item) => groupOf(item) === undefined)
-  return [...ITEM_GROUPS.flatMap((group) => groups[group]), ...release, ...rest].map((item) => `- ${item}`)
+  return [...groups, ...release, ...rest].map((item) => `- ${item}`)
 }
 
 /** The meeting line, F8: each meeting by its id, then `· with` the others there, two or more joined by `, `. */
@@ -416,11 +459,12 @@ export const renderBanner = (banner: WorkPackageBanner, options: BannerOptions):
   if (options.headingFor !== undefined && banner.state !== 'with-worker')
     throw new KiError('--heading-for applies only while the work is With worker', 2)
   const full = options.layout === 'full'
-  const items = itemLines(banner, options)
+  const listing = listingOf(banner, options)
+  const items = itemLines(banner, listing, options)
   const blocks = [
-    full && options.art ? renderArt(banner, options) : undefined,
+    full && options.art ? renderArt(banner, listing, options) : undefined,
     heading(banner, friendly(banner.since, options, true)),
-    countsLine(banner),
+    countsLine(banner, listing),
     full ? roadmapLine(banner) : undefined,
     full ? packageLine(banner) : undefined,
     items.length ? items.join('\n') : undefined,

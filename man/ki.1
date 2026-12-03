@@ -1698,30 +1698,42 @@ holds a link that is not the whole of it or not to a change document,
 two Blocked clauses on one item, or a Defer and a Blocked clause on one
 item, gets one warning on standard error naming the file, the item and
 why; the item is read as do, as one with no clause is, and the banner
-still prints and exits 0. The counts are read from the files alone, and
-always count everything; each of the four do and defer piles lists at most three
-items, the session's own first, then the oldest, and closes with
+still prints and exits 0. Each count covers every line listed under it,
+whether read from the change documents or passed in by the session, so
+a count and its list never disagree; each of the four do and defer
+piles lists at most three items, the session's own first, then the
+oldest, and closes with
 .I "<glyph> <n> more in the change documents · <holders>"
 for the rest, the session's own included.
 .B --do
 names a run the session has running, as
 .IR "<what> · run/<name> · at <time>" ,
-listed as a
+listed and counted as a
 .I "🤖 do"
-item ahead of the steps and not counted;
+item ahead of the steps;
 .B --defer
 names work the session has deferred, as
 .IR "<what> · <holder> · <release>" ,
-listed as a defer item under its holder's glyph ahead of the files'
-and not counted, a number being refused; and
+listed and counted as a defer item under its holder's glyph ahead of
+the files', a number being refused; and
 .B --stuck
 names stuck work the session sees, as
 .IR "<what> stuck · <holder> · at <time>" ,
-listed as a
+listed and counted as a
 .B ⛔
-item after the files' blocked items and not counted, since
-.B ⛔
-counts only the Blocked clauses in the files.
+item after the files' blocked items. A passed line, these or an
+.B --item
+under a pile, whose
+.I <what>
+names one of the package's open questions, unticked steps or parked
+queries, a question by its tag and a step by its bold lead or
+.IR "<change> step <n>" ,
+compared exactly after trimming whitespace and ignoring case, repeats
+that item: it is left out, and the file's line is listed and counted
+once in its place, a near match being kept as a line of its own. The
+scroll's waiting on you counts the owner's do items listed, and on
+hold the parked ones too; running counts the run lines listed under
+.IR "🤖 do" .
 .B --ask
 names a query tag the session's reply shows; the asked tags lead the
 owner's do items in the order given, under the same cap, the oldest
@@ -1735,7 +1747,7 @@ and
 are accepted and ignored with a warning until the coordinator output
 style no longer passes them;
 .B --item
-adds a live item,
+adds a live item, counted under the pile its glyph leads,
 .B --heading-for
 the line after the heading-for glyph while the work is With worker, and
 .B --meeting
