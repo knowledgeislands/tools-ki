@@ -65,7 +65,7 @@ const change = (revised: string | undefined, questions: readonly string[], gaps 
     ].join('\n')
   )
 
-const declaration = (work: boolean): string =>
+const declaration = (work: boolean, name = 'principal', capital?: string): string =>
   [
     '[repo]',
     'backpacks = ["knowledgeislands/ki-agent-backpack"]',
@@ -75,7 +75,8 @@ const declaration = (work: boolean): string =>
     '[skills.ki-repo]',
     'repo_type = "project"',
     'primary_shape = "ki-repo-project"',
-    'repository = "https://github.com/example/principal"',
+    `repository = "https://github.com/example/${name}"`,
+    ...(capital === undefined ? [] : [`capital = "https://github.com/example/${capital}"`]),
     'repo_code = "EX"',
     '',
     ...(work ? ['[skills.ki-work]', 'adapter = "roadmap"', '', '[skills.ki-work-roadmap]', ''] : [])
@@ -128,6 +129,20 @@ const registry = (box: Sandbox, names: readonly string[]): Promise<void> =>
       ''
     ].join('\n')
   )
+
+/**
+ * A Capital's Harbour area holding one note per idea named, beside what is not an idea: its README, its own page, a
+ * hidden draft, a file that is not Markdown and a folder, whose notes are not read.
+ */
+const harbour = async (box: Sandbox, capital: string, ideas: readonly string[]): Promise<void> => {
+  for (const idea of ideas)
+    await box.project.write(`${capital}/+/_HARBOUR/${idea}.md`, markdown({ 'ki-project': 'null' }, `# ${idea}\n`))
+  await box.project.write(`${capital}/+/_HARBOUR/README.md`, '# Harbour area\n')
+  await box.project.write(`${capital}/+/_HARBOUR/_index.md`, '# Harbour\n')
+  await box.project.write(`${capital}/+/_HARBOUR/.draft.md`, '# Draft\n')
+  await box.project.write(`${capital}/+/_HARBOUR/notes.txt`, 'Not an idea.\n')
+  await box.project.write(`${capital}/+/_HARBOUR/older/three.md`, '# Three\n')
+}
 
 /**
  * A store with one package, `ex.summit`, its roster, a sub-package, meetings and a registered repository whose roadmap
@@ -184,7 +199,8 @@ const setup = async (fields: Fields = {}): Promise<Sandbox> => {
   await box.project.write('store/meetings/elsewhere/note/_index.md', markdown({ title: 'A note' }, '# Note\n'))
   await box.project.write('store/meetings/elsewhere/broken/_index.md', '---\nkey: [unclosed\n---\n')
   await box.project.write('store/meetings/elsewhere/listed/_index.md', '---\n- a list\n---\n')
-  await box.project.write('principal/.ki.toml', declaration(true))
+  await box.project.write('principal/.ki.toml', declaration(true, 'principal', 'principal'))
+  await harbour(box, 'principal', ['one-idea', 'two-idea'])
   await box.project.write(
     'principal/docs/roadmap/items/EX-001-open.md',
     record(1, ['ki-horizon: next', 'ki-status: draft'])
@@ -225,7 +241,7 @@ describe('ki work banner', () => {
         '',
         '🤖 0 do · 0 defer · 👤 4 do · 0 defer · ⛔ 0 blocked · 🅿️ 1 parked',
         '',
-        '🗺️ roadmap · 3 records · 1 open · 1 done awaiting prune · 1 idea',
+        '🗺️ roadmap · 3 records · 2 open · 1 done awaiting prune · 2 ideas',
         '',
         '📦 package · changes 3 · open 4 · held 2 · meetings 2',
         '',
@@ -264,7 +280,7 @@ describe('ki work banner', () => {
         '',
         '⏸️ drained · 🅿️ 2 queries parked',
         '',
-        '🗺️ roadmap · 3 records · 1 open · 1 done awaiting prune · 1 idea',
+        '🗺️ roadmap · 3 records · 2 open · 1 done awaiting prune · 2 ideas',
         '',
         '📦 package · changes 3 · open 0 · held 2 · meetings 2',
         '',
@@ -463,7 +479,7 @@ describe('ki work banner', () => {
         '',
         '🤖 3 do · 5 defer · 👤 6 do · 3 defer · ⛔ 0 blocked · 🅿️ 1 parked',
         '',
-        '🗺️ roadmap · 3 records · 1 open · 1 done awaiting prune · 1 idea',
+        '🗺️ roadmap · 3 records · 2 open · 1 done awaiting prune · 2 ideas',
         '',
         '📦 package · changes 5 · open 8 · held 2 · meetings 2',
         '',
@@ -541,7 +557,7 @@ describe('ki work banner', () => {
         '',
         '🤖 1 do · 0 defer · 👤 4 do · 0 defer · ⛔ 4 blocked · 🅿️ 1 parked',
         '',
-        '🗺️ roadmap · 3 records · 1 open · 1 done awaiting prune · 1 idea',
+        '🗺️ roadmap · 3 records · 2 open · 1 done awaiting prune · 2 ideas',
         '',
         '📦 package · changes 4 · open 5 · held 2 · meetings 2',
         '',
@@ -879,7 +895,7 @@ describe('ki work banner', () => {
       '',
       '### 🏁 Finished · Example summit closed at 01:00 GMT',
       '',
-      '🗺️ roadmap · 3 records · 1 open · 1 done awaiting prune · 1 idea',
+      '🗺️ roadmap · 3 records · 2 open · 1 done awaiting prune · 2 ideas',
       ''
     ])
     const unlabelled = await setup({ 'ki-state': 'finished', 'ki-label': "''" })
@@ -931,10 +947,41 @@ describe('ki work banner', () => {
       record(3, ['ki-horizon: next', 'ki-status: ready'])
     )
     expect((await banner(box, 'ex.summit --no-art')).stdout).toContain(
-      '🗺️ roadmap · 3 records · 3 open · 0 done awaiting prune · 0 ideas\n'
+      '🗺️ roadmap · 3 records · 3 open · 0 done awaiting prune · 2 ideas\n'
     )
     await box.project.write('store/work/ex/ex.summit/_index.md', entry({ 'ki-repositories': undefined }))
     expect((await banner(box, 'ex.summit --no-art')).stdout).toContain('🗺️ roadmap · none\n')
+  })
+
+  test('counts the ideas in the territory Capital’s Harbour area, never records, and triage records as open', async () => {
+    const box = await setup({ 'ki-repositories': '\n  - tmx/tmx-principal\n  - tmx/tmx-agent-backpack' })
+    await box.project.write('tmx-principal/.ki.toml', declaration(true, 'tmx-principal', 'tmx-principal'))
+    await box.project.write('tmx-principal/docs/roadmap/items/_index.md', '# Items\n')
+    await harbour(box, 'tmx-principal', ['a', 'b', 'c', 'd', 'e', 'f'])
+    await box.project.write('tmx-agent-backpack/.ki.toml', declaration(true, 'tmx-agent-backpack', 'tmx-principal'))
+    await registry(box, ['principal', 'tmx-principal', 'tmx-agent-backpack'])
+    const line = async () =>
+      (await banner(box, 'ex.summit --no-art')).stdout.split('\n').find((text) => text.startsWith('🗺️'))
+    expect(await line()).toBe('🗺️ roadmap · 0 records · 0 open · 0 done awaiting prune · 6 ideas')
+    await box.project.write('tmx-agent-backpack/docs/roadmap/items/EX-001-triage.md', record(1, ['ki-status: triage']))
+    await box.project.write(
+      'store/work/ex/ex.summit/_index.md',
+      entry({ 'ki-repositories': '\n  - tmx/tmx-agent-backpack' })
+    )
+    expect(await line()).toBe('🗺️ roadmap · 1 record · 1 open · 0 done awaiting prune · 6 ideas')
+    await registry(box, ['principal', 'tmx-agent-backpack'])
+    expect(await line()).toBe('🗺️ roadmap · 1 record · 1 open · 0 done awaiting prune · 0 ideas')
+    await harbour(box, 'tmx-principal', [])
+    await box.project.write('tmx-principal/+/_HARBOUR/only.md', '# Only\n')
+    await registry(box, ['principal', 'tmx-principal', 'tmx-agent-backpack'])
+    expect(await line()).toBe('🗺️ roadmap · 1 record · 1 open · 0 done awaiting prune · 7 ideas')
+    await box.project.write('tmx-agent-backpack/.ki.toml', declaration(true, 'tmx-agent-backpack', 'other-capital'))
+    expect(await line()).toBe('🗺️ roadmap · 1 record · 1 open · 0 done awaiting prune · 0 ideas')
+    await box.project.write(
+      'tmx-agent-backpack/.ki.toml',
+      declaration(true, 'tmx-agent-backpack', 'tmx-agent-backpack')
+    )
+    expect(await line()).toBe('🗺️ roadmap · 1 record · 1 open · 0 done awaiting prune · 0 ideas')
   })
 
   test('finds the package and its store from the working directory when none is named', async () => {

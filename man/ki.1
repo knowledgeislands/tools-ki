@@ -1631,6 +1631,20 @@ its change documents, oldest first, the open meetings it sits in, the
 seat's role glyph and actor name from the store's roster, and the
 roadmap records of each repository the package names, through the
 local registry.
+The roadmap line,
+.IR "🗺️ roadmap · <n> records · <n> open · <n> done awaiting prune · <n> ideas" ,
+counts those records, the done and cancelled ones as awaiting prune and
+every other one, triage included, as open; ideas counts the idea notes
+waiting in the territory's ideation, the Markdown notes directly in the
+.I +/_HARBOUR/
+folder of each Capital those repositories declare in
+.BR "[skills.ki-repo] capital" ,
+its README and any note leading with
+.I _
+or
+.I .\&
+left out and its folders not read, never records. A Capital with no
+local checkout or no Harbour area adds no ideas.
 The counts line gives the agents' do and defer under one
 .B 🤖
 and the owner's under one

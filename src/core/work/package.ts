@@ -5,6 +5,7 @@ import { KiError } from '../errors.ts'
 import type { LocalRegistryEntry } from '../storage/local-registry.ts'
 import { readWorkItemInventoryIfPresent, type WorkItem, workItemLane } from './items.ts'
 import { readDeclaredPlanningSource } from './planning.ts'
+import { capitalRoot } from './registry.ts'
 import { type WorkState, workStates } from './status.ts'
 import { directories, frontMatter, PACKAGE_ENTRY, STORE_WORK } from './store.ts'
 
@@ -126,8 +127,11 @@ export interface WorkPackageItem {
 
 export interface WorkPackageRoadmap {
   readonly records: number
+  /** Every record neither done nor cancelled, `triage` included. */
   readonly open: number
+  /** The done and cancelled records, awaiting prune. */
   readonly done: number
+  /** The idea notes waiting in the territory's ideation, the Capital's `+/_HARBOUR/`, never records. */
   readonly ideas: number
 }
 
@@ -625,24 +629,31 @@ const seat = async (
   return { glyph, name: (await rosterName(store, actor)) ?? null, actor }
 }
 
-/** The records of the package's repositories, each found in the local registry by its name, or null where none has a roadmap. */
-const roadmapRecords = async (
+/** The package's repositories, each found in the local registry by its name, refusing a name the registry lacks. */
+const packageRepositories = (
   entry: MarkdownFile,
   registry: readonly LocalRegistryEntry[]
-): Promise<readonly WorkItem[] | null> => {
+): readonly LocalRegistryEntry[] => {
   const named = entry.fields['ki-repositories'] ?? []
   if (!Array.isArray(named) || named.some((value) => typeof value !== 'string'))
     throw missing(entry.path, 'ki-repositories', 'must be a list of <territory folder>/<repository> names')
+  return (named as string[]).map((name) => {
+    const key = name.split('/').at(-1) as string
+    const repository = registry.find((candidate) => candidate.key === key)
+    if (!repository)
+      throw new KiError(
+        `${entry.path}: ki-repositories names ${name}, which is not in the local registry`,
+        1,
+        `register its checkout with ki registry add --repo <path>`
+      )
+    return repository
+  })
+}
+
+/** The records of the package's repositories, or null where none has a roadmap. */
+const roadmapRecords = async (repositories: readonly LocalRegistryEntry[]): Promise<readonly WorkItem[] | null> => {
   const counts = await Promise.all(
-    (named as string[]).map(async (name) => {
-      const key = name.split('/').at(-1) as string
-      const repository = registry.find((candidate) => candidate.key === key)
-      if (!repository)
-        throw new KiError(
-          `${entry.path}: ki-repositories names ${name}, which is not in the local registry`,
-          1,
-          `register its checkout with ki registry add --repo <path>`
-        )
+    repositories.map(async (repository) => {
       const planning = await readDeclaredPlanningSource(join(repository.path, REPOSITORY_DECLARATION_FILE))
       if (planning === undefined) return undefined
       const inventory = await readWorkItemInventoryIfPresent(repository.path, planning)
@@ -654,12 +665,35 @@ const roadmapRecords = async (
   return counts.every((list) => list === undefined) ? null : counts.flatMap((list) => list ?? [])
 }
 
-const roadmapCounts = (items: readonly WorkItem[] | null): WorkPackageRoadmap | null => {
+/** A territory's ideation in its Capital: the Harbour area, one Markdown note per idea (IDEAS-HOME a). */
+const HARBOUR = join('+', '_HARBOUR')
+/** A Harbour file that is the area's own page, not an idea: its README, or any name leading with `_` or `.`. */
+const AREA_PAGE = /^(?:readme\.md$|[_.])/i
+
+/** The idea notes directly in a Capital's Harbour area; a missing area holds none, and a folder inside it is not read. */
+const harbourIdeas = async (capital: string): Promise<number> =>
+  (await readdir(join(capital, HARBOUR), { withFileTypes: true }).catch(() => [])).filter(
+    (file) => file.isFile() && file.name.endsWith('.md') && !AREA_PAGE.test(file.name)
+  ).length
+
+/**
+ * The ideas waiting in the territory's ideation: the idea notes in the Harbour area of each distinct Capital the
+ * package's repositories declare, never records. A repository whose Capital has no local checkout adds none.
+ */
+const territoryIdeas = async (repositories: readonly LocalRegistryEntry[], stateDirectory: string): Promise<number> => {
+  const roots = await Promise.all(repositories.map((repository) => capitalRoot(repository.path, stateDirectory)))
+  const capitals = [...new Set(roots.filter((root): root is string => typeof root === 'string'))]
+  return (await Promise.all(capitals.map(harbourIdeas))).reduce((total, count) => total + count, 0)
+}
+
+/**
+ * The roadmap line's counts: every record, the done and cancelled ones awaiting prune, every other record open,
+ * `triage` included, and the territory's waiting ideas.
+ */
+const roadmapCounts = (items: readonly WorkItem[] | null, ideas: number): WorkPackageRoadmap | null => {
   if (items === null) return null
-  const lane = (lanes: readonly string[]) => items.filter((item) => lanes.includes(workItemLane(item))).length
-  const done = lane(['done', 'cancelled'])
-  const ideas = lane(['triage'])
-  return { records: items.length, open: items.length - done - ideas, done, ideas }
+  const done = items.filter((item) => ['done', 'cancelled'].includes(workItemLane(item))).length
+  return { records: items.length, open: items.length - done, done, ideas }
 }
 
 const holdOf = (entry: MarkdownFile, state: WorkState): WorkPackageHold | null => {
@@ -701,7 +735,8 @@ const oldestFirst = (left: WorkPackageItem, right: WorkPackageItem): number =>
 export const readWorkPackageBanner = async (
   store: string,
   folder: string,
-  registry: readonly LocalRegistryEntry[]
+  registry: readonly LocalRegistryEntry[],
+  stateDirectory: string
 ): Promise<WorkPackageBanner> => {
   const entry = (await readMarkdown(join(folder, PACKAGE_ENTRY))) as MarkdownFile
   const id = textField(entry, 'ki-id')
@@ -724,7 +759,8 @@ export const readWorkPackageBanner = async (
     resolved.warning === undefined ? [] : [resolved.warning]
   )
   const parked = items.reduce((total, document) => total + document.parked, 0)
-  const records = await roadmapRecords(entry, registry)
+  const repositories = packageRepositories(entry, registry)
+  const records = await roadmapRecords(repositories)
   const held = section(entry.body, /^## Held\s*$/, 2).filter((line) => line.startsWith('- ')).length
   const label = entry.fields['ki-label']
   return {
@@ -746,7 +782,7 @@ export const readWorkPackageBanner = async (
     changes: documents.length,
     held,
     meetings: await openMeetings(store, id, actorIds(entry.fields['ki-workers'])),
-    roadmap: roadmapCounts(records),
+    roadmap: roadmapCounts(records, await territoryIdeas(repositories, stateDirectory)),
     toAccept: recordsToAccept(entry, records),
     warnings
   }

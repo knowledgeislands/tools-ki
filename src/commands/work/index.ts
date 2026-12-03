@@ -423,7 +423,12 @@ export const createWorkCommand = (context: KiContext): Command => {
                 )
                 return { store: root, folder: await locateWorkPackage(root, id) }
               })()
-        const banner = await readWorkPackageBanner(store, folder, await requiredLocalRegistry(context.paths.state))
+        const banner = await readWorkPackageBanner(
+          store,
+          folder,
+          await requiredLocalRegistry(context.paths.state),
+          context.paths.state
+        )
         const host = options.host ?? configuration.rig
         const timeZone = context.environment['TZ'] || undefined
         for (const warning of [...banner.warnings, ...staleAsks(banner, options.ask)])
