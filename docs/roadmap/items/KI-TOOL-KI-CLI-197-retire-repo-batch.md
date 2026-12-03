@@ -10,7 +10,7 @@ ki-blocks: []
 ki-blocked-by: []
 ki-baseline-ref: null
 ki-created-at: 2026-11-29T02:08:00Z
-ki-updated-at: 2026-11-29T02:08:00Z
+ki-updated-at: 2026-12-03T03:10:00Z
 ---
 
 # KI-TOOL-KI-CLI-197: Retire repo batch
@@ -37,3 +37,5 @@ At Tools veneer's step 11, after the same check on terra and a word with the own
 ## Discussion
 
 Planning settles where the scaffold `+/_BATCHES/README.md` files come from, since nothing in tools-ki's `src/` outside `src/core/batch/` names the folder at d8ee2f3a, and so who removes them. Captured as triage for Kris to adopt or cancel.
+
+ki.guilds closed its Skills-refresh proposals (20) on 3 December 2026 and passed BATCH-RETIRE to ki.tools, through Loreward, as dropping `src/core/batch/`. This record carries it. Each territory's summit removes its own leftover `+/_BATCHES/` folders.
