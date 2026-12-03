@@ -2,6 +2,7 @@ import art from '../../assets/banner-art.txt' with { type: 'text' }
 import { KiError } from '../../core/errors.ts'
 import type {
   WorkPackageBanner,
+  WorkPackageBlock,
   WorkPackageItem,
   WorkPackageMeeting,
   WorkPackageRelease
@@ -37,7 +38,7 @@ const WORDS = {
   more: 'more in the change documents'
 } as const
 
-/** The most items a pile lists before its rest line; the counts line always counts them all. */
+/** The most items each do or defer pile lists before its rest line; the counts line always counts them all. */
 const PILE_CAP = 3
 
 export interface BannerOptions {
@@ -48,7 +49,8 @@ export interface BannerOptions {
   readonly runs: readonly string[]
   /** Work the session has deferred, each `<what> · <holder> · <release>`, listed under its holder but not counted. */
   readonly deferred: readonly string[]
-  readonly blocked: number
+  /** Stuck work the session sees, each `<what> stuck · <holder> · at <time>`, listed under `⛔` but not counted. */
+  readonly stuck: readonly string[]
   /** The query tags the session's reply shows, which lead the `👤 do` pile in this order; a stale one is skipped. */
   readonly asks: readonly string[]
   /** Live items from the session, each `<glyph> do · <what> · <holder> · at <time>` or the like. */
@@ -117,18 +119,30 @@ interface Piles {
   readonly robotDefer: readonly WorkPackageItem[]
   readonly ownerDo: readonly WorkPackageItem[]
   readonly ownerDefer: readonly WorkPackageItem[]
+  /** Every item carrying a Blocked clause, whoever holds it, the longest blocked first. */
+  readonly blocked: readonly (WorkPackageItem & { readonly blocked: WorkPackageBlock })[]
 }
 
-/** The package's open questions and steps by holder, the owner's or an agent's, and by do or defer. */
+const isBlocked = (item: WorkPackageItem): item is WorkPackageItem & { readonly blocked: WorkPackageBlock } =>
+  item.blocked !== null
+
+/**
+ * The package's open questions and steps: the blocked ones in their own pile, never do or defer, and the rest by
+ * holder, the owner's or an agent's, and by do or defer.
+ */
 const piles = (banner: WorkPackageBanner): Piles => {
   const items = [...banner.queries, ...banner.steps]
-  const owner = items.filter((item) => item.holder === WORDS.ownerHolder)
-  const robot = items.filter((item) => item.holder !== WORDS.ownerHolder)
+  const moving = items.filter((item) => !isBlocked(item))
+  const owner = moving.filter((item) => item.holder === WORDS.ownerHolder)
+  const robot = moving.filter((item) => item.holder !== WORDS.ownerHolder)
   return {
     robotDo: robot.filter((item) => item.release === null),
     robotDefer: robot.filter((item) => item.release !== null),
     ownerDo: owner.filter((item) => item.release === null),
-    ownerDefer: owner.filter((item) => item.release !== null)
+    ownerDefer: owner.filter((item) => item.release !== null),
+    blocked: items
+      .filter(isBlocked)
+      .sort((left, right) => Date.parse(left.blocked.since) - Date.parse(right.blocked.since))
   }
 }
 
@@ -200,7 +214,7 @@ const heading = (banner: WorkPackageBanner, at: string): string => {
   }
 }
 
-const countsLine = (banner: WorkPackageBanner, options: BannerOptions): string | undefined => {
+const countsLine = (banner: WorkPackageBanner): string | undefined => {
   const parked = `🅿️ ${plural(banner.parked, 'query', 'queries')} parked`
   if (banner.hold?.kind === 'paused') return `⏸️ drained · ${parked}`
   if (banner.hold) return `💤 waiting for a message · ${parked}`
@@ -211,7 +225,7 @@ const countsLine = (banner: WorkPackageBanner, options: BannerOptions): string |
     `${pile.robotDefer.length} ${WORDS.defer}`,
     `${WORDS.owner} ${pile.ownerDo.length} ${WORDS.do}`,
     `${pile.ownerDefer.length} ${WORDS.defer}`,
-    `${WORDS.blocked} ${options.blocked} ${WORDS.blockedView}`,
+    `${WORDS.blocked} ${pile.blocked.length} ${WORDS.blockedView}`,
     `${WORDS.parked} ${banner.parked} ${WORDS.parkedView}`,
     ...(banner.toAccept > 0 ? [`${WORDS.accept} ${banner.toAccept} ${WORDS.acceptView}`] : [])
   ].join(WORDS.join)
@@ -242,6 +256,21 @@ const releaseText = (release: WorkPackageRelease, options: BannerOptions): strin
   const change = release.package === null ? release.after : `${release.package} ${release.after}`
   return `${WORDS.after} ${change}${release.step === null ? '' : ` ${WORDS.step} ${release.step}`}`
 }
+
+/**
+ * A blocked item's `since` in local time: the time alone today, else `2 December 16:30`, or the day alone, as
+ * `2 December`, where the clause gives no time.
+ */
+const sinceText = (block: WorkPackageBlock, options: BannerOptions): string => {
+  const moment = localTime(new Date(block.since), block.time ? options.timeZone : 'UTC')
+  const day = moment.date.replace(/ \d+$/, '')
+  if (!block.time) return day
+  return moment.day === localTime(options.now, options.timeZone).day ? moment.time : `${day} ${moment.time}`
+}
+
+/** A blocked item from the package's files, `⛔ <what> · <holder> · at <since>`, its holder and `since` its clause's. */
+const blockedItem = (item: WorkPackageItem & { readonly blocked: WorkPackageBlock }, options: BannerOptions): string =>
+  [`${WORDS.blocked} ${item.what}`, item.holder, `${WORDS.at} ${sinceText(item.blocked, options)}`].join(WORDS.join)
 
 /** An item from the package's files: `<glyph> do · <what> · <holder> · at <time>`, or `<glyph> defer` and its release. */
 const fileItem = (glyph: string, item: WorkPackageItem, options: BannerOptions): string =>
@@ -299,10 +328,14 @@ const askedFirst = (
   return { asked, others: ownerDo.filter((item) => !asked.includes(item)) }
 }
 
-/** Why an asked tag is stale, naming no open question or a parked or deferred one; undefined when it is open with the owner. */
+/**
+ * Why an asked tag is stale, naming no open question or a parked, deferred or blocked one; undefined when it is open
+ * with the owner to do.
+ */
 const staleReason = (banner: WorkPackageBanner, tag: string): string | undefined => {
   const questions = banner.queries.filter((candidate) => candidate.what === tag)
-  if (questions.some((question) => question.release === null)) return undefined
+  if (questions.some((question) => question.release === null && question.blocked === null)) return undefined
+  if (questions.some(isBlocked)) return `its question in ${banner.id} is blocked`
   if (questions.length) return `its question in ${banner.id} is deferred`
   return banner.parkedTags.includes(tag)
     ? `its question in ${banner.id} is parked`
@@ -348,7 +381,11 @@ const itemLines = (banner: WorkPackageBanner, options: BannerOptions): readonly 
       pile.ownerDefer,
       options
     ),
-    '⛔': given('⛔'),
+    '⛔': [
+      ...pile.blocked.map((item) => blockedItem(item, options)),
+      ...options.stuck.map((item) => `${WORDS.blocked} ${item}`),
+      ...given('⛔')
+    ],
     '🅿️': [
       ...(banner.parked ? [`🅿️ ${plural(banner.parked, 'query', 'queries')} in the change documents`] : []),
       ...given('🅿️')
@@ -383,7 +420,7 @@ export const renderBanner = (banner: WorkPackageBanner, options: BannerOptions):
   const blocks = [
     full && options.art ? renderArt(banner, options) : undefined,
     heading(banner, friendly(banner.since, options, true)),
-    countsLine(banner, options),
+    countsLine(banner),
     full ? roadmapLine(banner) : undefined,
     full ? packageLine(banner) : undefined,
     items.length ? items.join('\n') : undefined,

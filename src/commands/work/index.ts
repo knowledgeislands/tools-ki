@@ -207,6 +207,17 @@ const collectDeferred = (value: string, previous: readonly string[] = []): reado
   return [...previous, value]
 }
 
+/** Stuck work the session sees, `<what> stuck · <holder> · at <time>`, as its `⛔` item reads after the glyph. */
+const STUCK_ITEM = /^\S.*?\bstuck · (?:owner|run\/[a-z0-9-]+|[A-Z][A-Za-z-]*) · at \S.*$/
+
+const collectStuck = (value: string, previous: readonly string[] = []): readonly string[] => {
+  if (!STUCK_ITEM.test(value))
+    throw grammarError(
+      `--stuck takes <what> stuck · <holder> · at <time>, as "work-model stuck · run/work-model · at 23:20", not ${value}`
+    )
+  return [...previous, value]
+}
+
 const collectRun = (value: string, previous: readonly string[] = []): readonly string[] => {
   if (!RUN_ITEM.test(value))
     throw grammarError(
@@ -226,7 +237,9 @@ interface BannerCommandOptions {
   readonly running?: number
   /** The retired queued count, accepted and ignored until the output style no longer passes it. */
   readonly queued?: number
-  readonly blocked: number
+  /** The retired blocked count, accepted and ignored now that `⛔` is counted from the files' Blocked clauses. */
+  readonly blocked?: number
+  readonly stuck: readonly string[]
   readonly ask: readonly string[]
   readonly item: readonly string[]
   readonly headingFor?: string
@@ -354,7 +367,13 @@ export const createWorkCommand = (context: KiContext): Command => {
       )
       .addOption(new Option('--running <n>').argParser(liveCount).hideHelp())
       .addOption(new Option('--queued <n>').argParser(liveCount).hideHelp())
-      .option('--blocked <n>', 'items the session has stuck or blocked', liveCount, 0)
+      .addOption(new Option('--blocked <n>').argParser(liveCount).hideHelp())
+      .option(
+        '--stuck <item>',
+        "stuck work the session sees, <what> stuck · <holder> · at <time>, listed as a ⛔ item after the files' blocked items and not counted (repeatable)",
+        collectStuck,
+        []
+      )
       .option(
         '--ask <tag>',
         "a query tag the session's reply shows, listed first among the owner's do items, in the order given; a stale tag is skipped with a warning (repeatable)",
@@ -387,6 +406,10 @@ export const createWorkCommand = (context: KiContext): Command => {
           context.stderr.write(
             'ki: warning: --queued is retired and ignored, as queued is no longer a view; leave it out\n'
           )
+        if (options.blocked !== undefined)
+          context.stderr.write(
+            'ki: warning: --blocked is retired and ignored, as ⛔ is counted from the Blocked clauses in the change documents; pass stuck work as --stuck "<what> stuck · <holder> · at <time>"\n'
+          )
         const configuration = await readCairnConfiguration(xdgConfigHome(context.environment), context.homeDirectory)
         const { store, folder } =
           id === undefined
@@ -410,7 +433,7 @@ export const createWorkCommand = (context: KiContext): Command => {
             art: options.art,
             runs: options.do,
             deferred: options.defer,
-            blocked: options.blocked,
+            stuck: options.stuck,
             asks: options.ask,
             items: options.item,
             meetings: await readSessionMeetings(store, options.meeting, banner.actor),

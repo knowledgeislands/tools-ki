@@ -1,4 +1,4 @@
-.TH KI 1 "2026-11-25" "Knowledge Islands" "User Commands"
+.TH KI 1 "2026-12-03" "Knowledge Islands" "User Commands"
 .SH NAME
 \&
 .PP
@@ -334,7 +334,7 @@ Show the Cairn store's work packages naming a repository, by view, read-only.
 .B ki work base [--repo <dir>] [--store <dir>] [--format text|json]
 Flag store change documents whose ki-inputs moved past their version refs.
 .TP
-.B ki work banner [<package>] [--store <dir>] [--full|--short] [--no-art] [--do <run>]... [--defer <item>]... [--blocked <n>] [--ask <tag>]... [--item <line>]... [--heading-for <line>] [--meeting <id>]... [--host <name>]
+.B ki work banner [<package>] [--store <dir>] [--full|--short] [--no-art] [--do <run>]... [--defer <item>]... [--stuck <item>]... [--ask <tag>]... [--item <line>]... [--heading-for <line>] [--meeting <id>]... [--host <name>]
 Print a work package's closing banner from the Cairn store.
 .SS Estate convergence
 \&
@@ -1603,7 +1603,7 @@ and reason, each input with its verdict, files and reason, and the closed
 documents. The command exits 0 when every checked document is current and
 1 when any is moved or unknown.
 .TP
-.B ki work banner [<package>] [--store <dir>] [--full|--short] [--no-art] [--do <run>]... [--defer <item>]... [--blocked <n>] [--ask <tag>]... [--item <line>]... [--heading-for <line>] [--meeting <id>]... [--host <name>]
+.B ki work banner [<package>] [--store <dir>] [--full|--short] [--no-art] [--do <run>]... [--defer <item>]... [--stuck <item>]... [--ask <tag>]... [--item <line>]... [--heading-for <line>] [--meeting <id>]... [--host <name>]
 Print a work package's closing banner, read-only, exactly as the
 .B ki-coordination
 standard lays it out: the Knowledge Islands art with its scroll, the
@@ -1651,7 +1651,24 @@ which makes it the holder's defer:
 .I owner
 for the owner,
 .I run/<name>
-or an actor's name for an agent. Each item reads
+or an actor's name for an agent. An open question or unticked step that
+cannot move ends instead with a Blocked clause,
+.IR "**Blocked:** <holder> · since <YYYY-MM-DD>[ <HH:MM> UTC] · on <what blocks it>" ,
+where
+.I on
+is plain text, inline code, bare URLs and autolinks counting as plain
+text, or
+.I "[<change title> (<n>)](<path>)[ step <k>]"
+as the whole of it; such an item counts under
+.B ⛔
+whoever holds it, never as do or defer, and is listed, the longest
+blocked first, as
+.IR "⛔ <what> · <holder> · at <since>" ,
+the holder and
+.I since
+the clause's, in local time, as
+.I "at 2 December 16:30"
+or the time alone today. Each item reads
 .I "<glyph> do · <what> · <holder> · at <time>"
 or
 .IR "<glyph> defer · <what> · <holder> · <release>" ,
@@ -1660,8 +1677,12 @@ the release in local time, as
 or
 .IR "after <change title> (<n>)" ,
 the package's id first where the change is another package's. A Defer
-clause with a date that is no date, or a link to no work package, is
-refused. The counts are read from the files alone, and always count
+or Blocked clause with a date or time that is none, or a link to no work
+package, is refused, as are a Blocked clause whose
+.I on
+holds a link that is not the whole of it or not to a change document,
+two Blocked clauses on one item, and an item carrying both a Defer and
+a Blocked clause. The counts are read from the files alone, and always count
 everything; each of the four do and defer piles lists at most three
 items, the session's own first, then the oldest, and closes with
 .I "<glyph> <n> more in the change documents · <holders>"
@@ -1677,17 +1698,24 @@ names work the session has deferred, as
 .IR "<what> · <holder> · <release>" ,
 listed as a defer item under its holder's glyph ahead of the files'
 and not counted, a number being refused; and
-.B --blocked
-counts its stuck or blocked items, 0 where not given.
+.B --stuck
+names stuck work the session sees, as
+.IR "<what> stuck · <holder> · at <time>" ,
+listed as a
+.B ⛔
+item after the files' blocked items and not counted, since
+.B ⛔
+counts only the Blocked clauses in the files.
 .B --ask
 names a query tag the session's reply shows; the asked tags lead the
 owner's do items in the order given, under the same cap, the oldest
 open questions filling any place left; a stale tag, one naming no open
-question or a parked or deferred one, is skipped with one warning naming
-the tag and why, so the banner never fails over it. The retired
-.B --running
-and
+question or a parked, deferred or blocked one, is skipped with one
+warning naming the tag and why, so the banner never fails over it. The retired
+.BR --running ,
 .B --queued
+and
+.B --blocked
 are accepted and ignored with a warning until the coordinator output
 style no longer passes them;
 .B --item

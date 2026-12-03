@@ -492,6 +492,140 @@ describe('ki work banner', () => {
     )
   })
 
+  test('counts and lists the items carrying a Blocked clause under ⛔, never do or defer, each at its since', async () => {
+    const box = await setup()
+    await box.project.write(
+      'store/work/ex/ex.summit/30-gamma.change.md',
+      markdown(
+        { 'ki-document-type': 'change@e11cee07f', 'ki-revised': '2026-11-19T02:00:00Z' },
+        [
+          '# Gamma',
+          '',
+          '## 5. Steps',
+          '',
+          "1. [ ] **Wait for rumdl** with its fix. **Blocked:** Gilder · since 2026-11-18 16:30 UTC · on rumdl's 0.3.5 release",
+          '2. [ ] **Ship it** **Blocked:** run/review · since 2026-11-19 02:15 UTC · on [Alpha (10)](10-alpha.change.md) step 2',
+          '3. [ ] **Long wait**',
+          '   **Blocked:** Ward · since 2026-11-10 · on `[not](a-link)` and <https://example.com>,',
+          '   still waiting.',
+          '4. [ ] **Not blocked** yet. **Blocked:** Ward · since 2026-11-18.',
+          '',
+          '## 7. Open',
+          '',
+          '### 7.1 Questions',
+          '',
+          '#### HELD-HEAD: a heading question blocked',
+          '',
+          '- **Query.** Which?',
+          '',
+          'Benefit: low. **Blocked:** owner · since 2026-11-17 · on [Sub (10)](sub/10-sub.change.md)',
+          ''
+        ].join('\n')
+      )
+    )
+    const result = await box.run(
+      ['ki', 'work', 'banner', 'ex.summit', '--no-art', '--stuck', 'work-model stuck · run/work-model · at 03:20'],
+      { now }
+    )
+    expect(result.stderr).toBe('')
+    expect(result.stdout).toBe(
+      [
+        '### 🤖 With worker · at 01:00 GMT',
+        '',
+        '🤖 1 do · 0 defer · 👤 4 do · 0 defer · ⛔ 4 blocked · 🅿️ 1 parked',
+        '',
+        '🗺️ roadmap · 3 records · 1 open · 1 done awaiting prune · 1 idea',
+        '',
+        '📦 package · changes 4 · open 5 · held 2 · meetings 2',
+        '',
+        '- 🤖 do · Not blocked · Ward · at 02:00',
+        '- 👤 do · SUB-Q · owner · at Tuesday 17 November 10:00',
+        '- 👤 do · ALPHA-ONE · owner · at yesterday 22:00',
+        '- 👤 do · MENTION-TAG · owner · at yesterday 22:00',
+        '- 👤 1 more in the change documents · owner',
+        '- ⛔ Long wait · Ward · at 10 November',
+        '- ⛔ HELD-HEAD · owner · at 17 November',
+        '- ⛔ Wait for rumdl · Gilder · at 18 November 16:30',
+        '- ⛔ Ship it · run/review · at 02:15',
+        '- ⛔ work-model stuck · run/work-model · at 03:20',
+        '- 🅿️ 1 query in the change documents',
+        '',
+        'Ward (🏛️ 🔑 ex.summit)',
+        ''
+      ].join('\n')
+    )
+    const unsaid = await box.run(['ki', 'work', 'banner', 'ex.summit', '--short', '--stuck', 'x · run/x · at 03:00'], {
+      now
+    })
+    expect(unsaid.exitCode).toBe(2)
+    expect(unsaid.stderr).toContain('--stuck takes <what> stuck · <holder> · at <time>')
+    const asked = await banner(box, 'ex.summit --short --ask HELD-HEAD')
+    expect(asked.stderr).toBe('ki: warning: --ask HELD-HEAD is skipped, as its question in ex.summit is blocked\n')
+    box.setEnv({ TZ: 'America/New_York' })
+    expect((await banner(box, 'ex.summit --short')).stdout).toContain(
+      '- ⛔ Long wait · Ward · at 10 November\n- ⛔ HELD-HEAD · owner · at 17 November\n- ⛔ Wait for rumdl · Gilder · at 11:30\n- ⛔ Ship it · run/review · at 21:15\n'
+    )
+  })
+
+  test.each([
+    ['a day the month lacks', 'since 2026-02-30 · on a release', 'Blocked is not a date: 2026-02-30'],
+    [
+      'an hour the day lacks',
+      'since 2026-12-02 24:00 UTC · on a release',
+      'Blocked is not a date: 2026-12-02 24:00 UTC'
+    ],
+    [
+      'a link in no package',
+      'since 2026-11-18 · on [Away (1)](../other/1-away.change.md)',
+      'Blocked links to ../other/1-away.change.md, which is in no work package'
+    ],
+    [
+      'a link only part of its on',
+      'since 2026-11-18 · on waiting for [Alpha (10)](10-alpha.change.md)',
+      'Blocked holds a link that is not the whole of its on, or not to a change document: waiting for [Alpha (10)]'
+    ],
+    [
+      'a link to no change document',
+      'since 2026-11-18 · on [Notes](notes/plain.md)',
+      'Blocked holds a link that is not the whole of its on, or not to a change document: [Notes](notes/plain.md)'
+    ],
+    [
+      'a second Blocked clause',
+      'since 2026-11-18 · on one **Blocked:** Ferris · since 2026-11-19 · on two',
+      'Blocked is given twice on one item'
+    ],
+    [
+      'a Defer clause after it',
+      'since 2026-11-18 · on a release **Defer:** Ferris · until 2026-12-04',
+      'Blocked stands beside a Defer clause; an item carries one or the other, never both'
+    ]
+  ])('refuses a Blocked clause with %s, naming the file', async (_case, clause, message) => {
+    const box = await setup()
+    await box.project.write(
+      'store/work/ex/ex.summit/20-beta.change.md',
+      markdown(
+        { 'ki-document-type': 'change@e11cee07f', 'ki-revised': '2026-11-19T00:30:00Z' },
+        `# Beta\n\n## 4. Steps\n\n1. [ ] **Build it.** **Blocked:** Ferris · ${clause}\n`
+      )
+    )
+    const result = await banner(box, 'ex.summit --short')
+    expect(result.exitCode).toBe(1)
+    expect(result.stderr).toContain(`20-beta.change.md: ${message}`)
+  })
+
+  test('refuses a Defer clause standing before a Blocked clause on one question, naming the file', async () => {
+    const box = await setup()
+    await box.project.write(
+      'store/work/ex/ex.summit/10-alpha.change.md',
+      change('2026-11-18T22:00:00Z', [
+        '**BOTH:** which? **Defer:** owner · until 2026-12-04 **Blocked:** owner · since 2026-11-18 · on a release'
+      ])
+    )
+    const result = await banner(box, 'ex.summit --short')
+    expect(result.exitCode).toBe(1)
+    expect(result.stderr).toContain('10-alpha.change.md: Blocked stands beside a Defer clause')
+  })
+
   test('names a step’s worker by its actor id or as worker where the roster names none, and drops steps on hold', async () => {
     const box = await setup({ 'ki-workers': '\n  - id: actor:nobody\n    role: governor' })
     await box.project.write(
@@ -589,8 +723,8 @@ describe('ki work banner', () => {
         'review · Ferris · until 4 December',
         '--defer',
         'LATER · owner · after Beta (20)',
-        '--blocked',
-        '1',
+        '--stuck',
+        'work-model stuck · run/work-model · at 03:25',
         '--item',
         '🪟 until 08:00 · stop wake',
         '--item',
@@ -619,7 +753,7 @@ describe('ki work banner', () => {
       [
         '### 🤖 With worker · at 01:00 GMT',
         '',
-        '🤖 0 do · 0 defer · 👤 4 do · 0 defer · ⛔ 1 blocked · 🅿️ 1 parked',
+        '🤖 0 do · 0 defer · 👤 4 do · 0 defer · ⛔ 0 blocked · 🅿️ 1 parked',
         '',
         '- 🤖 do · work-model · run/work-model · at 03:20',
         '- 🤖 do · review · run/review · at 03:30',
@@ -631,6 +765,7 @@ describe('ki work banner', () => {
         '- 👤 2 more in the change documents · owner',
         '- 👤 defer · LATER · owner · after Beta (20)',
         '- 👤 defer · SOONER · owner · until 3 December',
+        '- ⛔ work-model stuck · run/work-model · at 03:25',
         '- ⛔ package commit · repo/ki-cairn-store · at 02:40',
         '- 🅿️ 1 query in the change documents',
         '- 🅿️ a tangent · owner · at 01:10',
@@ -835,6 +970,7 @@ describe('ki work banner', () => {
   test.each([
     ['ex.summit --short --blocked two', 'a live count must be a whole number, zero or more, not two', 2],
     ['ex.summit --short --defer 1', '--defer takes <what> · <holder> · <release>, as', 2],
+    ['ex.summit --short --stuck 1', '--stuck takes <what> stuck · <holder> · at <time>, as', 2],
     ['ex.summit --short --do two', 'a run must read <what> · run/<name> · at <time>', 2],
     ['ex.summit --short --full', "option '--full' cannot be used with option '--short'", 2],
     ['ex.summit --short --heading-for x', '', 0],
@@ -938,22 +1074,25 @@ describe('ki work banner', () => {
     )
   })
 
-  test('accepts and ignores the retired --running and --queued, each with a warning naming the new form', async () => {
+  test('accepts and ignores the retired --running, --queued and --blocked, each with a warning naming the new form', async () => {
     const box = await setup()
-    const result = await banner(box, 'ex.summit --short --running 2 --queued 3')
+    const result = await banner(box, 'ex.summit --short --running 2 --queued 3 --blocked 4')
     expect(result.exitCode).toBe(0)
     expect(result.stderr).toBe(
       [
         'ki: warning: --running is retired and ignored; pass each run as --do "<what> · run/<name> · at <time>"',
         'ki: warning: --queued is retired and ignored, as queued is no longer a view; leave it out',
+        'ki: warning: --blocked is retired and ignored, as ⛔ is counted from the Blocked clauses in the change documents; pass stuck work as --stuck "<what> stuck · <holder> · at <time>"',
         ''
       ].join('\n')
     )
     expect(result.stdout).toContain('\n🤖 0 do · 0 defer · 👤 4 do · 0 defer · ⛔ 0 blocked · 🅿️ 1 parked\n')
     const help = await banner(box, '--help')
     expect(help.stdout).toContain('--do <run>')
+    expect(help.stdout).toContain('--stuck <item>')
     expect(help.stdout).not.toContain('--running')
     expect(help.stdout).not.toContain('--queued')
+    expect(help.stdout).not.toContain('--blocked')
   })
 
   test('refuses --heading-for unless the work is With worker, and the art without a host', async () => {

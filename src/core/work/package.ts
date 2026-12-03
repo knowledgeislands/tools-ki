@@ -89,16 +89,39 @@ export type WorkPackageRelease =
   | { readonly until: string; readonly time: boolean }
   | { readonly after: string; readonly package: string | null; readonly step: number | null }
 
-/** An open question or an unticked step: the owner's or a worker's, to do now, or deferred until its release. */
+/**
+ * What holds a blocked item, from its Blocked clause's `on`: plain text, as the file writes it; or a change, by its
+ * link text, the package holding it where that is not the banner's own, and a step of it.
+ */
+export type WorkPackageBlocker =
+  | { readonly text: string }
+  | { readonly after: string; readonly package: string | null; readonly step: number | null }
+
+/** A blocked item's Blocked clause: since when, as the file writes it, an ISO date alone or with a UTC time, and on what. */
+export interface WorkPackageBlock {
+  readonly since: string
+  readonly time: boolean
+  readonly on: WorkPackageBlocker
+}
+
+/**
+ * An open question or an unticked step: the owner's or a worker's, to do now, deferred until its release, or blocked
+ * since its Blocked clause's `since`.
+ */
 export interface WorkPackageItem {
   /** A question's tag, or `<change> question <n>`; a step's bold lead, or `<change> step <n>`. */
   readonly what: string
   /** When the change document holding it was last revised. */
   readonly revised: string
-  /** `owner`, `run/<name>` or an actor's name: a Defer clause's, or the owner for a question and the worker for a step. */
+  /**
+   * `owner`, `run/<name>` or an actor's name: a Defer or Blocked clause's, or the owner for a question and the worker
+   * for a step.
+   */
   readonly holder: string
-  /** Null for an item to do now. */
+  /** Null for an item to do now or blocked. */
   readonly release: WorkPackageRelease | null
+  /** Null for an item to do now or deferred; an item carries a Defer or a Blocked clause, never both. */
+  readonly blocked: WorkPackageBlock | null
 }
 
 export interface WorkPackageRoadmap {
@@ -122,9 +145,9 @@ export interface WorkPackageBanner {
   readonly name: string | null
   /** The seat's actor id, as `actor:loreward`, or null for a seat with no role or no active actor in it. */
   readonly actor: string | null
-  /** Open questions, oldest first, deferred or not; on hold, none. */
+  /** Open questions, oldest first, deferred, blocked or neither; on hold, none. */
   readonly queries: readonly WorkPackageItem[]
-  /** Unticked steps, oldest first, deferred or not; on hold, none. */
+  /** Unticked steps, oldest first, deferred, blocked or neither; on hold, none. */
   readonly steps: readonly WorkPackageItem[]
   /** In Project work, the package's records awaiting the owner's acceptance; elsewhere 0. */
   readonly toAccept: number
@@ -190,12 +213,47 @@ const DEFER_CLAUSE =
 /** The section's closing link, which is not part of the item above it. */
 const BACK_TO_CONTENTS = /^\[Back to contents\]/
 
+/**
+ * A Blocked clause, matched once at the end of an item: its holder, `since` an ISO date with or without a UTC time,
+ * then `on` what blocks it, running to the item's end across its continuation lines.
+ */
+const BLOCKED_CLAUSE =
+  /\*\*Blocked:\*\* (owner|run\/[a-z0-9-]+|[A-Z][A-Za-z-]*) · since (\d{4}-\d{2}-\d{2})(?: (\d{2}:\d{2}) UTC)? · on ([\s\S]+)$/
+/** A Defer clause's opening, wherever it stands, to find one beside a Blocked clause. */
+const DEFER_OPENING = /\*\*Defer:\*\* (?:owner|run\/[a-z0-9-]+|[A-Z][A-Za-z-]*) · (?:until|after) /
+/** A Blocked clause's `on` that is a change link, and optionally a step of it: the link the whole of `on`. */
+const BLOCKED_LINK = /^\[([^\]]+)\]\(([^)]+\.change\.md)\)(?: step (\d+))?$/
+/** A Markdown link anywhere in a Blocked clause's `on`, inline code taken out first, which counts as plain text. */
+const MARKDOWN_LINK = /\[[^\]]*\]\([^)]*\)/
+const INLINE_CODE = /`[^`]*`/g
+
+/** A Defer or Blocked clause's link to a change document, not yet resolved to a package. */
+interface ClauseLink {
+  readonly after: string
+  readonly link: string
+  readonly step: number | null
+}
+
 /** A Defer clause where it stands, its link not yet resolved to a package. */
 interface Deferral {
   readonly holder: string
-  readonly release:
-    | { readonly until: string; readonly time: boolean }
-    | { readonly after: string; readonly link: string; readonly step: number | null }
+  readonly release: { readonly until: string; readonly time: boolean } | ClauseLink
+}
+
+/** A Blocked clause where it stands, its link not yet resolved to a package. */
+interface Blocking {
+  readonly holder: string
+  readonly since: string
+  readonly time: boolean
+  readonly on: { readonly text: string } | ClauseLink
+}
+
+/** A clause's ISO date and optional UTC time as one time, refusing a date or time that is none. */
+const clauseTime = (file: MarkdownFile, clause: string, date: string, time: string | undefined): string => {
+  const moment = time === undefined ? date : `${date}T${time}:00Z`
+  if (Number.isNaN(Date.parse(moment)) || new Date(Date.parse(moment)).toISOString().slice(0, 10) !== date)
+    throw missing(file.path, clause, `is not a date: ${date}${time === undefined ? '' : ` ${time} UTC`}`)
+  return moment
 }
 
 /** The Defer clause ending an item's text, if any, refusing a date that is no date. */
@@ -203,16 +261,61 @@ const deferral = (file: MarkdownFile, text: string): Deferral | undefined => {
   const match = DEFER_CLAUSE.exec(text.trimEnd())
   if (!match) return undefined
   const [, holder, date, time, after, link, step] = match as unknown as readonly (string | undefined)[]
-  if (date !== undefined) {
-    const until = time === undefined ? date : `${date}T${time}:00Z`
-    if (Number.isNaN(Date.parse(until)) || new Date(Date.parse(until)).toISOString().slice(0, 10) !== date)
-      throw missing(file.path, 'Defer', `is not a date: ${date}${time === undefined ? '' : ` ${time} UTC`}`)
-    return { holder: holder as string, release: { until, time: time !== undefined } }
-  }
+  if (date !== undefined)
+    return {
+      holder: holder as string,
+      release: { until: clauseTime(file, 'Defer', date, time), time: time !== undefined }
+    }
   return {
     holder: holder as string,
     release: { after: after as string, link: link as string, step: step === undefined ? null : Number(step) }
   }
+}
+
+/**
+ * What a Blocked clause's `on` names: a change link where it is the whole of `on`, and otherwise plain text, refusing
+ * a link that is only part of it or reaches no change document.
+ */
+const blocker = (file: MarkdownFile, on: string): Blocking['on'] => {
+  const link = BLOCKED_LINK.exec(on)
+  if (link)
+    return { after: link[1] as string, link: link[2] as string, step: link[3] === undefined ? null : Number(link[3]) }
+  if (MARKDOWN_LINK.test(on.replace(INLINE_CODE, '')))
+    throw missing(
+      file.path,
+      'Blocked',
+      `holds a link that is not the whole of its on, or not to a change document: ${on}`
+    )
+  return { text: on }
+}
+
+/**
+ * The Blocked clause ending an item's text, if any, refusing a date that is no date, a malformed `on`, a second
+ * Blocked clause and a Defer clause beside it, since an item carries one or the other, never both.
+ */
+const blocking = (file: MarkdownFile, text: string): Blocking | undefined => {
+  const match = BLOCKED_CLAUSE.exec(text.trimEnd())
+  if (!match) return undefined
+  const [, holder, date, time, rest] = match as unknown as readonly string[]
+  const on = (rest as string).replace(/\s+/g, ' ').trim()
+  if (on.includes('**Blocked:**')) throw missing(file.path, 'Blocked', `is given twice on one item: ${on}`)
+  if (DEFER_OPENING.test(text))
+    throw missing(file.path, 'Blocked', 'stands beside a Defer clause; an item carries one or the other, never both')
+  return {
+    holder: holder as string,
+    since: clauseTime(file, 'Blocked', date as string, time),
+    time: time !== undefined,
+    on: blocker(file, on)
+  }
+}
+
+/** An item's one clause, a Blocked clause or a Defer clause, where it carries either. */
+const clauses = (
+  file: MarkdownFile,
+  text: string
+): { readonly deferral: Deferral | undefined; readonly blocking: Blocking | undefined } => {
+  const blocked = blocking(file, text)
+  return { blocking: blocked, deferral: blocked ? undefined : deferral(file, text) }
 }
 
 interface ListItem {
@@ -246,7 +349,7 @@ interface AskedQuestion {
   readonly answered: boolean
   readonly parked: boolean
   readonly tag: string | undefined
-  /** The whole question, for a Defer clause at its end. */
+  /** The whole question, for a Defer or Blocked clause at its end. */
   readonly item: string
 }
 
@@ -279,12 +382,13 @@ const numberedQuestions = (lines: readonly string[]): readonly AskedQuestion[] =
     item: item.text
   }))
 
-/** An item before its Defer clause's link is resolved to a package. */
+/** An item before its Defer or Blocked clause's link is resolved to a package. */
 interface OpenItem {
   readonly what: string
   readonly revised: string
   readonly holder: string | null
   readonly deferral: Deferral | undefined
+  readonly blocking: Blocking | undefined
   readonly file: MarkdownFile
 }
 
@@ -302,7 +406,7 @@ const STEP_LEAD = /^\[ \] \*\*(.+?)[\s:,.;]*\*\*/
  * The open items of a change document: the questions of its `### <n>.1 Questions` under `## <n>. Open`, answered,
  * parked or open, and the unticked steps of its `## <n>. Steps`. Each question is asked in the one form, a
  * `#### TAG: title` heading (QUESTIONS-FORM a), or, until every package converts, as a numbered item. A question is
- * the owner's and a step the worker's, to do now, unless a Defer clause ends it.
+ * the owner's and a step the worker's, to do now, unless a Defer or a Blocked clause ends it.
  */
 const documentItems = (file: MarkdownFile): DocumentItems => {
   const open = section(file.body, /^## \d+\. Open\b/, 2)
@@ -323,14 +427,14 @@ const documentItems = (file: MarkdownFile): DocumentItems => {
         what: what(question),
         revised: timeField(file, 'ki-revised'),
         holder: 'owner',
-        deferral: deferral(file, question.item),
+        ...clauses(file, question.item),
         file
       })),
     steps: steps.map((step) => ({
       what: STEP_LEAD.exec(step.first)?.[1] ?? `${change} step ${step.number}`,
       revised: timeField(file, 'ki-revised'),
       holder: null,
-      deferral: deferral(file, step.text),
+      ...clauses(file, step.text),
       file
     }))
   }
@@ -347,19 +451,33 @@ const packageHolding = async (path: string): Promise<string | undefined> => {
   return undefined
 }
 
+/** A clause's link resolved to the package holding its change, named only where that is not the banner's own. */
+const resolveLink = async (
+  item: OpenItem,
+  clause: string,
+  { after, link, step }: ClauseLink,
+  own: string
+): Promise<{ readonly after: string; readonly package: string | null; readonly step: number | null }> => {
+  const holding = await packageHolding(dirname(resolve(dirname(item.file.path), link)))
+  if (holding === undefined) throw missing(item.file.path, clause, `links to ${link}, which is in no work package`)
+  return { after, package: holding === own ? null : holding, step }
+}
+
 /**
- * An open item as the banner shows it: the worker its holder where it names none, and an `after` link resolved to the
- * package holding the change, named only where that is not the banner's own.
+ * An open item as the banner shows it: the worker its holder where it names none, and an `after` or `on` link resolved
+ * to the package holding the change, named only where that is not the banner's own.
  */
 const resolveItem = async (item: OpenItem, own: string, worker: string): Promise<WorkPackageItem> => {
   const base = { what: item.what, revised: item.revised }
-  const deferred = item.deferral
-  if (deferred === undefined) return { ...base, holder: item.holder ?? worker, release: null }
-  if ('until' in deferred.release) return { ...base, holder: deferred.holder, release: deferred.release }
-  const { after, link, step } = deferred.release
-  const holding = await packageHolding(dirname(resolve(dirname(item.file.path), link)))
-  if (holding === undefined) throw missing(item.file.path, 'Defer', `links to ${link}, which is in no work package`)
-  return { ...base, holder: deferred.holder, release: { after, package: holding === own ? null : holding, step } }
+  const { deferral: deferred, blocking: blocked } = item
+  if (blocked !== undefined) {
+    const on = 'text' in blocked.on ? blocked.on : await resolveLink(item, 'Blocked', blocked.on, own)
+    return { ...base, holder: blocked.holder, release: null, blocked: { since: blocked.since, time: blocked.time, on } }
+  }
+  if (deferred === undefined) return { ...base, holder: item.holder ?? worker, release: null, blocked: null }
+  const release =
+    'until' in deferred.release ? deferred.release : await resolveLink(item, 'Defer', deferred.release, own)
+  return { ...base, holder: deferred.holder, release, blocked: null }
 }
 
 /** Every change document of a package and its sub-packages, in folder order. */
@@ -544,7 +662,7 @@ const recordsToAccept = (entry: MarkdownFile, items: readonly WorkItem[] | null)
   return (items ?? []).filter((item) => named.includes(item.id) && item.status === 'awaiting-review').length
 }
 
-/** The holder a step with no Defer clause names: the package worker, by its roster name, its actor id, or `worker`. */
+/** The holder a step with no Defer or Blocked clause names: the package worker, by its roster name, its actor id, or `worker`. */
 const workerHolder = (seated: { readonly name: string | null; readonly actor: string | null }): string =>
   seated.name ?? seated.actor?.replace(/^actor:/, '') ?? 'worker'
 
