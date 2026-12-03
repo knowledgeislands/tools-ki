@@ -13,7 +13,7 @@ ki-blocks: []
 ki-blocked-by: []
 ki-baseline-ref: 6185faa4da77d0a4eefda69068374a7fdf60544f
 ki-created-at: 2026-12-02T08:54:13Z
-ki-updated-at: 2026-12-02T09:04:24Z
+ki-updated-at: 2026-12-03T03:58:00Z
 ---
 
 # KI-TOOL-KI-CLI-201: Backpack step 8 readers
@@ -29,7 +29,7 @@ Step 8 landed on ki-agent-backpack main at `95cc51ddf`..`b610331ea` on 2 Decembe
 ## Boundary
 
 - **In:** `ki-trades` in `RETIRED_SKILLS`, with a test and the manual; the outside-field list taken from the backpack's data file by tools-ki's existing mechanism for backpack-sourced material, with its drift check.
-- **Out:** the `ki-repo` STRUCT-2 warning itself, which is the backpack's; a roadmap record's own `title`, which stays the retired form of `ki-title` in the roadmap reader; the migration script, step 16.
+- **Out:** the `ki-repo` STRUCT-2 warning itself, which is the backpack's; a roadmap record's own `title`, which the roadmap reader reads as is, an outside field, since KI-TOOL-KI-CLI-198's follow-up `46aa661c`; the migration script, step 16.
 
 ## Dependencies / blocks
 
@@ -57,7 +57,7 @@ A leftover `[skills.ki-trades]` table is skipped as a retired skill, and the out
 
 ### Outstanding concerns
 
-- The roadmap reader still treats a record's `title` as the old form of `ki-title`, while the backpack's roadmap checker counts `title` as an outside field and passes it. This was set by KI-TOOL-KI-CLI-198 and kept here.
+- Settled since this packet was written: KI-TOOL-KI-CLI-198's follow-up `46aa661c` made the roadmap reader require a record's `title` and read it without a warning, as an outside field, as the backpack's roadmap checker does; `ki-title` is no longer read. The reader and the checker now agree.
 - The pinned digest catches a change to tools-ki's copy, not a later change to the backpack's file; the copy is refreshed by hand.
 
 ### Post-change review
