@@ -6,12 +6,13 @@ ki-project: m365-routing
 ki-priority: medium
 ki-size: m
 ki-assignee: work/ki.tools
-ki-status: triage
+ki-status: cancelled
+ki-resolution: merged
 ki-blocks: []
 ki-blocked-by: []
 ki-baseline-ref: null
 ki-created-at: 2026-11-05T21:28:00Z
-ki-updated-at: 2026-12-03T07:26:01Z
+ki-updated-at: 2026-12-03T07:52:00Z
 ---
 
 # Age from last touch and ACTION-DONE in mcp-m365
@@ -33,6 +34,10 @@ Capture only: nothing is adopted or planned. The engine changes, age from last t
 ## Dependencies / blocks
 
 None within tools-ki. The per-folder archive rules wait on this record.
+
+## Cancelled
+
+Cancelled 3 December 2026 by Kris (TOOLS-MERGE-179 a, REGROUP-BATCH, through Loreward) as merged. The work lands in mcp-m365, the mail engine, so it was folded into mcp-m365's own record for the aged pass that can name any source folder and test how long mail has sat read; that record was widened to carry ACTION-DONE and took this record's origin, ATER-031's 981-AGE ask. Nothing is left outstanding here: the per-folder archive rules still wait on that mcp-m365 work.
 
 ## Discussion
 

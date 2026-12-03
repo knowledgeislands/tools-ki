@@ -6,12 +6,13 @@ ki-project: m365-routing
 ki-priority: medium
 ki-size: m
 ki-assignee: work/ki.tools
-ki-status: triage
+ki-status: cancelled
+ki-resolution: merged
 ki-blocks: []
 ki-blocked-by: []
 ki-baseline-ref: null
 ki-created-at: 2026-11-05T21:28:00Z
-ki-updated-at: 2026-12-03T07:26:01Z
+ki-updated-at: 2026-12-03T07:52:00Z
 ---
 
 # Sent pass and forward-match logging in mcp-m365
@@ -33,6 +34,10 @@ Capture only: nothing is adopted or planned. The engine change, the sent pass an
 ## Dependencies / blocks
 
 None within tools-ki. The Sent Items rule lines wait on this record.
+
+## Cancelled
+
+Cancelled 3 December 2026 by Kris (TOOLS-MERGE-178 a, REGROUP-BATCH, through Loreward) as merged. The work lands in mcp-m365, the mail engine, so it was recaptured there as a new record for the sent pass over Sent Items and its forward-match logging, keeping ATER-031's origin. The open decision on the hand pass planned for about 3 November is no longer live and was not carried. Nothing is left outstanding here: the Sent Items rule lines still wait on that mcp-m365 work.
 
 ## Discussion
 
