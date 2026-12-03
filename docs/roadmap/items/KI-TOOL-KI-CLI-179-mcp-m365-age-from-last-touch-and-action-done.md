@@ -2,7 +2,7 @@
 ki-id: KI-TOOL-KI-CLI-179
 ki-area: CLI
 title: mcp-m365 last-touch ageing
-ki-project: tools-burndown
+ki-project: m365-routing
 ki-priority: medium
 ki-size: m
 ki-assignee: work/ki.tools
@@ -11,7 +11,7 @@ ki-blocks: []
 ki-blocked-by: []
 ki-baseline-ref: null
 ki-created-at: 2026-11-05T21:28:00Z
-ki-updated-at: 2026-12-03T07:19:08Z
+ki-updated-at: 2026-12-03T07:26:01Z
 ---
 
 # Age from last touch and ACTION-DONE in mcp-m365
