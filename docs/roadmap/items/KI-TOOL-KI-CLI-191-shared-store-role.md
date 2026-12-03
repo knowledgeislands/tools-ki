@@ -10,12 +10,12 @@ ki-priority: medium
 ki-size: s
 ki-assignee: work/ki.tools
 ki-horizon: next
-ki-status: draft
+ki-status: awaiting-review
 ki-blocks: []
 ki-blocked-by: []
-ki-baseline-ref: null
+ki-baseline-ref: 9164670e13a7f78ec22f67da118d73bbd73184ef
 ki-created-at: 2026-11-26T02:47:03Z
-ki-updated-at: 2026-12-03T07:19:08Z
+ki-updated-at: 2026-12-03T07:40:00Z
 ---
 
 # KI-TOOL-KI-CLI-191: Shared store role
@@ -71,6 +71,38 @@ None in tools-ki; the configuration standard is the backpack's.
 
 This record only.
 
+## Review
+
+### Delivered
+
+Done at Gilder's request on 3 December 2026, for ki.guilds change 60 step 3, so that hnr-principal can declare its shared store. A Knowledge Base may now declare `shared` in `[skills.ki-repo] store_roles`, as the backpack's `ki-repo` KIND-1 accepts it at ki-agent-backpack `9da5df542`: a role word, never a path, valid only for a Knowledge Base, and refused elsewhere with a message naming it a Knowledge Base's. Every consumer of the declared roles treats it as reached through the host's own links, so it is never resolved as a path and nothing is created, bound or repaired for it. Excluded, as the Boundary sets: following links into the shared store, and the skills' text. Baseline `9164670e13a7f78ec22f67da118d73bbd73184ef` (`origin/main`); the result is the `feat(repo)` commit that lands this record on `main`.
+
+### Change Summary
+
+- `src/core/configuration/declaration.ts`: `KnowledgeBaseStoreRole` gains `shared`; `declaredStoreRoles` accepts it for a Knowledge Base and still refuses any other value, a path included, with `store_roles may contain only notes, shared, sources, or legacy`; a project repository's refusal now reads `notes, shared and legacy are a Knowledge Base's`.
+- `src/core/storage/local-stores.ts` and `repository-stores.ts`: `ExternalStoreRole`, the roles ki binds, excludes `shared`, and `externalStoreRoles` drops it, so `ki repo open`, `ki repo repair` and `ki doctor` neither open, register, warn on nor check it. The store inventory reports it `state: unbound`, `availability: linked`.
+- `src/commands/repo/store.ts`: `store list` shows `shared: unbound (linked by the host; ki binds no path)`, with no warning or fix; `store create`, `bind`, `unbind` and `absent` refuse it with exit 2; the role argument help names the roles each accepts.
+- Tests in `src/tests/cli/registry/registry.test.ts` (refusal in a project, a path, a repeat, `shared` without `notes`), `repo/store.test.ts`, `repo/open.test.ts`, `repo/repair.test.ts` and `manage/doctor.test.ts`.
+- Docs: `man/ki.1` and the regenerated `man/ki.commands.json`, `README.md`, the user guide `docs/guides/user/repository-operations.md`, REPO-OPS-018 and REPO-OPS-019 in `docs/specs/repository-operations.md`, and `CHANGELOG.md`.
+- Decisions taken within the brief: `store list` keeps listing every declared role, as REPO-OPS-018 requires, so `shared` appears under a new additive `availability` value, `linked`, in `ki/repository-stores/v1`; its `state` stays `unbound`. The Documentation impact expected no specification change; REPO-OPS-018 and REPO-OPS-019 were amended to stay true.
+
+### Verification
+
+In the worktree at the change: `bunx biome check .` clean, with two informational notices that predate it; `bunx tsc --noEmit` clean; `bunx vitest run --coverage` 84 files and 1379 tests passed at 100% statements, branches, functions and lines; `mandoc -T lint man/ki.1` clean; `bun scripts/generate-command-inventory.ts` reports the inventory current; `bun run build` compiled `dist/ki`. The installed `ki` was not run against any live repository, the `ki` tools being held off.
+
+### Outstanding concerns
+
+- `linked` is a new `availability` value in the versioned `ki/repository-stores/v1` contract. The one known reader, the legacy observatory in apps-cairn.local, reads `role` as text and `state` strictly, and `state` stays `unbound`, so it is unaffected; a stricter reader of `availability` would need it.
+- This record still carries the pre-standard sections Current state, Steps, Files touched, Verify, Dependencies / blocks and Documentation impact, which the roadmap checker warns on (EXEC-6); they are left as captured.
+
+### Post-change review
+
+The goal is met: a Knowledge Base declaration with `store_roles = ["notes", "shared", "sources"]` is accepted, and `shared` on a project repository is still refused. The scope stays inside the Boundary, adding only what keeps the role from being treated as a bindable path in the four commands. Regression risk is low: existing roles behave as before, every existing test passes unchanged, and coverage holds at 100%. Ready for acceptance; hnr-principal may declare the role once this release reaches its machines.
+
+### Mini recap
+
+tools-ki accepts the `shared` store role exactly as KIND-1 does and treats it as linked by the host everywhere, with the gate green at full coverage. The one concern is the additive `linked` value in the store-list JSON. Learning to route: none beyond this record.
+
 ## Discussion
 
 Open question moved here from ki.tools' Tool adoptions (14) when ki.tools was regrouped for delivery on 3 December 2026; it waits on this record until the work is picked up, and it is the owner's to answer.
@@ -84,3 +116,5 @@ Open question moved here from ki.tools' Tool adoptions (14) when ki.tools was re
   - b) Not yet.
 
 Benefit: medium · Cascade: contained · Confidence: high · Waits on: Kris turning the `ki` tools back on
+
+**Answered 3 December 2026: built.** Gilder's handoff for ki.guilds change 60 step 3 asked for it, and the backpack's `ki-repo` KIND-1, at ki-agent-backpack `9da5df542`, already accepts `shared` for a Knowledge Base, so tools-ki was the one place still refusing it. It was built ahead of KI-TOOL-KI-CLI-186, which touches territory reading, not store roles, and only the repository's own gate ran; the installed `ki` stays held off.

@@ -66,6 +66,31 @@ describe('[ki repo open]', () => {
     expect(calls).toEqual(['zed -n', `zed -e ${notes}`, `zed -e ${sources}`, `zed -e ${legacy}`])
   })
 
+  test('opens a host with a shared store at its root alone, without a warning or a store lookup', async () => {
+    const box = await sandbox()
+    const notes = await realpath(box.project.path)
+    await box.project.write(
+      '.ki.toml',
+      repositoryConfiguration('https://github.com/example/knowledge', true).replace(
+        '["notes","sources"]',
+        '["notes","shared"]'
+      )
+    )
+    const calls: string[] = []
+    box.setRunner(async (command, arguments_) => {
+      calls.push(`${command} ${arguments_.join(' ')}`)
+      return { exitCode: 0, output: '' }
+    })
+
+    // The host's own links reach the shared store, so only the host root opens and no registry is read.
+    expect(await box.run('ki repo open --target zed')).toEqual({
+      exitCode: 0,
+      output: 'ki repo open --target zed: opened 1 repositories\n'
+    })
+    expect(calls).toEqual(['zed -n', `zed -e ${notes}`])
+    await expect(box.state.read('ki/registry.toml')).rejects.toThrow()
+  })
+
   test('opens only canonical notes roots with --no-stores and warns about an unbound store otherwise', async () => {
     const box = await sandbox()
     const notes = await realpath(box.project.path)

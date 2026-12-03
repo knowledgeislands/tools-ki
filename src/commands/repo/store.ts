@@ -93,6 +93,8 @@ const requiredExternalRole = (repository: SelectedStoreRepository, role: Knowled
   if (!repository.roles.includes(role))
     throw new KiError(`repository does not declare ${role} store: ${repository.root}`, 2)
   if (role === 'notes') throw new KiError('notes store is the repository root and cannot be changed', 2)
+  if (role === 'shared')
+    throw new KiError("shared store is reached through the host's own links; ki binds no path for it", 2)
   return role
 }
 
@@ -123,6 +125,7 @@ const storeLabel = (store: RepositoryStoreBinding): string => {
   if (store.availability === 'unavailable')
     return `${presentation('status.warn').terminal} ${binding} (unavailable: ${store.reason})`
   if (store.availability === 'missing') return `${presentation('status.warn').terminal} ${binding} (missing)`
+  if (store.availability === 'linked') return `${binding} (linked by the host; ki binds no path)`
   return `${binding} (${store.availability === 'absent' ? 'absent by choice' : 'available'})`
 }
 
@@ -152,7 +155,9 @@ const createStoreListCommand = (context: KiContext, selection: SelectRepositorie
           children: await Promise.all(
             repository.stores.map(async (store) => ({
               label: storeLabel(store),
-              ...(store.role !== 'notes' && (store.availability === 'unavailable' || store.availability === 'missing')
+              ...(store.role !== 'notes' &&
+              store.role !== 'shared' &&
+              (store.availability === 'unavailable' || store.availability === 'missing')
                 ? {
                     children: [
                       {
@@ -247,7 +252,7 @@ const createStoreCreateCommand = (context: KiContext, selection: SelectRepositor
   new Command('create')
     .description('preview managed store creation and binding; --write applies')
     .summary('create and bind a managed store')
-    .argument('<role>', 'declared store role')
+    .argument('<role>', 'declared store role: sources')
     .addOption(new Option('--write', 'create the store and publish its binding'))
     .action(async (rawRole: string, options: { write?: boolean }) => {
       const role = rawRole as KnowledgeBaseStoreRole
@@ -287,7 +292,7 @@ const createStoreBindCommand = (context: KiContext, selection: SelectRepositorie
   new Command('bind')
     .description('preview an external store binding; --write applies')
     .summary('bind an external store')
-    .argument('<role>', 'declared external store role')
+    .argument('<role>', 'declared external store role: sources or legacy, never notes or shared')
     .argument('<absolute-path>', 'an existing directory, not a symbolic link')
     .option('--write', 'publish the local binding')
     .action(async (rawRole: string, path: string, options: { write?: boolean }) => {
@@ -307,7 +312,7 @@ const createStoreUnbindCommand = (context: KiContext, selection: SelectRepositor
   new Command('unbind')
     .description('preview binding removal; --write applies without deleting content')
     .summary('remove a binding; keep its store')
-    .argument('<role>', 'declared external store role')
+    .argument('<role>', 'declared external store role: sources or legacy, never notes or shared')
     .option('--write', 'publish removal of the local binding')
     .action(async (rawRole: string, options: { write?: boolean }) => {
       const role = rawRole as KnowledgeBaseStoreRole
@@ -330,7 +335,7 @@ const createStoreAbsentCommand = (context: KiContext, selection: SelectRepositor
   new Command('absent')
     .description('preview recording that this host does without a store; --write applies')
     .summary('mark a store absent on this host')
-    .argument('<role>', 'declared external store role')
+    .argument('<role>', 'declared external store role: sources or legacy, never notes or shared')
     .option('--clear', 'remove the absence marker')
     .option('--write', 'publish the local marker')
     .action(async (rawRole: string, options: { clear?: boolean; write?: boolean }) => {

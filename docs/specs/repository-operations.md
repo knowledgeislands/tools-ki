@@ -182,21 +182,21 @@ _Evidence:_ The named roadmap contract tests are part of the passing `bun run te
 
 ### REPO-OPS-018 — Typed repository-store inventory
 
-`ki repo store list` MUST project every store role declared by each selected repository: a Knowledge Base's, or a project repository's `store_roles = ["sources"]`, the one role a project MAY declare; any other project `store_roles` MUST be a configuration error. `notes` MUST resolve to the selected repository root; declared external roles MUST report their explicit machine-local binding or `unbound`. JSON output MUST use the versioned `ki/repository-stores/v1` contract.
+`ki repo store list` MUST project every store role declared by each selected repository: a Knowledge Base's, or a project repository's `store_roles = ["sources"]`, the one role a project MAY declare; any other project `store_roles` MUST be a configuration error. `notes` MUST resolve to the selected repository root; declared external roles MUST report their explicit machine-local binding or `unbound`; a Knowledge Base's `shared` role MUST report `unbound` and `linked`, and MUST never be resolved as a path. JSON output MUST use the versioned `ki/repository-stores/v1` contract.
 
 _Conformance:_ conforming
 
-_Verify:_ `src/tests/cli/repo/store.test.ts` — `lists declared roles with notes bound to the repository root`.
+_Verify:_ `src/tests/cli/repo/store.test.ts` — `lists declared roles with notes bound to the repository root` and `lists the shared store as linked by the host and refuses to create, bind, unbind or mark it absent`.
 
 _Evidence:_ The named CLI contract test is part of the passing `bun run test:coverage` gate, which enforces 100% coverage across statements, branches, functions, and lines.
 
 ### REPO-OPS-019 — Explicit external-store binding
 
-`ki repo store bind|unbind` MUST operate on exactly one selected repository, refuse undeclared roles and changes to `notes`, preview by default, and publish only with `--write`. Binding MUST require an existing absolute direct directory. Unbinding MUST preserve physical store content and unrelated registry bindings.
+`ki repo store bind|unbind` MUST operate on exactly one selected repository, refuse undeclared roles and changes to `notes` or `shared`, preview by default, and publish only with `--write`. Binding MUST require an existing absolute direct directory. Unbinding MUST preserve physical store content and unrelated registry bindings.
 
 _Conformance:_ conforming
 
-_Verify:_ `src/tests/cli/repo/store.test.ts` — `previews, binds, replaces, and non-destructively unbinds external roles` and `fails closed for unsupported roles, unsafe paths, selection, and registry state`.
+_Verify:_ `src/tests/cli/repo/store.test.ts` — `previews, binds, replaces, and non-destructively unbinds external roles`, `fails closed for unsupported roles, unsafe paths, selection, and registry state` and `lists the shared store as linked by the host and refuses to create, bind, unbind or mark it absent`.
 
 _Evidence:_ The named CLI contract tests are part of the passing `bun run test:coverage` gate, which enforces 100% coverage across statements, branches, functions, and lines.
 

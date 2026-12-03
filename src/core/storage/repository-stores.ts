@@ -14,8 +14,11 @@ import { registryEntry } from './local-registry.ts'
 import type { ExternalStoreRole } from './local-stores.ts'
 import { accessDenialError, accessDenied, lstatUnlessAbsent, repositoryStoreDirectory } from './local-stores.ts'
 
-/** Whether a store can be used on this host: a bound store is available or not, an unbound one absent by choice or missing. */
-export type RepositoryStoreAvailability = 'available' | 'unavailable' | 'absent' | 'missing'
+/**
+ * Whether a store can be used on this host: a bound store is available or not, an unbound one absent by choice or
+ * missing, and the `shared` store linked, reached through the host's own links, which ki neither binds nor checks.
+ */
+export type RepositoryStoreAvailability = 'available' | 'unavailable' | 'absent' | 'missing' | 'linked'
 
 export interface RepositoryStoreBinding {
   readonly role: KnowledgeBaseStoreRole
@@ -31,8 +34,9 @@ export interface RepositoryStoreInventory {
   readonly stores: readonly RepositoryStoreBinding[]
 }
 
+/** The roles ki binds on this host: neither `notes`, the repository root, nor `shared`, which the host's links reach. */
 export const externalStoreRoles = (roles: readonly KnowledgeBaseStoreRole[]): readonly ExternalStoreRole[] =>
-  roles.filter((role): role is ExternalStoreRole => role !== 'notes')
+  roles.filter((role): role is ExternalStoreRole => role !== 'notes' && role !== 'shared')
 
 export const repositoryStoreInventory = async (
   root: string,
@@ -46,6 +50,10 @@ export const repositoryStoreInventory = async (
   for (const role of roles) {
     if (role === 'notes') {
       stores.push({ role, path: root, state: 'bound', availability: 'available' })
+      continue
+    }
+    if (role === 'shared') {
+      stores.push({ role, state: 'unbound', availability: 'linked' })
       continue
     }
     const path = entry?.stores?.[role]

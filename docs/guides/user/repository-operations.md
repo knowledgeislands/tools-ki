@@ -62,7 +62,7 @@ If acquisition fails, KI names the affected root and warns; the catalogue leaves
 
 ## Manage declared stores
 
-A Knowledge Base declares stable store roles in `.ki.toml`, and a project repository may declare `store_roles = ["sources"]`, the `sources` role only; your machine binds external roles separately. Inspect one repository or a selected set:
+A Knowledge Base declares stable store roles in `.ki.toml`, and a project repository may declare `store_roles = ["sources"]`, the `sources` role only; your machine binds external roles separately. A Knowledge Base's `shared` role names the partial knowledge base it links into its zones; the host's own links reach it, so `ki` lists it as linked and never binds a path for it. Inspect one repository or a selected set:
 
 ```sh
 ki repo store list

@@ -986,10 +986,26 @@ test('rejects every malformed store-role declaration through the store boundary'
     ['repo_type = "project"\nstore_roles = ["legacy"]', 'in a project repository may only be ["sources"]'],
     ['repo_type = "project"\nstore_roles = ["sources", "legacy"]', 'in a project repository may only be ["sources"]'],
     ['repo_type = "project"\nstore_roles = ["notes", "sources"]', 'in a project repository may only be ["sources"]'],
+    // shared is a Knowledge Base's role only (KIND-1).
+    [
+      'repo_type = "project"\nstore_roles = ["shared"]',
+      'may only be ["sources"]; notes, shared and legacy are a Knowledge Base\'s'
+    ],
+    ['repo_type = "project"\nstore_roles = ["sources", "shared"]', 'in a project repository may only be ["sources"]'],
     ['repo_type = "project"\nstore_roles = ["sources", "sources"]', 'store_roles must not repeat a store role'],
     ['repo_type = "project"\nstore_roles = []', 'store_roles must be a non-empty array of named stores'],
     ['repo_type = "kb"', 'store_roles must be a non-empty array of named stores'],
-    ['repo_type = "kb"\nstore_roles = ["notes", "other"]', 'store_roles may contain only notes, sources, or legacy'],
+    [
+      'repo_type = "kb"\nstore_roles = ["notes", "other"]',
+      'store_roles may contain only notes, shared, sources, or legacy'
+    ],
+    // A role is a word, never a path, so a path naming the shared store is refused.
+    [
+      'repo_type = "kb"\nstore_roles = ["notes", "../hnr-shared"]',
+      'store_roles may contain only notes, shared, sources, or legacy'
+    ],
+    ['repo_type = "kb"\nstore_roles = ["notes", "shared", "shared"]', 'store_roles must not repeat a store role'],
+    ['repo_type = "kb"\nstore_roles = ["shared"]', 'store_roles must include notes'],
     ['repo_type = "kb"\nstore_roles = ["notes", "notes"]', 'store_roles must not repeat a store role'],
     ['repo_type = "kb"\nstore_roles = ["sources"]', 'store_roles must include notes']
   ] as const

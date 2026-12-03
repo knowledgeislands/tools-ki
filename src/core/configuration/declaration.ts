@@ -41,7 +41,13 @@ export interface DeclaredRepositoryMetadata {
   readonly visibility: 'public' | 'private'
 }
 
-export type KnowledgeBaseStoreRole = 'notes' | 'sources' | 'legacy'
+/**
+ * A Knowledge Base's store roles. `shared` names the partial knowledge base a host links into its zones: a role word,
+ * never a path, bound by the host's own links rather than by ki (KIND-1).
+ */
+export type KnowledgeBaseStoreRole = 'notes' | 'shared' | 'sources' | 'legacy'
+
+const KNOWLEDGE_BASE_STORE_ROLES: readonly KnowledgeBaseStoreRole[] = ['notes', 'shared', 'sources', 'legacy']
 
 export interface RepositoryInitialisation {
   readonly title: string
@@ -322,8 +328,8 @@ export const declaredRepositoryMetadata = (declaration: RepositoryDeclaration): 
 }
 
 /**
- * The store roles a repository declares. A Knowledge Base names `notes`, itself, with optional `sources` and `legacy`;
- * a project repository may declare `store_roles = ["sources"]` and no other role, its own files being its notes, and
+ * The store roles a repository declares. A Knowledge Base names `notes`, itself, with optional `shared`, `sources` and
+ * `legacy`, `shared` being the partial knowledge base it links into its zones (KIND-1); a project repository may declare `store_roles = ["sources"]` and no other role, its own files being its notes, and
  * declares none by leaving the key out (STORE-ROLES a). Roles are identities; bindings stay machine-local.
  */
 export const declaredStoreRoles = (declaration: RepositoryDeclaration): readonly KnowledgeBaseStoreRole[] => {
@@ -339,13 +345,14 @@ export const declaredStoreRoles = (declaration: RepositoryDeclaration): readonly
   if (repositoryType === 'project') {
     if (roles.length !== 1 || roles[0] !== 'sources')
       throw new KiError(
-        '[skills.ki-repo].store_roles in a project repository may only be ["sources"]; notes and legacy are a Knowledge Base\'s',
+        '[skills.ki-repo].store_roles in a project repository may only be ["sources"]; notes, shared and legacy are a Knowledge Base\'s',
         1
       )
     return ['sources']
   }
-  if (roles.some((role) => !['notes', 'sources', 'legacy'].includes(role)))
-    throw new KiError('[skills.ki-repo].store_roles may contain only notes, sources, or legacy', 1)
+  // A role is a word, never a path: a path or any other value is refused as an unknown role.
+  if (roles.some((role) => !(KNOWLEDGE_BASE_STORE_ROLES as readonly string[]).includes(role)))
+    throw new KiError('[skills.ki-repo].store_roles may contain only notes, shared, sources, or legacy', 1)
   if (!roles.includes('notes')) throw new KiError('[skills.ki-repo].store_roles must include notes', 1)
   return roles as KnowledgeBaseStoreRole[]
 }

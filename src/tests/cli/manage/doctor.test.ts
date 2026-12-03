@@ -304,6 +304,28 @@ backpack = "example/backpack"
     })
   })
 
+  test('checks no binding for a shared store, which the host links itself', async () => {
+    const box = await sandbox()
+    await box.setupAgentHome('claude-code')
+    await box.run('ki bootstrap')
+    const path = await box.root.mkdir('kb/host')
+    await box.root.write(
+      'kb/host/.ki.toml',
+      '[repo]\nbackpacks = ["example/backpack"]\n\n[skills.ki-repo-kb]\n\n[skills.ki-repo]\nprimary_shape = "ki-repo-kb"\nrepository = "https://github.com/example/host"\nrepo_type = "kb"\nstore_roles = ["notes", "shared", "sources"]\n'
+    )
+    await box.state.write(
+      'ki/registry.toml',
+      `schema = 1\n\n[repositories.host]\nrepository = "https://github.com/example/host"\npath = ${JSON.stringify(path)}\nabsent_stores = ["sources"]\n`
+    )
+
+    const doctor = await box.run('ki doctor')
+
+    expect(doctor.exitCode).toBe(0)
+    expect(doctor.output).toContain('✓ Stores: 1 declared stores available or absent by choice')
+    expect(doctor.output).not.toContain('shared')
+    expect(doctor.output).toMatch(/warn=0 fail=0/)
+  })
+
   test('warns once per unavailable declared store without changing the exit code', async () => {
     const box = await sandbox()
     await box.setupAgentHome('claude-code')

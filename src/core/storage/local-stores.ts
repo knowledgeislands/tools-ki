@@ -4,7 +4,8 @@ import type { KnowledgeBaseStoreRole } from '../configuration/declaration.ts'
 import { errorWithNext, KiError } from '../errors.ts'
 import type { LocalRegistryEntry } from './local-registry.ts'
 
-export type ExternalStoreRole = Exclude<KnowledgeBaseStoreRole, 'notes'>
+/** A store ki binds on this host; `shared` is reached through the host's own links, so ki never binds a path for it. */
+export type ExternalStoreRole = Exclude<KnowledgeBaseStoreRole, 'notes' | 'shared'>
 
 /** Whether a file-system error refuses access rather than reports an absence. */
 export const accessDenied = (error: unknown): boolean => {

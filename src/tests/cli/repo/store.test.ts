@@ -48,6 +48,39 @@ describe('ki repo store', () => {
     expect((await box.run(['ki', 'repo', 'store', 'bind', 'sources', sources])).output).toContain('would bind')
   })
 
+  test('lists the shared store as linked by the host and refuses to create, bind, unbind or mark it absent', async () => {
+    const box = await sandbox()
+    const root = await realpath(box.project.path)
+    const elsewhere = await box.root.mkdir('hnr-shared')
+    await box.project.write(
+      '.ki.toml',
+      knowledgeBase('https://github.com/example/knowledge', ['notes', 'shared', 'sources'])
+    )
+
+    const text = await box.run('ki repo store list')
+    expect(text.exitCode).toBe(0)
+    expect(text.output).toContain('shared: unbound (linked by the host; ki binds no path)')
+    expect(text.output).toContain('summary: REPOSITORIES=1 STORES=3 BOUND=1 ABSENT=0 UNAVAILABLE=1')
+    expect(text.output).not.toContain('store bind shared')
+    expect(JSON.parse((await box.run('ki repo store list --format json')).output).repositories[0].stores).toEqual([
+      { role: 'notes', path: root, state: 'bound', availability: 'available' },
+      { role: 'shared', state: 'unbound', availability: 'linked' },
+      { role: 'sources', state: 'unbound', availability: 'missing' }
+    ])
+
+    for (const command of [
+      ['ki', 'repo', 'store', 'create', 'shared', '--write'],
+      ['ki', 'repo', 'store', 'bind', 'shared', elsewhere, '--write'],
+      ['ki', 'repo', 'store', 'unbind', 'shared', '--write'],
+      ['ki', 'repo', 'store', 'absent', 'shared', '--write']
+    ])
+      expect(await box.run(command)).toEqual({
+        exitCode: 2,
+        output: "ki: error: shared store is reached through the host's own links; ki binds no path for it\n"
+      })
+    await expect(box.state.read('ki/registry.toml')).rejects.toThrow()
+  })
+
   test('lists and binds the sources store a project repository declares, and no other role', async () => {
     const box = await sandbox()
     const root = await realpath(box.project.path)

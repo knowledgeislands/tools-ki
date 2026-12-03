@@ -1136,7 +1136,11 @@ diagnostics that make the command exit with status 1.
 List every store role declared by the selected repositories: a Knowledge
 Base's, and the \fBsources\fR role a project repository may declare with
 \fBstore_roles = ["sources"]\fR, the only role it may declare. The \fBnotes\fR
-role is a Knowledge Base's repository root; external roles show their
+role is a Knowledge Base's repository root. A Knowledge Base's \fBshared\fR
+role names the partial knowledge base it links into its zones: a role, never a
+path, which a project repository may not declare. It shows \fBunbound\fR and
+\fBlinked\fR, reached through the host's own links, and \fBki\fR binds,
+creates, opens, repairs and checks nothing for it. External roles show their
 explicit machine-local path or unbound state and their availability on this
 host: a bound store is
 \fBavailable\fR or \fBunavailable\fR, with its reason, and an unbound one is
@@ -1190,6 +1194,7 @@ an existing absolute directory, not a symbolic link; a denied folder is
 refused. The preview names the registry file it would write. With
 \fB--write\fR, publish the binding to the machine-local registry, clearing any
 absence marker for the role, and print the \fBundo:\fR unbind command.
+Every store mutation refuses \fBnotes\fR and \fBshared\fR.
 .TP
 .B ki repo [repo-options] store unbind <sources|legacy> [--write]
 Preview removal of one declared external-store binding. With \fB--write\fR,

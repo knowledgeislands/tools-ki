@@ -286,6 +286,24 @@ describe('[ki repo repair]', () => {
     expect(repair.output).not.toContain('! Store:')
   })
 
+  test('registers a host with a shared store and binds, creates or warns about nothing for it', async () => {
+    const box = await preparedRepository()
+    await box.project.write(
+      '.ki.toml',
+      knowledgeBaseConfiguration.replace('["notes", "sources"]', '["notes", "shared", "sources"]')
+    )
+    const root = await realpath(box.project.path)
+    await box.state.write('ki/registry.toml', knowledgeBaseRegistry(root, await box.root.mkdir('sources')))
+    const before = await box.state.read('ki/registry.toml')
+
+    const repair = await box.run('ki repo repair')
+
+    expect(repair.exitCode).toBe(0)
+    expect(repair.output).toContain(`Registry: complete ${root}`)
+    expect(repair.output).not.toContain('shared')
+    expect(await box.state.read('ki/registry.toml')).toBe(before)
+  })
+
   test('reports a store marked absent on this host as information without a warning', async () => {
     const box = await preparedKnowledgeBase()
     const root = await realpath(box.project.path)
