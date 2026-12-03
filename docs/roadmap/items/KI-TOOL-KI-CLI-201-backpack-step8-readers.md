@@ -8,13 +8,12 @@ ki-project: tools-burndown
 ki-priority: medium
 ki-size: s
 ki-assignee: work/ki.tools
-ki-status: awaiting-review
-ki-horizon: now
+ki-status: done
 ki-blocks: []
 ki-blocked-by: []
 ki-baseline-ref: 6185faa4da77d0a4eefda69068374a7fdf60544f
 ki-created-at: 2026-12-02T08:54:13Z
-ki-updated-at: 2026-12-03T07:19:08Z
+ki-updated-at: 2026-12-03T08:06:00Z
 ---
 
 # KI-TOOL-KI-CLI-201: Backpack step 8 readers
@@ -68,6 +67,10 @@ Both goals hold, and the scope held. Regression risk is low: `ki work status` no
 ### Mini recap
 
 Delivered both step 8 readers with tests; all gates pass. Proposed learning: one drift-check pattern now covers two vendored backpack files, which `ki-self`'s product-engineering standard could name.
+
+## Done
+
+Accepted 3 December 2026 by Kris (TOOLS-ACCEPT-CLI a, REGROUP-BATCH, through Loreward) on the review packet above.
 
 ## Discussion
 

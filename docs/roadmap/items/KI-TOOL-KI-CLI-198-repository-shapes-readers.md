@@ -8,13 +8,12 @@ ki-project: tools-burndown
 ki-priority: high
 ki-size: l
 ki-assignee: work/ki.tools
-ki-status: awaiting-review
-ki-horizon: now
+ki-status: done
 ki-blocks: []
 ki-blocked-by: []
-ki-baseline-ref: null
+ki-baseline-ref: 44f9d9b4da19f1feb0ff2189d585841beba6d087
 ki-created-at: 2026-12-02T07:52:00Z
-ki-updated-at: 2026-12-03T07:19:08Z
+ki-updated-at: 2026-12-03T08:06:00Z
 ---
 
 # KI-TOOL-KI-CLI-198: Repository shapes readers
@@ -42,7 +41,7 @@ No review packet was written when the first delivery landed: the record went to 
 
 ### Delivered
 
-The readers know only the forward positions and `ki-` kebab fields. Baseline: none recorded (`baseline_ref: null`); delivered at `b11d429d`, `a46bcee5` and `55dc475e`, with the follow-ups at `46aa661c` (a record's `title`) and on `ferris/old-fields-warn` (old field forms warn). Excluded: the migration script, step 16.
+The readers know only the forward positions and `ki-` kebab fields. Baseline `44f9d9b4da19f1feb0ff2189d585841beba6d087`, the parent of the first delivery commit, set on 3 December 2026 (TOOLS-198-FIX), since none was recorded when the work was pulled; delivered at `b11d429d`, `a46bcee5` and `55dc475e`, with the follow-ups at `46aa661c` (a record's `title`) and `065dafcc` (old field forms warn). Excluded: the migration script, step 16.
 
 ### Change Summary
 
@@ -68,6 +67,10 @@ The goal holds for the record reader, now in step with the backpack's checker on
 ### Mini recap
 
 The readers landed without a review packet, and two divergences from the backpack surfaced when the next piece of work built on them. Proposed learning: a reader that mirrors a backpack checker gets a field-handling comparison with that checker before it goes to awaiting review.
+
+## Done
+
+Accepted 3 December 2026 by Kris (TOOLS-ACCEPT-CLI-198 a, REGROUP-BATCH, through Loreward) on the review packet above.
 
 ## Discussion
 

@@ -8,13 +8,12 @@ ki-project: tools-burndown
 ki-priority: low
 ki-size: s
 ki-assignee: work/ki.tools
-ki-status: awaiting-review
-ki-horizon: now
+ki-status: done
 ki-blocks: []
 ki-blocked-by: []
 ki-baseline-ref: 6185faa4da77d0a4eefda69068374a7fdf60544f
 ki-created-at: 2026-12-02T08:37:00Z
-ki-updated-at: 2026-12-03T07:19:08Z
+ki-updated-at: 2026-12-03T08:06:00Z
 ---
 
 # KI-TOOL-KI-CLI-200: Retire Streams search zone
@@ -74,6 +73,12 @@ The goal holds in both repositories, in step, and the helper matches its canonic
 
 Delivered the zone retirement and the helper re-vendoring in both repositories; all gates pass. A note on refreshing search indexes belongs in the release notes when tools-ki and mcp-ki-kb-fs next ship.
 
+## Done
+
+Accepted 3 December 2026 by Kris (TOOLS-ACCEPT-CLI a, REGROUP-BATCH, through Loreward) on the review packet above.
+
 ## Discussion
 
 Found by Ferris's (ki.tools) build of KI-TOOL-KI-CLI-198 on 2 December 2026. Adopted and pulled on Loreward's handoff of 2 December 2026, after step 8 landed.
+
+On acceptance, 3 December 2026: the open question whether mcp-ki-kb-fs's file tools also drop `Streams`, and the note to re-index after upgrading, which tools-ki's changelog carries but mcp-ki-kb-fs's does not yet, are captured as a triage record on mcp-ki-kb-fs's own roadmap. tools-ki's `ace814f6`, named in mcp-ki-kb-fs's receipt, is on tools-ki main.

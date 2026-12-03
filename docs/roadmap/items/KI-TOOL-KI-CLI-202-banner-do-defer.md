@@ -8,13 +8,12 @@ ki-project: tools-burndown
 ki-priority: high
 ki-size: m
 ki-assignee: work/ki.tools
-ki-status: awaiting-review
-ki-horizon: now
+ki-status: done
 ki-blocks: []
 ki-blocked-by: []
 ki-baseline-ref: c8210e248489ccae243ee1e325bff386de4f3c8e
 ki-created-at: 2026-12-02T14:02:21Z
-ki-updated-at: 2026-12-03T07:19:08Z
+ki-updated-at: 2026-12-03T08:06:00Z
 ---
 
 # KI-TOOL-KI-CLI-202: Banner do and defer
@@ -72,6 +71,10 @@ The goal holds against Gilder's forms, and the scope held: no backpack file and 
 ### Mini recap
 
 Delivered do and defer in the banner with tests; all gates pass. Proposed learning: Gilder's machine form for the Defer clause made the reader a single regular expression, which is worth repeating for any clause tools must read.
+
+## Done
+
+Accepted 3 December 2026 by Kris (TOOLS-ACCEPT-CLI a, REGROUP-BATCH, through Loreward) on the review packet above.
 
 ## Discussion
 
