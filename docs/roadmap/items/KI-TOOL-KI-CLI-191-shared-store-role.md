@@ -9,13 +9,12 @@ ki-component: repo
 ki-priority: medium
 ki-size: s
 ki-assignee: work/ki.tools
-ki-horizon: next
-ki-status: awaiting-review
+ki-status: done
 ki-blocks: []
 ki-blocked-by: []
 ki-baseline-ref: 9164670e13a7f78ec22f67da118d73bbd73184ef
 ki-created-at: 2026-11-26T02:47:03Z
-ki-updated-at: 2026-12-03T07:40:00Z
+ki-updated-at: 2026-12-03T09:27:52Z
 ---
 
 # KI-TOOL-KI-CLI-191: Shared store role
@@ -32,44 +31,6 @@ Kris decided on 26 November 2026 that hnr-shared is declared only in hnr-princip
 
 - **In:** `shared` accepted as a store role, its type and its error message, with tests.
 - **Out:** following links into the shared store, which the backpack's `ki-repo-kb` walkers do, read only and capped at WARN; the skills' text, which Gilder writes once Kris approves ki.guilds' model.
-
-## Current state
-
-Captured as a draft on 26 November 2026 from the ki.tools reset map; not shaped or planned. At a678f82a `KnowledgeBaseStoreRole` is `'notes' | 'sources' | 'legacy'`, and `declaredKnowledgeBaseStoreRoles` rejects any other role.
-
-## Steps
-
-- [ ] Plan to Ready under `ki-work plan`.
-
-## Files touched
-
-Expected: `src/core/configuration/declaration.ts`, its tests, the changelog and this record.
-
-## Verify
-
-`bun run test:coverage` at the 100% thresholds and the repository's full checks; a Knowledge Base declaration with `store_roles = ["notes", "shared", "sources"]` is accepted, and `shared` on a project repository is still refused.
-
-## Dependencies / blocks
-
-The backpack's `ki-repo` configuration standard defines the `shared` role when ki.guilds' change 60 lands; this record follows the same definition. hnr-principal declares the role only once both have landed.
-
-## Documentation impact
-
-### Decision Records
-
-None; the decision is Kris's PART-HOME, homed in the backpack's `ki-repo` standard when ki.guilds' change 60 lands.
-
-### Specifications
-
-None.
-
-### Guides
-
-None in tools-ki; the configuration standard is the backpack's.
-
-### Roadmap
-
-This record only.
 
 ## Review
 
@@ -103,6 +64,10 @@ The goal is met: a Knowledge Base declaration with `store_roles = ["notes", "sha
 
 tools-ki accepts the `shared` store role exactly as KIND-1 does and treats it as linked by the host everywhere, with the gate green at full coverage. The one concern is the additive `linked` value in the store-list JSON. Learning to route: none beyond this record.
 
+## Done
+
+Accepted 3 December 2026 by Kris on the review packet above.
+
 ## Discussion
 
 Open question moved here from ki.tools' Tool adoptions (14) when ki.tools was regrouped for delivery on 3 December 2026; it waits on this record until the work is picked up, and it is the owner's to answer.
@@ -118,3 +83,11 @@ Open question moved here from ki.tools' Tool adoptions (14) when ki.tools was re
 Benefit: medium · Cascade: contained · Confidence: high · Waits on: Kris turning the `ki` tools back on
 
 **Answered 3 December 2026: built.** Gilder's handoff for ki.guilds change 60 step 3 asked for it, and the backpack's `ki-repo` KIND-1, at ki-agent-backpack `9da5df542`, already accepts `shared` for a Knowledge Base, so tools-ki was the one place still refusing it. It was built ahead of KI-TOOL-KI-CLI-186, which touches territory reading, not store roles, and only the repository's own gate ran; the installed `ki` stays held off.
+
+### Shape at acceptance
+
+The pre-standard sections the review packet names under Outstanding concerns (Current state, Steps, Files touched, Verify, Dependencies / blocks and Documentation impact) were removed at acceptance to bring the record to the current shape; the commit before acceptance holds them. Their one forward point, that hnr-principal declares the role only once tools-ki's release and the backpack's definition have landed, is carried by the Post-change review.
+
+### Acceptance
+
+SIGNOFF-QUICK a, sign-off bundle 1, Kris's voice room, 09:24 GMT.
