@@ -1676,14 +1676,16 @@ the release in local time, as
 .IR "until 4 December" ,
 or
 .IR "after <change title> (<n>)" ,
-the package's id first where the change is another package's. A Defer
-or Blocked clause with a date or time that is none, or a link to no work
-package, is refused, as are a Blocked clause whose
+the package's id first where the change is another package's. A
+malformed Defer or Blocked clause, with a date or time that is none, a
+link to no work package, a Blocked clause whose
 .I on
 holds a link that is not the whole of it or not to a change document,
-two Blocked clauses on one item, and an item carrying both a Defer and
-a Blocked clause. The counts are read from the files alone, and always count
-everything; each of the four do and defer piles lists at most three
+two Blocked clauses on one item, or a Defer and a Blocked clause on one
+item, gets one warning on standard error naming the file, the item and
+why; the item is read as do, as one with no clause is, and the banner
+still prints and exits 0. The counts are read from the files alone, and
+always count everything; each of the four do and defer piles lists at most three
 items, the session's own first, then the oldest, and closes with
 .I "<glyph> <n> more in the change documents · <holders>"
 for the rest, the session's own included.

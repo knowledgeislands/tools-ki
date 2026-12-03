@@ -426,7 +426,8 @@ export const createWorkCommand = (context: KiContext): Command => {
         const banner = await readWorkPackageBanner(store, folder, await requiredLocalRegistry(context.paths.state))
         const host = options.host ?? configuration.rig
         const timeZone = context.environment['TZ'] || undefined
-        for (const warning of staleAsks(banner, options.ask)) context.stderr.write(`ki: warning: ${warning}\n`)
+        for (const warning of [...banner.warnings, ...staleAsks(banner, options.ask)])
+          context.stderr.write(`ki: warning: ${warning}\n`)
         context.stdout.write(
           `${renderBanner(banner, {
             layout: options.short ? 'short' : 'full',

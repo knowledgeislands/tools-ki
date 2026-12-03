@@ -159,6 +159,8 @@ export interface WorkPackageBanner {
   readonly meetings: number
   /** The package repositories' roadmap counts, or null where none of them has a roadmap. */
   readonly roadmap: WorkPackageRoadmap | null
+  /** One warning for each item whose Defer or Blocked clause is malformed, read as do, naming its file and why. */
+  readonly warnings: readonly string[]
 }
 
 /** The lines of one `##` section, or of one `###` subsection inside it, up to the next heading of its level or above. */
@@ -248,24 +250,24 @@ interface Blocking {
   readonly on: { readonly text: string } | ClauseLink
 }
 
-/** A clause's ISO date and optional UTC time as one time, refusing a date or time that is none. */
-const clauseTime = (file: MarkdownFile, clause: string, date: string, time: string | undefined): string => {
+/** A malformed Defer or Blocked clause: the banner warns of it and reads its item as do. */
+class ClauseFault extends Error {}
+
+/** A clause's ISO date and optional UTC time as one time, faulting a date or time that is none. */
+const clauseTime = (clause: string, date: string, time: string | undefined): string => {
   const moment = time === undefined ? date : `${date}T${time}:00Z`
   if (Number.isNaN(Date.parse(moment)) || new Date(Date.parse(moment)).toISOString().slice(0, 10) !== date)
-    throw missing(file.path, clause, `is not a date: ${date}${time === undefined ? '' : ` ${time} UTC`}`)
+    throw new ClauseFault(`${clause} is not a date: ${date}${time === undefined ? '' : ` ${time} UTC`}`)
   return moment
 }
 
-/** The Defer clause ending an item's text, if any, refusing a date that is no date. */
-const deferral = (file: MarkdownFile, text: string): Deferral | undefined => {
+/** The Defer clause ending an item's text, if any, faulting a date that is no date. */
+const deferral = (text: string): Deferral | undefined => {
   const match = DEFER_CLAUSE.exec(text.trimEnd())
   if (!match) return undefined
   const [, holder, date, time, after, link, step] = match as unknown as readonly (string | undefined)[]
   if (date !== undefined)
-    return {
-      holder: holder as string,
-      release: { until: clauseTime(file, 'Defer', date, time), time: time !== undefined }
-    }
+    return { holder: holder as string, release: { until: clauseTime('Defer', date, time), time: time !== undefined } }
   return {
     holder: holder as string,
     release: { after: after as string, link: link as string, step: step === undefined ? null : Number(step) }
@@ -273,49 +275,56 @@ const deferral = (file: MarkdownFile, text: string): Deferral | undefined => {
 }
 
 /**
- * What a Blocked clause's `on` names: a change link where it is the whole of `on`, and otherwise plain text, refusing
+ * What a Blocked clause's `on` names: a change link where it is the whole of `on`, and otherwise plain text, faulting
  * a link that is only part of it or reaches no change document.
  */
-const blocker = (file: MarkdownFile, on: string): Blocking['on'] => {
+const blocker = (on: string): Blocking['on'] => {
   const link = BLOCKED_LINK.exec(on)
   if (link)
     return { after: link[1] as string, link: link[2] as string, step: link[3] === undefined ? null : Number(link[3]) }
   if (MARKDOWN_LINK.test(on.replace(INLINE_CODE, '')))
-    throw missing(
-      file.path,
-      'Blocked',
-      `holds a link that is not the whole of its on, or not to a change document: ${on}`
-    )
+    throw new ClauseFault(`Blocked holds a link that is not the whole of its on, or not to a change document: ${on}`)
   return { text: on }
 }
 
 /**
- * The Blocked clause ending an item's text, if any, refusing a date that is no date, a malformed `on`, a second
+ * The Blocked clause ending an item's text, if any, faulting a date that is no date, a malformed `on`, a second
  * Blocked clause and a Defer clause beside it, since an item carries one or the other, never both.
  */
-const blocking = (file: MarkdownFile, text: string): Blocking | undefined => {
+const blocking = (text: string): Blocking | undefined => {
   const match = BLOCKED_CLAUSE.exec(text.trimEnd())
   if (!match) return undefined
   const [, holder, date, time, rest] = match as unknown as readonly string[]
   const on = (rest as string).replace(/\s+/g, ' ').trim()
-  if (on.includes('**Blocked:**')) throw missing(file.path, 'Blocked', `is given twice on one item: ${on}`)
+  if (on.includes('**Blocked:**')) throw new ClauseFault(`Blocked is given twice on one item: ${on}`)
   if (DEFER_OPENING.test(text))
-    throw missing(file.path, 'Blocked', 'stands beside a Defer clause; an item carries one or the other, never both')
+    throw new ClauseFault('Blocked stands beside a Defer clause; an item carries one or the other, never both')
   return {
     holder: holder as string,
-    since: clauseTime(file, 'Blocked', date as string, time),
+    since: clauseTime('Blocked', date as string, time),
     time: time !== undefined,
-    on: blocker(file, on)
+    on: blocker(on)
   }
 }
 
-/** An item's one clause, a Blocked clause or a Defer clause, where it carries either. */
+/**
+ * An item's one clause, a Blocked clause or a Defer clause, where it carries either; or, where its clause is
+ * malformed, neither, and why, so the item reads as do with a warning.
+ */
 const clauses = (
-  file: MarkdownFile,
   text: string
-): { readonly deferral: Deferral | undefined; readonly blocking: Blocking | undefined } => {
-  const blocked = blocking(file, text)
-  return { blocking: blocked, deferral: blocked ? undefined : deferral(file, text) }
+): {
+  readonly deferral: Deferral | undefined
+  readonly blocking: Blocking | undefined
+  readonly fault: string | undefined
+} => {
+  try {
+    const blocked = blocking(text)
+    return { blocking: blocked, deferral: blocked ? undefined : deferral(text), fault: undefined }
+  } catch (error) {
+    // The clause readers above throw only a ClauseFault.
+    return { blocking: undefined, deferral: undefined, fault: (error as ClauseFault).message }
+  }
 }
 
 interface ListItem {
@@ -389,6 +398,8 @@ interface OpenItem {
   readonly holder: string | null
   readonly deferral: Deferral | undefined
   readonly blocking: Blocking | undefined
+  /** Why the item's clause is malformed, where it is, the item read as do. */
+  readonly fault: string | undefined
   readonly file: MarkdownFile
 }
 
@@ -427,14 +438,14 @@ const documentItems = (file: MarkdownFile): DocumentItems => {
         what: what(question),
         revised: timeField(file, 'ki-revised'),
         holder: 'owner',
-        ...clauses(file, question.item),
+        ...clauses(question.item),
         file
       })),
     steps: steps.map((step) => ({
       what: STEP_LEAD.exec(step.first)?.[1] ?? `${change} step ${step.number}`,
       revised: timeField(file, 'ki-revised'),
       holder: null,
-      ...clauses(file, step.text),
+      ...clauses(step.text),
       file
     }))
   }
@@ -451,33 +462,50 @@ const packageHolding = async (path: string): Promise<string | undefined> => {
   return undefined
 }
 
-/** A clause's link resolved to the package holding its change, named only where that is not the banner's own. */
+/**
+ * A clause's link resolved to the package holding its change, named only where that is not the banner's own; a fault
+ * where it reaches no work package.
+ */
 const resolveLink = async (
   item: OpenItem,
   clause: string,
   { after, link, step }: ClauseLink,
   own: string
-): Promise<{ readonly after: string; readonly package: string | null; readonly step: number | null }> => {
+): Promise<{ readonly after: string; readonly package: string | null; readonly step: number | null } | string> => {
   const holding = await packageHolding(dirname(resolve(dirname(item.file.path), link)))
-  if (holding === undefined) throw missing(item.file.path, clause, `links to ${link}, which is in no work package`)
+  if (holding === undefined) return `${clause} links to ${link}, which is in no work package`
   return { after, package: holding === own ? null : holding, step }
+}
+
+/** An open item as the banner shows it, and a warning where its clause was malformed and it is read as do. */
+interface ResolvedItem {
+  readonly item: WorkPackageItem
+  readonly warning: string | undefined
 }
 
 /**
  * An open item as the banner shows it: the worker its holder where it names none, and an `after` or `on` link resolved
- * to the package holding the change, named only where that is not the banner's own.
+ * to the package holding the change, named only where that is not the banner's own. An item whose clause is malformed
+ * reads as do, as one with no clause does, with a warning naming its file, the item and why.
  */
-const resolveItem = async (item: OpenItem, own: string, worker: string): Promise<WorkPackageItem> => {
+const resolveItem = async (item: OpenItem, own: string, worker: string): Promise<ResolvedItem> => {
   const base = { what: item.what, revised: item.revised }
+  const asDo = (fault: string | undefined): ResolvedItem => ({
+    item: { ...base, holder: item.holder ?? worker, release: null, blocked: null },
+    warning: fault === undefined ? undefined : `${item.file.path}: ${item.what}: ${fault}, so it is read as do`
+  })
   const { deferral: deferred, blocking: blocked } = item
   if (blocked !== undefined) {
     const on = 'text' in blocked.on ? blocked.on : await resolveLink(item, 'Blocked', blocked.on, own)
-    return { ...base, holder: blocked.holder, release: null, blocked: { since: blocked.since, time: blocked.time, on } }
+    if (typeof on === 'string') return asDo(on)
+    const block = { since: blocked.since, time: blocked.time, on }
+    return { item: { ...base, holder: blocked.holder, release: null, blocked: block }, warning: undefined }
   }
-  if (deferred === undefined) return { ...base, holder: item.holder ?? worker, release: null, blocked: null }
+  if (deferred === undefined) return asDo(item.fault)
   const release =
     'until' in deferred.release ? deferred.release : await resolveLink(item, 'Defer', deferred.release, own)
-  return { ...base, holder: deferred.holder, release, blocked: null }
+  if (typeof release === 'string') return asDo(release)
+  return { item: { ...base, holder: deferred.holder, release, blocked: null }, warning: undefined }
 }
 
 /** Every change document of a package and its sub-packages, in folder order. */
@@ -688,8 +716,13 @@ export const readWorkPackageBanner = async (
   const seated = await seat(store, entry)
   const resolveAll = (open: readonly OpenItem[]) =>
     Promise.all(open.map((item) => resolveItem(item, id, workerHolder(seated))))
-  const questions = [...(await resolveAll(items.flatMap((document) => document.questions)))].sort(oldestFirst)
-  const steps = [...(await resolveAll(items.flatMap((document) => document.steps)))].sort(oldestFirst)
+  const resolvedQuestions = await resolveAll(items.flatMap((document) => document.questions))
+  const resolvedSteps = await resolveAll(items.flatMap((document) => document.steps))
+  const questions = resolvedQuestions.map((resolved) => resolved.item).sort(oldestFirst)
+  const steps = resolvedSteps.map((resolved) => resolved.item).sort(oldestFirst)
+  const warnings = [...resolvedQuestions, ...resolvedSteps].flatMap((resolved) =>
+    resolved.warning === undefined ? [] : [resolved.warning]
+  )
   const parked = items.reduce((total, document) => total + document.parked, 0)
   const records = await roadmapRecords(entry, registry)
   const held = section(entry.body, /^## Held\s*$/, 2).filter((line) => line.startsWith('- ')).length
@@ -714,6 +747,7 @@ export const readWorkPackageBanner = async (
     held,
     meetings: await openMeetings(store, id, actorIds(entry.fields['ki-workers'])),
     roadmap: roadmapCounts(records),
-    toAccept: recordsToAccept(entry, records)
+    toAccept: recordsToAccept(entry, records),
+    warnings
   }
 }

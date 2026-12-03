@@ -195,6 +195,13 @@ const setup = async (fields: Fields = {}): Promise<Sandbox> => {
   return box
 }
 
+/** Exactly one warning, naming the change document by its path in the store's package, the item and why. */
+const expectOneClauseWarning = (stderr: string, fileAndItem: string, reason: string): void => {
+  expect(stderr.split('\n')).toHaveLength(2)
+  expect(stderr).toMatch(/^ki: warning: \/\S*\/store\/work\/ex\/ex\.summit\//)
+  expect(stderr).toContain(`/store/work/ex/ex.summit/${fileAndItem}: ${reason}, so it is read as do\n`)
+}
+
 const banner = (box: Sandbox, arguments_: string) => box.run(`ki work banner ${arguments_}`.trim(), { now })
 
 describe('ki work banner', () => {
@@ -582,7 +589,7 @@ describe('ki work banner', () => {
     [
       'a link only part of its on',
       'since 2026-11-18 · on waiting for [Alpha (10)](10-alpha.change.md)',
-      'Blocked holds a link that is not the whole of its on, or not to a change document: waiting for [Alpha (10)]'
+      'Blocked holds a link that is not the whole of its on, or not to a change document: waiting for [Alpha (10)](10-alpha.change.md)'
     ],
     [
       'a link to no change document',
@@ -592,28 +599,33 @@ describe('ki work banner', () => {
     [
       'a second Blocked clause',
       'since 2026-11-18 · on one **Blocked:** Ferris · since 2026-11-19 · on two',
-      'Blocked is given twice on one item'
+      'Blocked is given twice on one item: one **Blocked:** Ferris · since 2026-11-19 · on two'
     ],
     [
       'a Defer clause after it',
       'since 2026-11-18 · on a release **Defer:** Ferris · until 2026-12-04',
       'Blocked stands beside a Defer clause; an item carries one or the other, never both'
     ]
-  ])('refuses a Blocked clause with %s, naming the file', async (_case, clause, message) => {
-    const box = await setup()
-    await box.project.write(
-      'store/work/ex/ex.summit/20-beta.change.md',
-      markdown(
-        { 'ki-document-type': 'change@e11cee07f', 'ki-revised': '2026-11-19T00:30:00Z' },
-        `# Beta\n\n## 4. Steps\n\n1. [ ] **Build it.** **Blocked:** Ferris · ${clause}\n`
+  ])(
+    'warns of a Blocked clause with %s, naming the file and item, and reads the item as do',
+    async (_case, clause, message) => {
+      const box = await setup()
+      await box.project.write(
+        'store/work/ex/ex.summit/20-beta.change.md',
+        markdown(
+          { 'ki-document-type': 'change@e11cee07f', 'ki-revised': '2026-11-19T00:30:00Z' },
+          `# Beta\n\n## 4. Steps\n\n1. [ ] **Build it.** **Blocked:** Ferris · ${clause}\n`
+        )
       )
-    )
-    const result = await banner(box, 'ex.summit --short')
-    expect(result.exitCode).toBe(1)
-    expect(result.stderr).toContain(`20-beta.change.md: ${message}`)
-  })
+      const result = await banner(box, 'ex.summit --short')
+      expect(result.exitCode).toBe(0)
+      expectOneClauseWarning(result.stderr, '20-beta.change.md: Build it', message)
+      expect(result.stdout).toContain('\n🤖 1 do · 0 defer · 👤 4 do · 0 defer · ⛔ 0 blocked · 🅿️ 1 parked\n')
+      expect(result.stdout).toContain('\n- 🤖 do · Build it · Ward · at 00:30\n')
+    }
+  )
 
-  test('refuses a Defer clause standing before a Blocked clause on one question, naming the file', async () => {
+  test('warns of a Defer clause standing before a Blocked clause on one question, and reads it as the owner’s do', async () => {
     const box = await setup()
     await box.project.write(
       'store/work/ex/ex.summit/10-alpha.change.md',
@@ -621,9 +633,15 @@ describe('ki work banner', () => {
         '**BOTH:** which? **Defer:** owner · until 2026-12-04 **Blocked:** owner · since 2026-11-18 · on a release'
       ])
     )
-    const result = await banner(box, 'ex.summit --short')
-    expect(result.exitCode).toBe(1)
-    expect(result.stderr).toContain('10-alpha.change.md: Blocked stands beside a Defer clause')
+    const result = await banner(box, 'ex.summit --short --ask BOTH')
+    expect(result.exitCode).toBe(0)
+    expectOneClauseWarning(
+      result.stderr,
+      '10-alpha.change.md: BOTH',
+      'Blocked stands beside a Defer clause; an item carries one or the other, never both'
+    )
+    expect(result.stdout).toContain('\n🤖 0 do · 0 defer · 👤 2 do · 0 defer · ⛔ 0 blocked · 🅿️ 0 parked\n')
+    expect(result.stdout).toContain('\n- 👤 do · BOTH · owner · at yesterday 22:00\n')
   })
 
   test('names a step’s worker by its actor id or as worker where the roster names none, and drops steps on hold', async () => {
@@ -660,19 +678,24 @@ describe('ki work banner', () => {
     ],
     ['a day the month lacks', 'until 2026-02-30', 'Defer is not a date: 2026-02-30'],
     ['an hour the day lacks', 'until 2026-12-02 25:00 UTC', 'Defer is not a date: 2026-12-02 25:00 UTC']
-  ])('refuses a Defer clause with %s, naming the file', async (_case, release, message) => {
-    const box = await setup()
-    await box.project.write(
-      'store/work/ex/ex.summit/20-beta.change.md',
-      markdown(
-        { 'ki-document-type': 'change@e11cee07f', 'ki-revised': '2026-11-19T00:30:00Z' },
-        `# Beta\n\n## 4. Steps\n\n1. [ ] **Build it.** **Defer:** Ferris · ${release}\n`
+  ])(
+    'warns of a Defer clause with %s, naming the file and item, and reads the item as do',
+    async (_case, release, message) => {
+      const box = await setup()
+      await box.project.write(
+        'store/work/ex/ex.summit/20-beta.change.md',
+        markdown(
+          { 'ki-document-type': 'change@e11cee07f', 'ki-revised': '2026-11-19T00:30:00Z' },
+          `# Beta\n\n## 4. Steps\n\n1. [ ] **Build it.** **Defer:** Ferris · ${release}\n`
+        )
       )
-    )
-    const result = await banner(box, 'ex.summit --short')
-    expect(result.exitCode).toBe(1)
-    expect(result.stderr).toContain(`20-beta.change.md: ${message}`)
-  })
+      const result = await banner(box, 'ex.summit --short')
+      expect(result.exitCode).toBe(0)
+      expectOneClauseWarning(result.stderr, '20-beta.change.md: Build it', message)
+      expect(result.stdout).toContain('\n🤖 1 do · 0 defer · 👤 4 do · 0 defer · ⛔ 0 blocked · 🅿️ 1 parked\n')
+      expect(result.stdout).toContain('\n- 🤖 do · Build it · Ward · at 00:30\n')
+    }
+  )
 
   test('counts records to accept last in Project work, only where one or more await the owner', async () => {
     const box = await setup({ 'ki-level': 'project', 'ki-records': '\n  - EX-001\n  - EX-004\n  - EX-009' })
