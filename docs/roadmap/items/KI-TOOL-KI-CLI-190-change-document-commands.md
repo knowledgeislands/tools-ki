@@ -10,7 +10,7 @@ ki-blocks: []
 ki-blocked-by: []
 ki-baseline-ref: null
 ki-created-at: 2026-11-26T02:47:03Z
-ki-updated-at: 2026-11-26T02:47:03Z
+ki-updated-at: 2026-12-03T02:53:00Z
 ---
 
 # KI-TOOL-KI-CLI-190: Change document commands
@@ -37,3 +37,15 @@ The command model goes to Kris before any build. Its place in `ki`'s command sur
 ### Open questions
 
 - **KI-STEPS: the command model.** Which commands, their names and what each writes, for Kris's sanity check before implementation. Not yet drafted.
+
+Open question moved here from ki.tools' Tool adoptions (14) when ki.tools was regrouped for delivery on 3 December 2026; it waits on this record until the work is picked up, and it is the owner's to answer. It waits on ki.summit's Tools veneer layout (29).
+
+**KI-STEPS: draft the `ki work` command model?**
+
+- **Context.** Kris asked on 22 November for `ki work` commands such as `step add`, `tick`, `answer`, `query raise`, `clear` and `now set`, and to see the command model before anything is built. Not yet drafted; Tools veneer layout (29) gives the work model one home, `ki-work`.
+- **Query.** Draft the command model into KI-TOOL-KI-CLI-190 for your sanity check, building nothing?
+- **Options.**
+  - a) (recommended, confidence medium - drafting writes no code, but the command names may shift while Tools veneer layout (29) is in review) Yes, now.
+  - b) After Tools veneer layout (29) is agreed.
+
+Benefit: medium · Cascade: contained · Confidence: medium (Tools veneer layout (29) agreed settles it) · Waits on: none

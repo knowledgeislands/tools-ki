@@ -14,7 +14,7 @@ ki-blocks: []
 ki-blocked-by: []
 ki-baseline-ref: null
 ki-created-at: 2026-11-26T02:47:03Z
-ki-updated-at: 2026-11-26T02:47:03Z
+ki-updated-at: 2026-12-03T02:53:00Z
 ---
 
 # KI-TOOL-KI-CLI-186: Tolerate one bad member
@@ -78,3 +78,15 @@ This record only.
 ## Discussion
 
 Planning settles the exit status when some territories fail and others succeed, and whether `--json` carries the failures beside the results.
+
+Open question moved here from ki.tools' Tool adoptions (14) when ki.tools was regrouped for delivery on 3 December 2026; it waits on this record until the work is picked up, and it is the owner's to answer. Stage 2 is this record, then KI-TOOL-KI-CLI-187 and -188, and it starts only when Kris turns the `ki` tools back on (ki.tools' Held).
+
+**TOOLS-STAGE-2: start the switch's stage 2?**
+
+- **Context.** the outline of its ki.tools change document. Kris set the order on 24 November; the `ki` tools stay off until he turns them back on, and Ferris asks when it judges it time (ki.tools' Held).
+- **Query.** Adopt KI-TOOL-KI-CLI-186 to -188 and build them one at a time, each landing on your yes with a diff summary?
+- **Options.**
+  - a) (recommended, confidence high - Kris's own order, and each still lands only on his yes) Yes, starting with CLI-186.
+  - b) Not yet.
+
+Benefit: high (the dependency-age failures clear) · Cascade: wide (every repository `ki` audits) · Confidence: high · Waits on: Kris turning the `ki` tools back on

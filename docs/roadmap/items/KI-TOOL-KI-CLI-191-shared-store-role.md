@@ -14,7 +14,7 @@ ki-blocks: []
 ki-blocked-by: []
 ki-baseline-ref: null
 ki-created-at: 2026-11-26T02:47:03Z
-ki-updated-at: 2026-11-26T02:47:03Z
+ki-updated-at: 2026-12-03T02:53:00Z
 ---
 
 # KI-TOOL-KI-CLI-191: Shared store role
@@ -72,4 +72,14 @@ This record only.
 
 ## Discussion
 
-None.
+Open question moved here from ki.tools' Tool adoptions (14) when ki.tools was regrouped for delivery on 3 December 2026; it waits on this record until the work is picked up, and it is the owner's to answer.
+
+**CLI191-LAND: build the `shared` store role?**
+
+- **Context.** PART-HOME (26 November) declares hnr-shared only in hnr-principal, as its shared store; tools-ki's whole part is accepting `shared` in `declaredKnowledgeBaseStoreRoles`.
+- **Query.** Adopt KI-TOOL-KI-CLI-191 and build it, landing on your yes with a diff summary?
+- **Options.**
+  - a) (recommended, confidence high - one accepted value, which Kris's PART-HOME decision needs) Yes, after CLI-186.
+  - b) Not yet.
+
+Benefit: medium · Cascade: contained · Confidence: high · Waits on: Kris turning the `ki` tools back on
