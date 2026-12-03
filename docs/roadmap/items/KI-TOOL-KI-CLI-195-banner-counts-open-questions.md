@@ -6,12 +6,14 @@ ki-project: tools-burndown
 ki-priority: medium
 ki-size: s
 ki-assignee: work/ki.tools
-ki-status: triage
+ki-status: cancelled
+ki-resolution: merged
+ki-resolution-target: KI-TOOL-KI-CLI-185
 ki-blocks: []
 ki-blocked-by: []
 ki-baseline-ref: null
 ki-created-at: 2026-11-29T02:08:00Z
-ki-updated-at: 2026-12-03T07:19:08Z
+ki-updated-at: 2026-12-03T08:14:00Z
 ---
 
 # KI-TOOL-KI-CLI-195: Banner counts open questions
@@ -34,6 +36,10 @@ Found in ki.summit's Tools veneer layout (29), gap 1, with `ki-work` named as it
 ## Dependencies / blocks
 
 None. Its home becomes the `ki-work` tool under ki.summit's Tools veneer (12) and Tools veneer layout (29).
+
+## Cancelled
+
+Cancelled 3 December 2026 as merged. Decided by Kris, 3 December 2026, TOOLS-MERGE-195 a (change 35), under ROADMAP-CANCELS a: finding the banner's questions and reading their structured fields are the same question reader, so the work is one record. Its goal, context, boundary and open decision were folded into tools-ki's KI-TOOL-KI-CLI-185, `docs/roadmap/items/KI-TOOL-KI-CLI-185-structured-question-fields.md`, which now finds every open question under a change document's Open section as well as reading its raised time and state. Nothing is left outstanding here.
 
 ## Discussion
 
