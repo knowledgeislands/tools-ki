@@ -9,19 +9,19 @@
     "yaml": "^2.9.1"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.6",
+    "@biomejs/biome": "2.6.8",
     "@commitlint/cli": "^21.2.4",
     "@commitlint/config-conventional": "^21.2.4",
     "@types/bun": "^1.4.4",
     "@types/node": "^26.6.6",
-    "@vitest/coverage-v8": "^5.1.0",
-    "dependency-cruiser": "^18.7.2",
-    "knip": "^6.44.2",
-    "lint-staged": "^17.6.0",
-    "rumdl": "^0.3.2",
+    "@vitest/coverage-v8": "^5.1.1",
+    "dependency-cruiser": "^18.8.0",
+    "knip": "^6.46.1",
+    "lint-staged": "^17.6.1",
+    "rumdl": "^0.3.5",
     "syncpack": "^15.3.3",
     "typescript": "^7.0.2",
-    "vitest": "^5.1.0"
+    "vitest": "^5.1.1"
   },
   "engines": {
     "node": ">=22"
