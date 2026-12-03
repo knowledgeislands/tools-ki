@@ -13,7 +13,7 @@ ki-blocks: []
 ki-blocked-by: []
 ki-baseline-ref: c8210e248489ccae243ee1e325bff386de4f3c8e
 ki-created-at: 2026-12-02T14:02:21Z
-ki-updated-at: 2026-12-03T01:18:35Z
+ki-updated-at: 2026-12-03T01:31:00Z
 ---
 
 # KI-TOOL-KI-CLI-202: Banner do and defer
@@ -95,4 +95,5 @@ Gilder added the Blocked clause beside Defer in the backpack's `ki-work-package`
 - A blocked item counts `⛔` whoever holds it, never do or defer, and is listed after the four piles, the longest blocked first and uncapped, as `⛔ <what> · <holder> · at <since>`, the time alone today or `2 December 16:30` otherwise, `2 December` for a date alone; `on` is not shown, as the standard's item form leaves it out.
 - A Blocked clause with an impossible date or time, a link in no package, a link that is not the whole of `on` or not to a change document, a second Blocked clause, or a Defer clause beside it is refused, naming the file, as a malformed Defer clause already is. FOLDER-10 warns on the same faults in the backpack's audit.
 - `--blocked <n>` is retired, hidden, accepted and ignored with a warning, as `--running` and `--queued` are; `--stuck "<what> stuck · <holder> · at <time>"`, repeatable, lists stuck work the session sees under `⛔`, after the files' blocked items, uncounted. `--ask` skips a blocked question's tag with a warning.
+- Gilder then decided that the banner warns and carries on (3 December 2026, on `ferris/clause-warn`): a malformed Defer or Blocked clause, with any of the faults above or a Defer link in no package, gets one warning on standard error naming the file, the item and why, the item is read as do, and the banner prints and exits 0, so a banner never fails over one malformed clause.
 - The tests, the manual, the help text, the command inventory, the README and the changelog follow; the full gate runs.
