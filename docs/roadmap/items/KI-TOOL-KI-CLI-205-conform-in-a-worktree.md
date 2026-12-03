@@ -9,8 +9,8 @@ ki-status: triage
 ki-blocks: []
 ki-blocked-by: []
 ki-baseline-ref: null
-ki-created-at: 2026-12-03T06:40:00Z
-ki-updated-at: 2026-12-03T06:40:00Z
+ki-created-at: 2026-12-03T07:02:00Z
+ki-updated-at: 2026-12-03T07:02:00Z
 ---
 
 # KI-TOOL-KI-CLI-205: Conform in a worktree
