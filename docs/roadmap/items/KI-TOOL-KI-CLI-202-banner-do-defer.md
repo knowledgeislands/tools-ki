@@ -13,7 +13,7 @@ ki-blocks: []
 ki-blocked-by: []
 ki-baseline-ref: c8210e248489ccae243ee1e325bff386de4f3c8e
 ki-created-at: 2026-12-02T14:02:21Z
-ki-updated-at: 2026-12-03T02:40:00Z
+ki-updated-at: 2026-12-03T03:29:00Z
 ---
 
 # KI-TOOL-KI-CLI-202: Banner do and defer
@@ -106,3 +106,13 @@ Kris decided IDEAS-HOME a on 3 December 2026: ideas live only in the territory's
 - Open counts every record neither done nor cancelled, `triage` included; done awaiting prune is unchanged.
 - A fixture shaped like tmx.summit, tmx-principal with no records and six ideas beside its README, and tmx-agent-backpack naming it as Capital, reads `🗺️ roadmap · 0 records · 0 open · 0 done awaiting prune · 6 ideas`, where the banner showed 0 ideas before.
 - The tests, the manual, the README and the changelog follow; the full gate runs.
+
+### Follow-up: counts cover every listed line (3 December 2026)
+
+Kris decided COUNT-MISMATCH a on 3 December 2026, through Gilder, who is landing the rule in the backpack's `ki-coordination`: each count covers every line listed under it, whether read from the package's change documents or passed in with `--do`, `--defer` or the stuck items. A passed line that repeats a file item counts once, and a count and its list never disagree. This replaces the answer of 2 December that the session's lines are listed but not counted. Delivered on `ferris/banner-counts`:
+
+- The banner builds each pile's full list once, the session's lines and the files' together, and both the counts line and the capped items read from it, so each count is its pile's listed lines with the rest line's hidden ones. Runs given with `--do` count under `🤖 do`, work given with `--defer` under its holder's defer, stuck work under `⛔`, and an `--item` under the pile its glyph leads, `🅿️` included, where the parked count adds it to the change documents' parked queries.
+- A passed line repeats a file item when its `<what>` equals the name of one of the package's open questions, unticked steps or parked queries, compared exactly after trimming whitespace and ignoring case. A question is named by its tag and a step by its bold lead or `<change> step <n>`; a stuck line's trailing `stuck` is left off first. The repeat is left out wherever the file item stands, and the file item's line is listed and counted once. A near match, such as `Land the readers` beside the step `Land the reader`, stays a line of its own.
+- The scroll's "waiting on you" counts the owner's do lines listed, and on hold the parked count too; "running" counts the run lines listed under `🤖 do`, and is still nothing on hold or once finished. The rest line still counts every hidden item, the session's included.
+- The tests cover the passed lines counted in their piles, a passed line repeating a question, step or parked query counted and listed once, near matches kept, and the counts agreeing with the listed lines and rest lines when the piles are capped. The help text, the manual, the command inventory, the README and the changelog no longer say the passed lines go uncounted; the full gate runs.
+- Open points: a run repeating a file step is listed as the step, held by the worker, so "running" leaves it out though it runs. A run passed while the package is on hold or finished is listed but the scroll still says nothing running, as before.
