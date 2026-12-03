@@ -13,7 +13,7 @@ ki-blocks: []
 ki-blocked-by: []
 ki-baseline-ref: c8210e248489ccae243ee1e325bff386de4f3c8e
 ki-created-at: 2026-12-02T14:02:21Z
-ki-updated-at: 2026-12-02T14:18:43Z
+ki-updated-at: 2026-12-03T01:18:35Z
 ---
 
 # KI-TOOL-KI-CLI-202: Banner do and defer
@@ -86,3 +86,13 @@ Plan, delivered on `ferris/ask-skip-stale`:
 - The open tags still lead the owner's do in the order given, and the oldest open questions fill the rest under the cap, as before.
 - The package reader keeps the parked questions' tags, and on hold every open question's, so a parked tag is called parked rather than missing.
 - The tests, the manual, the help text, the command inventory and the changelog follow; the full gate runs.
+
+### Follow-up: the Blocked clause (3 December 2026)
+
+Gilder added the Blocked clause beside Defer in the backpack's `ki-work-package` and `ki-coordination` (BLOCKED-READ, 2 December 2026), so `⛔` is read from the files alone. Delivered on `ferris/banner-blocked`:
+
+- The package reader takes `**Blocked:** <holder> · since <YYYY-MM-DD>[ <HH:MM> UTC] · on <what blocks it>` at the end of an open question or unticked step, read whole with its continuation lines, `on` plain text or a whole change link with an optional step, resolved to its package as a Defer clause's `after` is.
+- A blocked item counts `⛔` whoever holds it, never do or defer, and is listed after the four piles, the longest blocked first and uncapped, as `⛔ <what> · <holder> · at <since>`, the time alone today or `2 December 16:30` otherwise, `2 December` for a date alone; `on` is not shown, as the standard's item form leaves it out.
+- A Blocked clause with an impossible date or time, a link in no package, a link that is not the whole of `on` or not to a change document, a second Blocked clause, or a Defer clause beside it is refused, naming the file, as a malformed Defer clause already is. FOLDER-10 warns on the same faults in the backpack's audit.
+- `--blocked <n>` is retired, hidden, accepted and ignored with a warning, as `--running` and `--queued` are; `--stuck "<what> stuck · <holder> · at <time>"`, repeatable, lists stuck work the session sees under `⛔`, after the files' blocked items, uncounted. `--ask` skips a blocked question's tag with a warning.
+- The tests, the manual, the help text, the command inventory, the README and the changelog follow; the full gate runs.
