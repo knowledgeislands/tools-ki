@@ -13,7 +13,7 @@ ki-blocks: []
 ki-blocked-by: []
 ki-baseline-ref: c8210e248489ccae243ee1e325bff386de4f3c8e
 ki-created-at: 2026-12-02T14:02:21Z
-ki-updated-at: 2026-12-03T01:31:00Z
+ki-updated-at: 2026-12-03T02:40:00Z
 ---
 
 # KI-TOOL-KI-CLI-202: Banner do and defer
@@ -97,3 +97,12 @@ Gilder added the Blocked clause beside Defer in the backpack's `ki-work-package`
 - `--blocked <n>` is retired, hidden, accepted and ignored with a warning, as `--running` and `--queued` are; `--stuck "<what> stuck · <holder> · at <time>"`, repeatable, lists stuck work the session sees under `⛔`, after the files' blocked items, uncounted. `--ask` skips a blocked question's tag with a warning.
 - Gilder then decided that the banner warns and carries on (3 December 2026, on `ferris/clause-warn`): a malformed Defer or Blocked clause, with any of the faults above or a Defer link in no package, gets one warning on standard error naming the file, the item and why, the item is read as do, and the banner prints and exits 0, so a banner never fails over one malformed clause.
 - The tests, the manual, the help text, the command inventory, the README and the changelog follow; the full gate runs.
+
+### Follow-up: ideas from the Harbour (3 December 2026)
+
+Kris decided IDEAS-HOME a on 3 December 2026: ideas live only in the territory's ideation, the Capital's `+/_HARBOUR/`, never as records, and Gilder's roadmap line counts them there, `triage` records counting under open. Delivered on `ferris/banner-ideas`:
+
+- The roadmap line's ideas counts the Markdown notes directly in the Harbour area of each distinct Capital the package's repositories declare in `[skills.ki-repo] capital`, found by the existing `capitalRoot` resolver: the repository itself where it is its own Capital, else its registered local checkout. The area's `README.md`, any file leading with `_` or `.`, and anything in a folder inside it are not idea notes. A Capital with no local checkout or no Harbour area adds none, never a failure.
+- Open counts every record neither done nor cancelled, `triage` included; done awaiting prune is unchanged.
+- A fixture shaped like tmx.summit, tmx-principal with no records and six ideas beside its README, and tmx-agent-backpack naming it as Capital, reads `🗺️ roadmap · 0 records · 0 open · 0 done awaiting prune · 6 ideas`, where the banner showed 0 ideas before.
+- The tests, the manual, the README and the changelog follow; the full gate runs.
