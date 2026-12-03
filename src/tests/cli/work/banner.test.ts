@@ -818,9 +818,8 @@ describe('ki work banner', () => {
       [
         '### 🤖 With worker · at 01:00 GMT',
         '',
-        '🤖 3 do · 1 defer · 👤 5 do · 2 defer · ⛔ 2 blocked · 🅿️ 2 parked',
+        '🤖 2 do · 1 defer · 👤 5 do · 2 defer · ⛔ 2 blocked · 🅿️ 2 parked',
         '',
-        '- 🤖 do · work-model · run/work-model · at 03:20',
         '- 🤖 do · review · run/review · at 03:30',
         '- 🤖 tools fix · work/ex.tools · at 03:05',
         '- 🤖 defer · review · Ferris · until 4 December',
@@ -1142,7 +1141,7 @@ describe('ki work banner', () => {
         '--defer',
         'LATER · owner · after Beta (20)',
         '--stuck',
-        'work-model stuck · run/work-model · at 03:25',
+        'old-run stuck · run/old-run · at 03:25',
         '--item',
         '👤 do · WORK-HOME · owner · at 02:58',
         '--item',
@@ -1166,7 +1165,7 @@ describe('ki work banner', () => {
         '- 👤 do · ALPHA-ONE · owner · at yesterday 22:00',
         '- 👤 2 more in the change documents · owner',
         '- 👤 defer · LATER · owner · after Beta (20)',
-        '- ⛔ work-model stuck · run/work-model · at 03:25',
+        '- ⛔ old-run stuck · run/old-run · at 03:25',
         '- 🅿️ 1 query in the change documents',
         '- 🅿️ a tangent · owner · at 01:10'
       ].join('\n')
@@ -1259,6 +1258,146 @@ describe('ki work banner', () => {
       ].join('\n')
     )
     expect(result.stdout).toContain(`\n${tally(result.stdout)}\n`)
+  })
+
+  test('reproduces the standard’s worked With worker banner, 7 do, a stuck run then counting under ⛔ alone', async () => {
+    const box = await sandbox()
+    box.setEnv({ ...LONDON, MCP_CAIRN_STORE: `${box.project.path}/store` })
+    const work = 'store/work/ki/ki.ways-of-working'
+    await box.project.write(
+      `${work}/_index.md`,
+      entry({
+        'ki-id': 'ki.ways-of-working',
+        'ki-role': 'wayfarer',
+        'ki-repositories': '\n  - example/ways',
+        'ki-since': '2026-06-10T22:41:00Z',
+        'ki-workers': '\n  - id: actor:Kitteth\n    role: wayfarer\n    status: active'
+      })
+    )
+    await box.project.write(
+      `${work}/10-routes.change.md`,
+      markdown(
+        { 'ki-document-type': 'change@e11cee07f', 'ki-revised': '2026-06-10T20:30:00Z' },
+        [
+          '# Routes',
+          '',
+          '## 5. Steps',
+          '',
+          '1. [ ] **Name the work routes**',
+          '2. [ ] **Route two**',
+          '3. [ ] **Route three**',
+          '4. [ ] **Route four**',
+          '5. [ ] **Route five**',
+          '6. [ ] **Bump rumdl to 0.3.5** **Defer:** Kitteth · until 2026-12-04',
+          "7. [ ] **Name the store's owner** **Blocked:** Kitteth · since 2026-06-10 21:40 UTC · on the roster",
+          ''
+        ].join('\n')
+      )
+    )
+    await box.project.write(
+      `${work}/20-work-model.change.md`,
+      markdown(
+        { 'ki-document-type': 'change@e11cee07f', 'ki-revised': '2026-06-10T21:58:00Z' },
+        [
+          '# Work model',
+          '',
+          '## 7. Open',
+          '',
+          '### 7.1 Questions',
+          '',
+          '1. **WORK-HOME:** where the work lives.',
+          '2. **WORK-ROUTES:** the routes. **Defer:** owner · after [Work model (20)](20-work-model.change.md)',
+          ''
+        ].join('\n')
+      )
+    )
+    await box.project.write(`${work}/30-later.change.md`, change(undefined, [], false))
+    await box.project.write('store/roster/roles/wayfarer/_index.md', markdown({ 'ki-glyph': '⚒️' }, '# Wayfarer\n'))
+    await box.project.write('ways/.ki.toml', declaration(true, 'ways', 'ways'))
+    await harbour(box, 'ways', ['one-idea'])
+    for (const [number, status] of [
+      [1, 'draft'],
+      [2, 'draft'],
+      [3, 'ready'],
+      [4, 'triage'],
+      [5, 'done']
+    ] as const)
+      await box.project.write(
+        `ways/docs/roadmap/items/EX-00${number}-record.md`,
+        record(number, [...(status === 'triage' ? [] : ['ki-horizon: now']), `ki-status: ${status}`])
+      )
+    await registry(box, ['ways'])
+    const worked = (extra: readonly string[]) =>
+      box.run(
+        [
+          'ki',
+          'work',
+          'banner',
+          'ki.ways-of-working',
+          '--no-art',
+          '--do',
+          'work-model · run/work-model · at 23:20',
+          '--do',
+          'tools-burndown fix · run/tools-burndown · at 23:05',
+          ...extra
+        ],
+        { now: () => Date.parse('2026-06-10T22:41:00Z') }
+      )
+    const result = await worked([])
+    expect(result.stderr).toBe('')
+    expect(result.stdout).toBe(
+      [
+        '### 🤖 With worker · at 23:41 BST',
+        '',
+        '🤖 7 do · 1 defer · 👤 1 do · 1 defer · ⛔ 1 blocked · 🅿️ 0 parked',
+        '',
+        '🗺️ roadmap · 5 records · 4 open · 1 done awaiting prune · 1 idea',
+        '',
+        '📦 package · changes 3 · open 2 · held 0 · meetings 0',
+        '',
+        '- 🤖 do · work-model · run/work-model · at 23:20',
+        '- 🤖 do · tools-burndown fix · run/tools-burndown · at 23:05',
+        '- 🤖 do · Name the work routes · Kitteth · at 21:30',
+        '- 🤖 4 more in the change documents · Kitteth',
+        '- 🤖 defer · Bump rumdl to 0.3.5 · Kitteth · until 4 December',
+        '- 👤 do · WORK-HOME · owner · at 22:58',
+        '- 👤 defer · WORK-ROUTES · owner · after Work model (20)',
+        "- ⛔ Name the store's owner · Kitteth · at 22:40",
+        '',
+        '⚒️ 🔑 ki.ways-of-working',
+        ''
+      ].join('\n')
+    )
+    const stuck = await worked(['--stuck', 'Work-Model stuck · run/work-model · at 23:30'])
+    expect(stuck.stdout).toContain(
+      [
+        '🤖 6 do · 1 defer · 👤 1 do · 1 defer · ⛔ 2 blocked · 🅿️ 0 parked',
+        '',
+        '🗺️ roadmap · 5 records · 4 open · 1 done awaiting prune · 1 idea',
+        '',
+        '📦 package · changes 3 · open 2 · held 0 · meetings 0',
+        '',
+        '- 🤖 do · tools-burndown fix · run/tools-burndown · at 23:05',
+        '- 🤖 do · Name the work routes · Kitteth · at 21:30',
+        '- 🤖 do · Route two · Kitteth · at 21:30',
+        '- 🤖 3 more in the change documents · Kitteth',
+        '- 🤖 defer · Bump rumdl to 0.3.5 · Kitteth · until 4 December',
+        '- 👤 do · WORK-HOME · owner · at 22:58',
+        '- 👤 defer · WORK-ROUTES · owner · after Work model (20)',
+        "- ⛔ Name the store's owner · Kitteth · at 22:40",
+        '- ⛔ Work-Model stuck · run/work-model · at 23:30',
+        ''
+      ].join('\n')
+    )
+    expect(stuck.stdout).toContain(`\n${tally(stuck.stdout)}\n`)
+    const owner = await worked([
+      '--item',
+      '👤 do · WORK-NOTE · owner · at 23:00',
+      '--item',
+      '⛔ work-note stuck · owner · at 23:10'
+    ])
+    expect(owner.stdout).toContain('\n🤖 7 do · 1 defer · 👤 1 do · 1 defer · ⛔ 2 blocked · 🅿️ 0 parked\n')
+    expect(owner.stdout).not.toContain('WORK-NOTE')
   })
 
   test('keeps each count equal to its capped pile’s lines and rest line, the rest line counting every hidden item', async () => {

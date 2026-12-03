@@ -378,7 +378,8 @@ export const staleAsks = (banner: WorkPackageBanner, asks: readonly string[]): r
 /**
  * The banner's listing: in each pile the session's own lines first, then the files', the owner's do led by the asked
  * questions. A session line whose what names one of the package's open questions, steps or parked queries repeats
- * that item, so it is left out, and the file item's line stands for both.
+ * that item, so it is left out, and the file item's line stands for both. A session do line whose what names a stuck
+ * item the session lists is left out too, as stuck work counts under `⛔` and never under do.
  */
 const listingOf = (banner: WorkPackageBanner, options: BannerOptions): Listing => {
   const pile = piles(banner)
@@ -401,22 +402,23 @@ const listingOf = (banner: WorkPackageBanner, options: BannerOptions): Listing =
       .map((item) => `${glyph} ${WORDS.defer}${WORDS.join}${item}`)
       .filter((item) => (sessionHolder(item) === WORDS.ownerHolder) === owner)
   const parked = session(given('🅿️'))
+  const stuck = session([...options.stuck.map((item) => `${WORDS.blocked} ${item}`), ...given('⛔')])
+  const stuckWhats = new Set(stuck.map((entry) => matchKey(sessionWhat(entry.line))).filter(Boolean))
+  const moving = (entries: readonly Entry[]): readonly Entry[] =>
+    entries.filter((entry) => !stuckWhats.has(matchKey(sessionWhat(entry.line))))
   return {
     lines: {
-      '🤖 do': [...session([...runs, ...given('🤖 do')]), ...files(WORDS.robot, pile.robotDo)],
+      '🤖 do': [...moving(session([...runs, ...given('🤖 do')])), ...files(WORDS.robot, pile.robotDo)],
       '🤖 defer': [
         ...session([...deferred(WORDS.robot, false), ...given('🤖 defer')]),
         ...files(WORDS.robot, pile.robotDefer)
       ],
-      '👤 do': [...files(WORDS.owner, asked), ...session(given('👤 do')), ...files(WORDS.owner, others)],
+      '👤 do': [...files(WORDS.owner, asked), ...moving(session(given('👤 do'))), ...files(WORDS.owner, others)],
       '👤 defer': [
         ...session([...deferred(WORDS.owner, true), ...given('👤 defer')]),
         ...files(WORDS.owner, pile.ownerDefer)
       ],
-      '⛔': [
-        ...pile.blocked.map((item) => ({ line: blockedItem(item, options), holder: item.holder })),
-        ...session([...options.stuck.map((item) => `${WORDS.blocked} ${item}`), ...given('⛔')])
-      ],
+      '⛔': [...pile.blocked.map((item) => ({ line: blockedItem(item, options), holder: item.holder })), ...stuck],
       '🅿️': [
         ...(banner.parked
           ? [{ line: `🅿️ ${plural(banner.parked, 'query', 'queries')} in the change documents`, holder: '' }]

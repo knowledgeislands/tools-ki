@@ -370,7 +370,7 @@ export const createWorkCommand = (context: KiContext): Command => {
       .addOption(new Option('--blocked <n>').argParser(liveCount).hideHelp())
       .option(
         '--stuck <item>',
-        "stuck work the session sees, <what> stuck · <holder> · at <time>, listed and counted as a ⛔ item after the files' blocked items (repeatable)",
+        "stuck work the session sees, <what> stuck · <holder> · at <time>, listed and counted as a ⛔ item after the files' blocked items, never under do (repeatable)",
         collectStuck,
         []
       )

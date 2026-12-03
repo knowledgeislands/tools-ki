@@ -1730,7 +1730,13 @@ queries, a question by its tag and a step by its bold lead or
 .IR "<change> step <n>" ,
 compared exactly after trimming whitespace and ignoring case, repeats
 that item: it is left out, and the file's line is listed and counted
-once in its place, a near match being kept as a line of its own. The
+once in its place, a near match being kept as a line of its own. A
+passed do line whose
+.I <what>
+names a stuck item the session lists, matched the same way, is left
+out, as stuck work counts under
+.B ⛔
+alone and never under do. The
 scroll's waiting on you counts the owner's do items listed, and on
 hold the parked ones too; running counts the run lines listed under
 .IR "🤖 do" .
