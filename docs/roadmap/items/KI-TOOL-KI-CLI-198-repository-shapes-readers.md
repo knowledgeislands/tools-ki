@@ -4,6 +4,7 @@ ki-area: CLI
 title: Repository shapes readers
 ki-kind: deliver
 ki-purpose: corrective
+ki-project: tools-burndown
 ki-priority: high
 ki-size: l
 ki-assignee: work/ki.tools
@@ -13,7 +14,7 @@ ki-blocks: []
 ki-blocked-by: []
 ki-baseline-ref: null
 ki-created-at: 2026-12-02T07:52:00Z
-ki-updated-at: 2026-12-02T09:27:50Z
+ki-updated-at: 2026-12-03T07:19:08Z
 ---
 
 # KI-TOOL-KI-CLI-198: Repository shapes readers

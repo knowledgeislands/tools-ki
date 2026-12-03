@@ -2,6 +2,7 @@
 ki-id: KI-TOOL-KI-CLI-189
 ki-area: CLI
 title: Prune-due and source checks
+ki-project: tools-burndown
 ki-priority: low
 ki-size: m
 ki-assignee: work/ki.tools
@@ -10,7 +11,7 @@ ki-blocks: []
 ki-blocked-by: []
 ki-baseline-ref: null
 ki-created-at: 2026-11-26T02:47:03Z
-ki-updated-at: 2026-11-26T02:47:03Z
+ki-updated-at: 2026-12-03T07:19:08Z
 ---
 
 # KI-TOOL-KI-CLI-189: Prune-due and source checks

@@ -4,6 +4,7 @@ ki-area: CLI
 title: Shared store role
 ki-kind: deliver
 ki-purpose: capability
+ki-project: tools-burndown
 ki-component: repo
 ki-priority: medium
 ki-size: s
@@ -14,7 +15,7 @@ ki-blocks: []
 ki-blocked-by: []
 ki-baseline-ref: null
 ki-created-at: 2026-11-26T02:47:03Z
-ki-updated-at: 2026-12-03T02:53:00Z
+ki-updated-at: 2026-12-03T07:19:08Z
 ---
 
 # KI-TOOL-KI-CLI-191: Shared store role

@@ -4,6 +4,7 @@ ki-area: CLI
 title: Backpack step 8 readers
 ki-kind: deliver
 ki-purpose: corrective
+ki-project: tools-burndown
 ki-priority: medium
 ki-size: s
 ki-assignee: work/ki.tools
@@ -13,7 +14,7 @@ ki-blocks: []
 ki-blocked-by: []
 ki-baseline-ref: 6185faa4da77d0a4eefda69068374a7fdf60544f
 ki-created-at: 2026-12-02T08:54:13Z
-ki-updated-at: 2026-12-03T03:58:00Z
+ki-updated-at: 2026-12-03T07:19:08Z
 ---
 
 # KI-TOOL-KI-CLI-201: Backpack step 8 readers

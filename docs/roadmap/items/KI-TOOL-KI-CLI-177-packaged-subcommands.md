@@ -2,6 +2,7 @@
 ki-id: KI-TOOL-KI-CLI-177
 ki-area: CLI
 title: Packaged subcommands
+ki-project: tools-veneer
 ki-priority: low
 ki-size: l
 ki-status: triage
@@ -10,7 +11,7 @@ ki-blocks: []
 ki-blocked-by: [KI-TOOL-KI-CLI-176]
 ki-baseline-ref: null
 ki-created-at: 2026-11-05T02:20:48Z
-ki-updated-at: 2026-11-22T18:15:54Z
+ki-updated-at: 2026-12-03T07:19:08Z
 ---
 
 # Packaged subcommands

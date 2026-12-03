@@ -4,6 +4,7 @@ ki-area: CLI
 title: Banner do and defer
 ki-kind: deliver
 ki-purpose: capability
+ki-project: tools-burndown
 ki-priority: high
 ki-size: m
 ki-assignee: work/ki.tools
@@ -13,7 +14,7 @@ ki-blocks: []
 ki-blocked-by: []
 ki-baseline-ref: c8210e248489ccae243ee1e325bff386de4f3c8e
 ki-created-at: 2026-12-02T14:02:21Z
-ki-updated-at: 2026-12-03T03:37:00Z
+ki-updated-at: 2026-12-03T07:19:08Z
 ---
 
 # KI-TOOL-KI-CLI-202: Banner do and defer

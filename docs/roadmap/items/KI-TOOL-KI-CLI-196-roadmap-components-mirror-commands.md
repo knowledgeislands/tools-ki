@@ -2,6 +2,7 @@
 ki-id: KI-TOOL-KI-CLI-196
 ki-area: CLI
 title: Roadmap components mirror commands
+ki-project: tools-burndown
 ki-priority: low
 ki-size: s
 ki-assignee: work/ki.tools
@@ -10,7 +11,7 @@ ki-blocks: []
 ki-blocked-by: []
 ki-baseline-ref: null
 ki-created-at: 2026-11-29T02:08:00Z
-ki-updated-at: 2026-11-29T02:08:00Z
+ki-updated-at: 2026-12-03T07:19:08Z
 ---
 
 # KI-TOOL-KI-CLI-196: Roadmap components mirror commands

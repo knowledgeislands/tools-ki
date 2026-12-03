@@ -4,6 +4,7 @@ ki-area: CLI
 title: Tolerate newer retired names
 ki-kind: deliver
 ki-purpose: corrective
+ki-project: tools-burndown
 ki-component: repo
 ki-priority: medium
 ki-size: s
@@ -14,7 +15,7 @@ ki-blocks: []
 ki-blocked-by: []
 ki-baseline-ref: null
 ki-created-at: 2026-11-26T02:47:03Z
-ki-updated-at: 2026-11-26T02:47:03Z
+ki-updated-at: 2026-12-03T07:19:08Z
 ---
 
 # KI-TOOL-KI-CLI-188: Tolerate newer retired names

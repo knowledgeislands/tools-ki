@@ -2,6 +2,7 @@
 ki-id: KI-TOOL-KI-CLI-181
 ki-area: CLI
 title: Homebrew tap automation
+ki-project: tools-burndown
 ki-priority: medium
 ki-size: s
 ki-status: triage
@@ -10,7 +11,7 @@ ki-blocks: []
 ki-blocked-by: []
 ki-baseline-ref: null
 ki-created-at: 2026-11-14T19:09:45Z
-ki-updated-at: 2026-11-26T02:47:03Z
+ki-updated-at: 2026-12-03T07:19:08Z
 ---
 
 # Homebrew tap automation

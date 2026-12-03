@@ -4,6 +4,7 @@ ki-area: CLI
 title: Vendored copy moved-on note
 ki-kind: deliver
 ki-purpose: capability
+ki-project: tools-burndown
 ki-priority: low
 ki-size: s
 ki-assignee: work/ki.tools
@@ -13,7 +14,7 @@ ki-blocks: []
 ki-blocked-by: []
 ki-baseline-ref: null
 ki-created-at: 2026-11-20T12:50:00Z
-ki-updated-at: 2026-11-20T12:50:00Z
+ki-updated-at: 2026-12-03T07:19:08Z
 ---
 
 # KI-TOOL-KI-CLI-183: Vendored copy moved-on note

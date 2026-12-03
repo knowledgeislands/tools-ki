@@ -4,6 +4,7 @@ ki-area: CLI
 title: Retire Streams search zone
 ki-kind: deliver
 ki-purpose: corrective
+ki-project: tools-burndown
 ki-priority: low
 ki-size: s
 ki-assignee: work/ki.tools
@@ -13,7 +14,7 @@ ki-blocks: []
 ki-blocked-by: []
 ki-baseline-ref: 6185faa4da77d0a4eefda69068374a7fdf60544f
 ki-created-at: 2026-12-02T08:37:00Z
-ki-updated-at: 2026-12-02T09:04:24Z
+ki-updated-at: 2026-12-03T07:19:08Z
 ---
 
 # KI-TOOL-KI-CLI-200: Retire Streams search zone

@@ -2,6 +2,7 @@
 ki-id: KI-TOOL-KI-CLI-185
 ki-area: CLI
 title: Structured question fields
+ki-project: tools-veneer
 ki-priority: medium
 ki-size: m
 ki-assignee: work/ki.summit
@@ -10,7 +11,7 @@ ki-blocks: []
 ki-blocked-by: []
 ki-baseline-ref: null
 ki-created-at: 2026-11-22T18:39:52Z
-ki-updated-at: 2026-11-22T18:39:52Z
+ki-updated-at: 2026-12-03T07:19:08Z
 ---
 
 # KI-TOOL-KI-CLI-185: Structured question fields
