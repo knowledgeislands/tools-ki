@@ -8,7 +8,7 @@ Specifications describe what the built CLI does. Decision Records explain why a 
 
 ## Reading a requirement
 
-Each numbered requirement states one current behaviour using RFC-2119 language, declares its conformance state, and names concrete verification and evidence.
+Each numbered requirement states one accepted behaviour using RFC-2119 language, declares its conformance state, and names concrete verification and evidence. The state is `conforming` when the built CLI does what the requirement says, `pending` when the requirement is accepted but not yet built, and `divergent` when the CLI does otherwise; a `pending` requirement normally carries no evidence.
 
 ```markdown
 ### REPO-AUDIT-001 — Example behaviour
@@ -28,7 +28,7 @@ Each area owns one uppercase prefix. Identifiers use `<PREFIX>-NNN`; serials are
 
 ## Gaps convention
 
-Unbuilt or uncertain behaviour belongs in an area's unnumbered `## Gaps` section until it is true and has a concrete verification hook.
+Candidate behaviour not yet accepted, because it is uncertain or awaits a decision, belongs in an area's unnumbered `## Gaps` section until it is accepted with a concrete verification hook. Accepted but unbuilt behaviour is a `pending` requirement, never a Gap.
 
 ## Areas
 
@@ -48,3 +48,4 @@ Unbuilt or uncertain behaviour belongs in an area's unnumbered `## Gaps` section
 | repository-audit.md      | `REPO-AUDIT` | `ki repo audit` selection, results, output, and multi-repo use |
 | repository-operations.md | `REPO-OPS`   | Repository targeting, conform, repair, and provider upgrades   |
 | skills.md                | `SKILL`      | User and repository skill activation plus rubrics              |
+| tokens.md                | `TOKENS`     | Token snapshots: collect, merge, report and snapshot (proposed) |
