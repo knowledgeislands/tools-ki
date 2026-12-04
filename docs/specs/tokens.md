@@ -2,7 +2,7 @@
 
 This area specifies `ki tokens`, the command group that collects, merges and reports one estate's token use as a token snapshot; see the [Specifications index](_index.md) for corpus conventions and registered prefixes.
 
-**Status: built, awaiting review.** Drafted on 4 December 2026 for cairn.summit's Token economics step 10, as agreed with Gilder, and built the same day under KI-TOOL-KI-CLI-206, whose open questions Ferris settled: seats are left for later, `changes` is left for the SNAPSHOT mode to fill, catch-all agent classes are labelled with their machine when merged, and the report leaves out the findings and recommendations headings. Every requirement is `conforming`; this area is settled when the owner accepts that record.
+**Status: built, awaiting review.** Drafted on 4 December 2026 for cairn.summit's Token economics step 10, as agreed with Gilder, and built the same day under KI-TOOL-KI-CLI-206, whose open questions Ferris settled: seats are left for later, `changes` is left for the SNAPSHOT mode to fill, catch-all agent classes are labelled with their machine when merged, and the report leaves out the findings and recommendations headings. Every requirement is `conforming` over synthetic fixture logs. The run on sol and on terra against real session logs that the record's acceptance asks for is pending, waiting on Kris's authorisation to read those logs, as TOKENS-008 notes; this area is settled when that run is reported and the owner accepts the record.
 
 `ki-env-tokenomics`' [snapshot standard](https://github.com/knowledgeislands/ki-agent-backpack/blob/main/skills/environment/ki-env-tokenomics/references/standard-snapshot.md) owns the method: the window, the components and cost weights, the measures and their definitions (fixed reload, cold wake, NO_REPLY wake), the breakdowns, the privacy rule, the folder layout and the data format, `token-economics/1` (proposed, at ki-agent-backpack `091a066c5c1cd25ab5297f51d5480ec103603b3c`). This area cites that standard and does not restate it; `§` references below are to its sections. Where this area and the standard differ, the standard wins and the command is corrected. The Python scripts in the Cairn store's `analysis/token-economics/20261202-baseline/`, `collect.py` and `render.py`, are the reference the command ports, for the computations the standard leaves open.
 
@@ -90,7 +90,7 @@ _Conformance:_ conforming
 
 _Verify:_ a CLI test runs `collect --machine terra` over fixture logs and asserts the file's fields and machine name.
 
-_Evidence:_ `collect.test.ts` — `writes one machine's totals with the standard's fields and hand-computed figures` and `defaults the window to end now, and the machine to the rig, then the host name`. They pass in the `bun run test:coverage` gate, at 100% coverage.
+_Evidence:_ `collect.test.ts` — `writes one machine's totals with the standard's fields and hand-computed figures` and `defaults the window to end now, and the machine to the rig, then the host name`. They pass in the `bun run test:coverage` gate, at 100% coverage. That evidence is from synthetic fixture logs alone: the run of `collect` on sol and on terra against real session logs, with `merge` over their two files, that KI-TOOL-KI-CLI-206's acceptance asks for is pending, waiting on Kris's authorisation to read those logs.
 
 ### TOKENS-009 — The window
 
