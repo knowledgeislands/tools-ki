@@ -11,7 +11,7 @@ ki-blocks: []
 ki-blocked-by: []
 ki-baseline-ref: null
 ki-created-at: 2026-12-04T08:45:00Z
-ki-updated-at: 2026-12-04T08:45:00Z
+ki-updated-at: 2026-12-04T09:06:08Z
 ---
 
 # KI-TOOL-KI-CLI-209: Work pending command
@@ -47,6 +47,6 @@ Source: [Pending changes and e2e (13) at store `dab783f6`](https://github.com/kr
 
 ### Command, not check
 
-Settled at capture, for review at triage: a command. The pending changes are read from the Cairn store, which is private and present only on the rigs, while `ki repo audit` runs in each repository's CI, where the store is absent, so a check would either fail there or pass without looking. A pending change is also not a fault in the standard, so it has no verdict to give. As a `ki work` read it sits beside `ki work base`, the moved-since-base check 02-PENDING a pairs it with, in the work model's home, `ki-work`, under Tools veneer layout (29).
+Settled at capture, for review at triage: a command. The pending changes are read from the Cairn store, which is private and present only on the rigs, while `ki repo audit` runs in each repository's CI, where the store is absent, so a check would either fail there or pass without looking. A pending change is also not a fault in the standard, so it has no verdict to give. As a `ki work` read it sits beside `ki work base`, the moved-since-base check 02-PENDING a pairs it with, in the work model's home, `ki-work`, under ki.summit's [Tools veneer layout (29) at store `81a40096c`](https://github.com/krisb/ki-cairn-store/blob/81a40096c20b7c9823206f171ffc73d5395a67c1/work/ki/ki.summit/29-tools-veneer-layout.change.md#42-the-tools-and-their-homes), which KI-TOOL-KI-CLI-177 splits out at its step 7.
 
 Since a change document is deleted once it has landed and its records stand, every change document still in the store that names a standard counts as pending; planning settles whether a document marked handed down, or at `ki-status: finished`, should be shown apart. Captured as triage for Kris to adopt or cancel.

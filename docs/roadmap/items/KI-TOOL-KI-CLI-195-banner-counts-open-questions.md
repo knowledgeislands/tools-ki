@@ -13,7 +13,7 @@ ki-blocks: []
 ki-blocked-by: []
 ki-baseline-ref: null
 ki-created-at: 2026-11-29T02:08:00Z
-ki-updated-at: 2026-12-03T08:14:00Z
+ki-updated-at: 2026-12-04T09:06:08Z
 ---
 
 # KI-TOOL-KI-CLI-195: Banner counts open questions
@@ -35,7 +35,7 @@ Found in ki.summit's Tools veneer layout (29), gap 1, with `ki-work` named as it
 
 ## Dependencies / blocks
 
-None. Its home becomes the `ki-work` tool under ki.summit's Tools veneer (12) and Tools veneer layout (29).
+None. Its home becomes the `ki-work` tool under ki.summit's [Tools veneer (12) at store `81a40096c`](https://github.com/krisb/ki-cairn-store/blob/81a40096c20b7c9823206f171ffc73d5395a67c1/work/ki/ki.summit/12-tools-veneer.change.md) and [Tools veneer layout (29) at store `81a40096c`](https://github.com/krisb/ki-cairn-store/blob/81a40096c20b7c9823206f171ffc73d5395a67c1/work/ki/ki.summit/29-tools-veneer-layout.change.md).
 
 ## Cancelled
 

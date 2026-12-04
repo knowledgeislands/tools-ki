@@ -11,7 +11,7 @@ ki-blocks: []
 ki-blocked-by: []
 ki-baseline-ref: null
 ki-created-at: 2026-12-04T08:45:00Z
-ki-updated-at: 2026-12-04T08:45:00Z
+ki-updated-at: 2026-12-04T09:06:08Z
 ---
 
 # KI-TOOL-KI-CLI-207: Hooks find store packages
@@ -37,4 +37,4 @@ Ki tool (11) step 1 made `ki work status` and `ki work base` read the store (too
 
 ## Discussion
 
-Planning settles whether a hook should call `ki` at all, since a hook runs on every prompt and `ki` may be absent or slow, or whether `ki` should instead publish the lookup rule for the hooks to follow in shell. Its place in the command surface follows Tools veneer layout (29): the work model's reads are `ki-work`'s. Captured as triage for Kris to adopt or cancel.
+Planning settles whether a hook should call `ki` at all, since a hook runs on every prompt and `ki` may be absent or slow, or whether `ki` should instead publish the lookup rule for the hooks to follow in shell. Its place in the command surface follows ki.summit's [Tools veneer layout (29) at store `81a40096c`](https://github.com/krisb/ki-cairn-store/blob/81a40096c20b7c9823206f171ffc73d5395a67c1/work/ki/ki.summit/29-tools-veneer-layout.change.md#42-the-tools-and-their-homes): the work model's reads are `ki-work`'s, which KI-TOOL-KI-CLI-177 splits out at its step 7. Captured as triage for Kris to adopt or cancel.

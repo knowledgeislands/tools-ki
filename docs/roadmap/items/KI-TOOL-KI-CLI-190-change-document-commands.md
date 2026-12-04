@@ -11,7 +11,7 @@ ki-blocks: []
 ki-blocked-by: []
 ki-baseline-ref: null
 ki-created-at: 2026-11-26T02:47:03Z
-ki-updated-at: 2026-12-03T07:19:08Z
+ki-updated-at: 2026-12-04T09:06:08Z
 ---
 
 # KI-TOOL-KI-CLI-190: Change document commands
@@ -27,11 +27,11 @@ Kris asked for this on 22 November 2026, about 08:30 GMT (KI-STEPS, relayed by B
 ## Boundary
 
 - **In:** the command model for writing change documents and a package's state, put to Kris first, then the commands he agrees.
-- **Out:** the change format and the work-package standard themselves, which the backpack owns; `ki`'s wider command surface and its split into tools, which ki.summit's Tools veneer (12) carries.
+- **Out:** the change format and the work-package standard themselves, which the backpack owns; `ki`'s wider command surface and its split into tools, which KI-TOOL-KI-CLI-176 and KI-TOOL-KI-CLI-177 carry.
 
 ## Dependencies / blocks
 
-The command model goes to Kris before any build. Its place in `ki`'s command surface follows ki.summit's Tools veneer (12) once that settles.
+The command model goes to Kris before any build. Its place in `ki`'s command surface is `ki-work`, the work model's home under the layout Kris took as VENEER-LAYOUT a on 26 November 2026, and KI-TOOL-KI-CLI-177 splits `ki-work` out at its step 7. Building the commands after that split is a sequencing preference, not build order, since they can be written under today's `ki work` and move with it, so `ki-blocked-by` stays empty.
 
 ## Discussion
 
@@ -39,14 +39,14 @@ The command model goes to Kris before any build. Its place in `ki`'s command sur
 
 - **KI-STEPS: the command model.** Which commands, their names and what each writes, for Kris's sanity check before implementation. Not yet drafted.
 
-Open question moved here from ki.tools' Tool adoptions (14) when ki.tools was regrouped for delivery on 3 December 2026; it waits on this record until the work is picked up, and it is the owner's to answer. It waits on ki.summit's Tools veneer layout (29).
+Open question moved here from ki.tools' Tool adoptions (14) when ki.tools was regrouped for delivery on 3 December 2026; it waits on this record until the work is picked up, and it is the owner's to answer. The layout it waited on was taken as VENEER-LAYOUT a on 26 November 2026, so it waits on nothing; building waits on KI-TOOL-KI-CLI-177's step 7, which splits out `ki-work`.
 
 **KI-STEPS: draft the `ki work` command model?**
 
-- **Context.** Kris asked on 22 November for `ki work` commands such as `step add`, `tick`, `answer`, `query raise`, `clear` and `now set`, and to see the command model before anything is built. Not yet drafted; Tools veneer layout (29) gives the work model one home, `ki-work`.
+- **Context.** Kris asked on 22 November for `ki work` commands such as `step add`, `tick`, `answer`, `query raise`, `clear` and `now set`, and to see the command model before anything is built. Not yet drafted; the layout gives the work model one home, `ki-work`, which KI-TOOL-KI-CLI-177 splits out at its step 7.
 - **Query.** Draft the command model into KI-TOOL-KI-CLI-190 for your sanity check, building nothing?
 - **Options.**
-  - a) (recommended, confidence medium - drafting writes no code, but the command names may shift while Tools veneer layout (29) is in review) Yes, now.
-  - b) After Tools veneer layout (29) is agreed.
+  - a) (recommended, confidence medium - drafting writes no code, but the command names may shift before KI-TOOL-KI-CLI-177 splits out `ki-work`) Yes, now.
+  - b) After KI-TOOL-KI-CLI-177 splits out `ki-work`.
 
-Benefit: medium · Cascade: contained · Confidence: medium (Tools veneer layout (29) agreed settles it) · Waits on: none
+Benefit: medium · Cascade: contained · Confidence: medium (KI-TOOL-KI-CLI-177's `ki-work` split settles it) · Waits on: none

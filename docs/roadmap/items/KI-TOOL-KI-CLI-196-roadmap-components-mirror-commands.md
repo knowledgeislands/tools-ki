@@ -11,7 +11,7 @@ ki-blocks: []
 ki-blocked-by: []
 ki-baseline-ref: null
 ki-created-at: 2026-11-29T02:08:00Z
-ki-updated-at: 2026-12-03T07:26:01Z
+ki-updated-at: 2026-12-04T09:06:08Z
 ---
 
 # KI-TOOL-KI-CLI-196: Roadmap components mirror commands
@@ -24,16 +24,16 @@ ki-updated-at: 2026-12-03T07:26:01Z
 
 At tools-ki d8ee2f3a the list says it mirrors the `src/commands` groups, but it still names `acquire`, `agent` and `trade`, which have no command group, and lacks `estate`, `link`, `presentation`, `root`, `shared` and `work`. A record such as KI-TOOL-KI-CLI-195, the banner's, therefore carries no component.
 
-Found in ki.summit's Tools veneer layout (29), gap 4, which sets the fix at Tools veneer's step 4, when components are set one per package ([ki.summit's 29 at store b82b54c1](https://github.com/krisb/ki-cairn-store/blob/b82b54c1/work/ki/ki.summit/29-tools-veneer-layout.change.md#72-gaps)). `trade` was found at capture.
+Found in ki.summit's Tools veneer layout (29), gap 4, which sets the fix at Tools veneer's step 4, now KI-TOOL-KI-CLI-177's, when components are set one per package ([ki.summit's 29 at store b82b54c1](https://github.com/krisb/ki-cairn-store/blob/b82b54c1/work/ki/ki.summit/29-tools-veneer-layout.change.md#72-gaps)). `trade` was found at capture.
 
 ## Boundary
 
 - **In:** the components list in `.ki.toml`, and any record's component once the list is right.
-- **Out:** the split of `ki` into packages, which ki.summit's Tools veneer (12) carries.
+- **Out:** the split of `ki` into packages, which KI-TOOL-KI-CLI-177 carries.
 
 ## Dependencies / blocks
 
-Lands with Tools veneer's step 4, which sets components one per package; until then a one-line correction to today's groups is the alternative.
+Lands with KI-TOOL-KI-CLI-177's step 4, which sets components one per package; until then a one-line correction to today's groups is the alternative.
 
 ## Discussion
 

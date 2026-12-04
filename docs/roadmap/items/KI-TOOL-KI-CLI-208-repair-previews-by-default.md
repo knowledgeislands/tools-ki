@@ -11,7 +11,7 @@ ki-blocks: []
 ki-blocked-by: []
 ki-baseline-ref: null
 ki-created-at: 2026-12-04T08:45:00Z
-ki-updated-at: 2026-12-04T08:45:00Z
+ki-updated-at: 2026-12-04T09:06:08Z
 ---
 
 # KI-TOOL-KI-CLI-208: Repair previews by default
@@ -22,7 +22,7 @@ ki-updated-at: 2026-12-04T08:45:00Z
 
 ## Context
 
-ki.summit's Tools veneer layout (29), gap 3, as written at source:
+ki.summit's [Tools veneer layout (29) at store `81a40096c`](https://github.com/krisb/ki-cairn-store/blob/81a40096c20b7c9823206f171ffc73d5395a67c1/work/ki/ki.summit/29-tools-veneer-layout.change.md#72-gaps), gap 3, as written at source:
 
 > **`ki repo repair` writes by default,** with `--dry-run` to preview, where the tool-repository standard's 4.11 wants a repair to preview by default and write only on `--apply`, as `ki repair` does. Under HEALTH-HOME as taken it stays a known departure, for its own tools-ki record with the skills that call it. Home: `ki-repo`. **From:** [4.5](https://github.com/krisb/ki-cairn-store/blob/b0a5bbcc35aa7e7a97816d4f9c9999b9edc7ad07/work/ki/ki.summit/29-tools-veneer-layout.change.md#45-the-overlaps).
 
@@ -40,7 +40,7 @@ Outside the backpack, tools-rig's CI (`.github/workflows/ci.yml`) runs it, and s
 ## Boundary
 
 - **In:** the default and its `--apply` flag in `ki repo repair`, keeping `--dry-run` as an accepted alias for the preview for a release; help, the manual, tests and the changelog; the list of callers to change, passed to the backpack and the CI workflow's owner with the release that turns the default.
-- **Out:** editing the skills and workflows, which change at their own review in the same window; `ki repair`, which already previews; the split of `ki-repo`, Tools veneer's step 11.
+- **Out:** editing the skills and workflows, which change at their own review in the same window; `ki repair`, which already previews; the split of `ki-repo`, KI-TOOL-KI-CLI-177's step 11.
 
 ## Discussion
 
