@@ -48,4 +48,4 @@ Candidate behaviour not yet accepted, because it is uncertain or awaits a decisi
 | repository-audit.md      | `REPO-AUDIT` | `ki repo audit` selection, results, output, and multi-repo use |
 | repository-operations.md | `REPO-OPS`   | Repository targeting, conform, repair, and provider upgrades   |
 | skills.md                | `SKILL`      | User and repository skill activation plus rubrics              |
-| tokens.md                | `TOKENS`     | Token snapshots: collect, merge, report and snapshot (proposed) |
+| tokens.md                | `TOKENS`     | Token snapshots: collect, merge, report and snapshot |

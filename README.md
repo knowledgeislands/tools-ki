@@ -142,6 +142,16 @@ ki work banner ki.summit --full
 ki work banner --short --do "review · run/review · at 14:05" --defer "LATER · owner · after Beta (20)"
 ```
 
+## Measure token economics
+
+`ki tokens` measures what the estate's agents spend in tokens under the `ki-env-tokenomics` snapshot standard, in its `token-economics/1` format. `ki tokens collect` reads this machine's Claude Code and Codex session logs for the seven days ending at `--end`, totals only and never a message's text, and writes one data file recording its method, `ki tokens <version>`, the weights and the format. Where Orca bot homes are recognised, each agent's wakes are split by kind; otherwise the file reports by session. `ki tokens merge` combines the files other machines collected into one, labelling catch-all agent groups with their machine. `ki tokens report` prints a data file's report. `ki tokens snapshot` collects here, merges the other machines' files, finds the previous snapshot in the Cairn store's `analysis/token-economics/` folder and previews the dated stem and its report; `--write` writes `<stem>.json` and `<stem>.md` into the store's working tree and never commits.
+
+```sh
+ki tokens collect --output sol.json
+ki tokens snapshot terra.json
+ki tokens snapshot terra.json --write
+```
+
 ## Check commit messages
 
 `ki git check-message <file>` checks a commit message against the deterministic `ki-git` rules, so that a repository's committed `.githooks/commit-msg` needs no package. A pass is silent; a failure exits 1 naming the rule and the remedy.

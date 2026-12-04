@@ -13,6 +13,7 @@ import { createRegistryCommand } from '../registry/index.ts'
 import { createRepoCommand } from '../repo/index.ts'
 import { createSkillCommand } from '../skill/index.ts'
 import { createTerritoryCommand } from '../territory/index.ts'
+import { createTokensCommand } from '../tokens/index.ts'
 import { createWorkCommand } from '../work/index.ts'
 import { type RootCommandName, rootCommandNames } from './catalogue.ts'
 
@@ -31,6 +32,7 @@ const rootCommandFactories: Record<RootCommandName, RootCommandFactory> = {
   markdown: (context) => createMarkdownCommand(context),
   registry: (context) => createRegistryCommand(context),
   skill: (context) => createSkillCommand(context),
+  tokens: (context) => createTokensCommand(context),
   work: (context) => createWorkCommand(context)
 }
 

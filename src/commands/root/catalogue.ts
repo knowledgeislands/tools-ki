@@ -12,6 +12,7 @@ export const rootCommandNames = [
   'registry',
   'repo',
   'skill',
+  'tokens',
   'work'
 ] as const
 

@@ -336,6 +336,20 @@ Flag store change documents whose ki-inputs moved past their version refs.
 .TP
 .B ki work banner [<package>] [--store <dir>] [--full|--short] [--no-art] [--do <run>]... [--defer <item>]... [--stuck <item>]... [--ask <tag>]... [--item <line>]... [--heading-for <line>] [--meeting <id>]... [--host <name>]
 Print a work package's closing banner from the Cairn store.
+.SS Token economics
+\&
+.TP
+.B ki tokens collect [--machine <name>] [--end <time>] [--output <file>]
+Write this machine's token totals for a seven-day window, read-only.
+.TP
+.B ki tokens merge <file>... [--output <file>]
+Combine machines' token data files into one.
+.TP
+.B ki tokens report <file>
+Print a token data file's report.
+.TP
+.B ki tokens snapshot [<file>...] [--kind weekly|asked|baseline] [--machine <name>] [--end <time>] [--store <dir>] [--write]
+Preview this week's token snapshot, or write it uncommitted into the store.
 .SS Estate convergence
 \&
 .TP
@@ -1780,6 +1794,72 @@ or
 in the same configuration. The command exits 1 when the package, its
 store or anything it reads cannot be found or read, naming the file and
 field, and 2 on a usage error.
+.SS Token economics
+\&
+.PP
+Measure what the estate's agents spend in tokens, under the
+.B ki-env-tokenomics
+snapshot standard, in the
+.I token-economics/1
+format. Each command reads session logs for their totals only, never a
+message's text, and writes nothing outside its named output.
+.TP
+.B ki tokens collect [--machine <name>] [--end <time>] [--output <file>]
+Read this machine's Claude Code logs under
+.I ~/.claude/projects/
+and Codex logs under
+.I ~/.codex/sessions/
+for the seven days ending at
+.B --end ,
+a UTC time such as
+.IR 2026-12-04T08:00:00Z ,
+or now, and write one data file to standard output or
+.BR --output .
+Calls are counted once by message id and weighted input 1, cache creation
+1.25, cache read 0.1 and output 5. Where an Orca bot home is recognised,
+wakes are split by kind; otherwise the file reports by session. The machine
+is
+.BR --machine ,
+then
+.B [rig] name
+in the rig's
+.IR cairn/config.toml ,
+then the host name.
+.TP
+.B ki tokens merge <file>... [--output <file>]
+Combine data files collected on their own machines into one. Each must
+cover the same window with the same weights and name a different machine;
+catch-all agent groups are labelled with their machine, as
+.IR other:misc@sol ,
+and a named agent found on two machines stops the merge.
+.TP
+.B ki tokens report <file>
+Print a data file's report: the change since the previous snapshot it
+names, the tables and the method. A data file in another format stops the
+command, naming the file and its schema.
+.TP
+.B ki tokens snapshot [<file>...] [--kind weekly|asked|baseline] [--machine <name>] [--end <time>] [--store <dir>] [--write]
+Collect here, merge the other machines' files, find the previous snapshot in
+the store's
+.I analysis/token-economics/
+folder, and preview the stem
+.IR <YYYYMMDD>-<kind> ,
+both paths and the report. The store is
+.BR --store ,
+then
+.BR MCP_CAIRN_STORE ,
+then
+.B [store] path
+in the rig's
+.IR cairn/config.toml .
+.B --write
+writes
+.I <stem>.json
+and
+.I <stem>.md
+into the store's working tree and never commits; an existing stem stops it.
+The tokens commands exit 1 on a file they cannot read or write and 2 on a
+usage error.
 .SS Estate convergence
 \&
 .PP

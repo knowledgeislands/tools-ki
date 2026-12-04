@@ -2,7 +2,7 @@
 
 This area specifies `ki tokens`, the command group that collects, merges and reports one estate's token use as a token snapshot; see the [Specifications index](_index.md) for corpus conventions and registered prefixes.
 
-**Status: proposed.** Drafted on 4 December 2026 for cairn.summit's Token economics step 10, as agreed with Gilder, ahead of the build under KI-TOOL-KI-CLI-206. Nothing here is built yet, so every requirement is `pending`; this area is settled when the owner accepts that record's plan.
+**Status: built, awaiting review.** Drafted on 4 December 2026 for cairn.summit's Token economics step 10, as agreed with Gilder, and built the same day under KI-TOOL-KI-CLI-206, whose open questions Ferris settled: seats are left for later, `changes` is left for the SNAPSHOT mode to fill, catch-all agent classes are labelled with their machine when merged, and the report leaves out the findings and recommendations headings. Every requirement is `conforming`; this area is settled when the owner accepts that record.
 
 `ki-env-tokenomics`' [snapshot standard](https://github.com/knowledgeislands/ki-agent-backpack/blob/main/skills/environment/ki-env-tokenomics/references/standard-snapshot.md) owns the method: the window, the components and cost weights, the measures and their definitions (fixed reload, cold wake, NO_REPLY wake), the breakdowns, the privacy rule, the folder layout and the data format, `token-economics/1` (proposed, at ki-agent-backpack `091a066c5c1cd25ab5297f51d5480ec103603b3c`). This area cites that standard and does not restate it; `§` references below are to its sections. Where this area and the standard differ, the standard wins and the command is corrected. The Python scripts in the Cairn store's `analysis/token-economics/20261202-baseline/`, `collect.py` and `render.py`, are the reference the command ports, for the computations the standard leaves open.
 
@@ -12,33 +12,41 @@ This area specifies `ki tokens`, the command group that collects, merges and rep
 
 Every `ki tokens` subcommand MUST apply the snapshot standard's window (§4.2), components and cost weights (§4.3), measures (§4.4), breakdowns (§4.5), folder layout (§4.6) and data format (§4.7) as that standard states them, and MUST NOT add a measure, weight or field of its own to a data file.
 
-_Conformance:_ pending
+_Conformance:_ conforming
 
 _Verify:_ CLI tests in `src/tests/cli/tokens/` run `collect`, `merge` and `report` over fixture Claude Code and Codex logs with hand-computed figures and assert each figure and each field against the standard.
+
+_Evidence:_ `src/tests/cli/tokens/collect.test.ts` — `writes one machine's totals with the standard's fields and hand-computed figures`; `src/tests/cli/tokens/merge.test.ts` and `src/tests/cli/tokens/report.test.ts` — `draws the standard's tables and the change since the previous snapshot, with no findings`. They pass in the `bun run test:coverage` gate, at 100% coverage.
 
 ### TOKENS-002 — Format version, weights and method recorded
 
 Every data file the command writes MUST carry `schema` as `"token-economics/1"`, `weights` as §4.3's weights, and `method` as one string naming the command and its version, `"ki tokens <version>"`, where `<version>` is the running `ki` release.
 
-_Conformance:_ pending
+_Conformance:_ conforming
 
 _Verify:_ a CLI test asserts `schema`, `weights` and `method` in `collect`, `merge` and `snapshot --write` output, with `<version>` equal to `ki --version`.
+
+_Evidence:_ `collect.test.ts` — `writes one machine's totals with the standard's fields and hand-computed figures`; `merge.test.ts` — `combines machines' files, keeping catch-all classes apart by machine and the ten heaviest sessions`; `snapshot.test.ts` — `writes both files into the store's working tree uncommitted, and refuses an existing stem`. They pass in the `bun run test:coverage` gate, at 100% coverage.
 
 ### TOKENS-003 — Unknown format refused
 
 A subcommand that reads a data file MUST stop with a non-zero exit and an error naming the file and its `schema` when that `schema` is absent or is a version the command does not know, rather than guessing (§4.7).
 
-_Conformance:_ pending
+_Conformance:_ conforming
 
 _Verify:_ CLI tests feed `merge` and `report` a file with `schema: "token-economics/2"` and one with no `schema`.
+
+_Evidence:_ `merge.test.ts` — `stops on a data file in an unknown format, or none, naming the file and its schema`; `report.test.ts` — `stops on a data file or its previous snapshot in an unknown format`. They pass in the `bun run test:coverage` gate, at 100% coverage.
 
 ### TOKENS-004 — No findings
 
 The command MUST NOT write headline findings or recommendations, or route anything to an owner; reading the figures into findings stays with `ki-env-tokenomics`' SNAPSHOT mode (§4.9).
 
-_Conformance:_ pending
+_Conformance:_ conforming
 
 _Verify:_ inspect `report` and `snapshot --write` output: the Headline findings and Recommendations sections are absent or empty.
+
+_Evidence:_ `report.test.ts` — `draws the standard's tables and the change since the previous snapshot, with no findings`; `snapshot.test.ts` — `writes both files into the store's working tree uncommitted, and refuses an existing stem`: neither heading is written. They pass in the `bun run test:coverage` gate, at 100% coverage.
 
 ## Authority and privacy
 
@@ -46,25 +54,31 @@ _Verify:_ inspect `report` and `snapshot --write` output: the Headline findings 
 
 `collect` MUST open session logs for reading only and MUST change nothing on the machine; its only output is standard output or the one file named by `--output`.
 
-_Conformance:_ pending
+_Conformance:_ conforming
 
 _Verify:_ a CLI test snapshots the fixture log tree's contents and modification times before and after `collect` and asserts them unchanged.
+
+_Evidence:_ `collect.test.ts` — `changes nothing in the logs it reads`. They pass in the `bun run test:coverage` gate, at 100% coverage.
 
 ### TOKENS-006 — Totals only
 
 The command's output MUST NOT hold message text, prompts, tool input or output, file paths from the machine, or secrets. A session MUST appear only by a short prefix of its identifier, an agent by its slug, and a machine or account by its estate name (§4.1). A reader MAY read a message's opening to classify its wake, or an answer to compare it with the quiet ending, and MUST keep only the result.
 
-_Conformance:_ pending
+_Conformance:_ conforming
 
 _Verify:_ a CLI test plants marker strings in fixture message text, tool input and output, and asserts that no output contains a marker or a fixture path.
+
+_Evidence:_ `collect.test.ts` — `keeps no message text, tool input or output, or path from the machine`. They pass in the `bun run test:coverage` gate, at 100% coverage.
 
 ### TOKENS-007 — Each machine collects its own
 
 A subcommand MUST NOT read another machine's logs or reach across machines. Another machine's totals MUST come in only as a file passed to `merge` or `snapshot`, collected on that machine by its own `ki tokens collect`.
 
-_Conformance:_ pending
+_Conformance:_ conforming
 
 _Verify:_ inspection of `src/core/tokens/`: the readers take only local paths, and no network or remote-shell capability is injected.
+
+_Evidence:_ inspection of `src/core/tokens/`: `readClaudeCode` and `readCodex` take only the local home folder, and nothing there opens a network or remote shell; other machines arrive only as files, in `merge.test.ts` and `snapshot.test.ts`, which pass in the `bun run test:coverage` gate.
 
 ## Collect
 
@@ -72,49 +86,61 @@ _Verify:_ inspection of `src/core/tokens/`: the readers take only local paths, a
 
 `ki tokens collect` MUST write one machine's totals for the window as a data file in §4.7's format holding `schema`, `taken`, `method`, `window`, `weights` and that machine's entries under `machines`, `bots`, `top_sessions` and `codex`. The machine MUST be named by `--machine`, otherwise by the rig's name in its Cairn configuration, otherwise by the host name.
 
-_Conformance:_ pending
+_Conformance:_ conforming
 
 _Verify:_ a CLI test runs `collect --machine terra` over fixture logs and asserts the file's fields and machine name.
+
+_Evidence:_ `collect.test.ts` — `writes one machine's totals with the standard's fields and hand-computed figures` and `defaults the window to end now, and the machine to the rig, then the host name`. They pass in the `bun run test:coverage` gate, at 100% coverage.
 
 ### TOKENS-009 — The window
 
 The window MUST be §4.2's seven days ending at `--end`, a UTC time, or at the time collection starts when `--end` is absent; no option changes its length. Log files last modified before the window starts MUST be skipped.
 
-_Conformance:_ pending
+_Conformance:_ conforming
 
 _Verify:_ CLI tests place calls and wakes either side of both window edges, and a file last modified before the start, and assert what is counted.
+
+_Evidence:_ `collect.test.ts` — `counts calls and wakes inside the window only, and skips files last modified before it` and `defaults the window to end now, and the machine to the rig, then the host name`. They pass in the `bun run test:coverage` gate, at 100% coverage.
 
 ### TOKENS-010 — Claude Code reader
 
 The Claude Code reader in `src/core/tokens/` MUST read main chats from `~/.claude/projects/<project>/<session>.jsonl` and subagent work from `~/.claude/projects/<project>/<session>/subagents/**/*.jsonl`, and MUST take each billed call once, by message identifier, with each component the largest that identifier's entries record, skipping `<synthetic>` calls and calls with no usage. It MUST take `i`, `cc`, `cr` and `o` from `input_tokens`, `cache_creation_input_tokens`, `cache_read_input_tokens` and `output_tokens`, and count a compaction for each `compact_boundary` system entry in the window.
 
-_Conformance:_ pending
+_Conformance:_ conforming
 
 _Verify:_ CLI tests over fixture logs with streamed duplicate entries, a synthetic call, a zero-usage call, nested subagent folders and compaction boundaries.
+
+_Evidence:_ `collect.test.ts` — `writes one machine's totals with the standard's fields and hand-computed figures`; `report.test.ts` — `reports a nested subagent folder under its session`; `parity.test.ts` — `agrees on every figure both produce over the same logs`. They pass in the `bun run test:coverage` gate, at 100% coverage.
 
 ### TOKENS-011 — Codex reader
 
 The Codex reader in `src/core/tokens/` MUST read `~/.codex/sessions/**/*.jsonl`, take each session's model from its `turn_context` entries, and count each `token_count` event's `last_token_usage` as one call, skipping an event whose `total_token_usage` repeats the one before it; cached input MUST be `cr`, fresh input `i` MUST be input less cached input, and `cc` MUST be 0 (§4.7).
 
-_Conformance:_ pending
+_Conformance:_ conforming
 
 _Verify:_ CLI tests over fixture Codex logs with a repeated total, cached input and a model change.
+
+_Evidence:_ `collect.test.ts` — `writes one machine's totals with the standard's fields and hand-computed figures`; `parity.test.ts` — `agrees on every figure both produce over the same logs`. They pass in the `bun run test:coverage` gate, at 100% coverage.
 
 ### TOKENS-012 — Orca wake markers as a separate adapter
 
 Naming an agent from an Orca bot's home folder and classifying a wake's opening into §4.7's wake kinds by Orca's markers MUST live in one Orca adapter in `src/core/tokens/`, apart from the two log readers. Where no adapter recognises the host, the command MUST report by session and record no wakes, as §4.4 sets.
 
-_Conformance:_ pending
+_Conformance:_ conforming
 
 _Verify:_ unit tests of the adapter over each marker the baseline scripts recognise, and a CLI test over logs with no Orca bot folders.
+
+_Evidence:_ `src/core/tokens/orca.test.ts` — `Orca adapter`; `report.test.ts` — `reports by session where no wakes are recorded and no other runtime ran`. They pass in the `bun run test:coverage` gate, at 100% coverage.
 
 ### TOKENS-013 — Baseline parity where the standard is silent
 
 Where the standard leaves a computation open, the command MUST compute it as the baseline scripts do: a median is the middle value or the mean of the two middle values; `ctx_p90` is the value at index ⌊0.9 n⌋ of the sorted contexts; a session's first-turn context counts only when its first call falls in the window; main-chat calls before any prompt form one wake of kind `other`; and a compaction artefact's injected prompt starts no wake.
 
-_Conformance:_ pending
+_Conformance:_ conforming
 
 _Verify:_ a parity test runs `collect` and the baseline's `collect.py` over the same fixture logs and asserts equal figures for every field both carry.
+
+_Evidence:_ `parity.test.ts` — `the vendored script is the baseline unchanged` and `agrees on every figure both produce over the same logs`, running the baseline's `collect.py`, vendored byte for byte, with `python3 -I`. They pass in the `bun run test:coverage` gate, at 100% coverage.
 
 ## Merge
 
@@ -122,9 +148,11 @@ _Verify:_ a parity test runs `collect` and the baseline's `collect.py` over the 
 
 `ki tokens merge <file>...` MUST combine per-machine totals files into one data file whose `machines`, `bots`, `top_sessions` and `codex` hold every input machine's entries, with `top_sessions` the ten heaviest across all machines. It MUST stop with a non-zero exit when two inputs name the same machine, when their windows or weights differ, or when one agent's slug appears on two machines and no merge rule for it is set.
 
-_Conformance:_ pending
+_Conformance:_ conforming
 
 _Verify:_ CLI tests merge two fixture machines' files and assert the union, the ten heaviest sessions, and each refusal.
+
+_Evidence:_ `merge.test.ts` — `combines machines' files, keeping catch-all classes apart by machine and the ten heaviest sessions` and `refuses a machine twice, another window, other weights and one agent on two machines`. They pass in the `bun run test:coverage` gate, at 100% coverage.
 
 ## Report
 
@@ -132,17 +160,21 @@ _Verify:_ CLI tests merge two fixture machines' files and assert the union, the 
 
 `ki tokens report <data file>` MUST draw §4.5's seven tables from the data file alone, working out the derived figures §4.7 lists rather than reading them from a file, and labelling weighted figures `~`.
 
-_Conformance:_ pending
+_Conformance:_ conforming
 
 _Verify:_ a CLI test renders a fixture data file and compares the Markdown tables with expected output.
+
+_Evidence:_ `report.test.ts` — `draws the standard's tables and the change since the previous snapshot, with no findings`, an inline snapshot of the whole report. They pass in the `bun run test:coverage` gate, at 100% coverage.
 
 ### TOKENS-016 — Change since the last snapshot
 
 When the data file names a `previous` snapshot found in the same folder, `report` MUST open with the change since it, from `changes` and the deltas between the two data files; when `previous` is `null` it MUST say there is no earlier snapshot.
 
-_Conformance:_ pending
+_Conformance:_ conforming
 
 _Verify:_ CLI tests render a fixture pair of snapshots and a first snapshot.
+
+_Evidence:_ `report.test.ts` — `draws the standard's tables and the change since the previous snapshot, with no findings` and `says there is no earlier snapshot, or that the one named is not in the folder`. They pass in the `bun run test:coverage` gate, at 100% coverage.
 
 ## Snapshot
 
@@ -150,21 +182,24 @@ _Verify:_ CLI tests render a fixture pair of snapshots and a first snapshot.
 
 `ki tokens snapshot` MUST collect this machine, merge it with any other machines' files given to it, name the stem under §4.6 from the window's UTC end day and `--kind` (`weekly`, `asked` or `baseline`), find the previous snapshot's stem, and print the destination paths and the report, writing nothing.
 
-_Conformance:_ pending
+_Conformance:_ conforming
 
 _Verify:_ a CLI test runs `snapshot` against a fixture store and asserts its output and that the store is unchanged.
+
+_Evidence:_ `snapshot.test.ts` — `previews the stem, the paths and the report, writing nothing`. They pass in the `bun run test:coverage` gate, at 100% coverage.
 
 ### TOKENS-018 — Write without committing
 
 `ki tokens snapshot --write` MUST write `<stem>.json` and `<stem>.md` into the token-economics folder of the Cairn store's working tree, found by `--store`, then `MCP_CAIRN_STORE`, then the rig's Cairn configuration, and MUST NOT stage, commit or push. It MUST refuse to overwrite an existing stem.
 
-_Conformance:_ pending
+_Conformance:_ conforming
 
 _Verify:_ a CLI test against a fixture Git store asserts the two new untracked files, an unchanged index and `HEAD`, and the refusal on a second run.
+
+_Evidence:_ `snapshot.test.ts` — `writes both files into the store's working tree uncommitted, and refuses an existing stem`, `takes the store from the rig's Cairn configuration, makes its folder, and names the kind in the stem` and `refuses a stem kept as a baseline folder, an unknown kind, and no store`. They pass in the `bun run test:coverage` gate, at 100% coverage.
 
 ## Gaps
 
 - **Seats:** attributing each session to its account under §4.7's Seats rule, filling `bots.<slug>.account` and `accounts`, waits on where the estate's seat-launch records and seat history are read from; until then both are omitted, which §4.7 allows.
-- **Changes:** how `changes` is supplied, whether from a file the keeper writes or left empty for the SNAPSHOT mode to fill.
 - **Memory lines:** whether `collect` counts an Orca bot's memory-index lines into the optional `memory_lines`.
-- **Shared slugs:** the merge rule for an agent class, such as an unassigned-chats class, that appears on two machines.
+- **Previous snapshot across formats:** the first snapshot, `20261202-baseline`, predates `token-economics/1`, so `snapshot` passes over it with a warning and the first weekly reports no earlier snapshot until the baseline's data file is converted to the format.

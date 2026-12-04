@@ -396,6 +396,28 @@
       ]
     },
     {
+      "name": "Token economics",
+      "purpose": "Measure what the estate's agents spend in tokens, under the ki-env-tokenomics snapshot standard, in the token-economics/1 format. Each command reads session logs for their totals only, never a message's text, and writes nothing outside its named output.",
+      "commands": [
+        {
+          "invocation": "ki tokens collect [--machine <name>] [--end <time>] [--output <file>]",
+          "description": "Read this machine's Claude Code logs under ~/.claude/projects/ and Codex logs under ~/.codex/sessions/ for the seven days ending at --end , a UTC time such as 2026-12-04T08:00:00Z , or now, and write one data file to standard output or --output . Calls are counted once by message id and weighted input 1, cache creation 1.25, cache read 0.1 and output 5. Where an Orca bot home is recognised, wakes are split by kind; otherwise the file reports by session. The machine is --machine , then [rig] name in the rig's cairn/config.toml , then the host name."
+        },
+        {
+          "invocation": "ki tokens merge <file>... [--output <file>]",
+          "description": "Combine data files collected on their own machines into one. Each must cover the same window with the same weights and name a different machine; catch-all agent groups are labelled with their machine, as other:misc@sol , and a named agent found on two machines stops the merge."
+        },
+        {
+          "invocation": "ki tokens report <file>",
+          "description": "Print a data file's report: the change since the previous snapshot it names, the tables and the method. A data file in another format stops the command, naming the file and its schema."
+        },
+        {
+          "invocation": "ki tokens snapshot [<file>...] [--kind weekly|asked|baseline] [--machine <name>] [--end <time>] [--store <dir>] [--write]",
+          "description": "Collect here, merge the other machines' files, find the previous snapshot in the store's analysis/token-economics/ folder, and preview the stem <YYYYMMDD>-<kind> , both paths and the report. The store is --store , then MCP_CAIRN_STORE , then [store] path in the rig's cairn/config.toml . --write writes <stem>.json and <stem>.md into the store's working tree and never commits; an existing stem stops it. The tokens commands exit 1 on a file they cannot read or write and 2 on a usage error."
+        }
+      ]
+    },
+    {
       "name": "Estate convergence",
       "purpose": "These commands reshape this machine's checkouts to match a tracked estate targets manifest. They preview by default, are idempotent, never delete a repository, never touch working-tree contents, and make no network call except an explicitly requested clone.",
       "commands": [

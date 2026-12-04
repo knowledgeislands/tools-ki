@@ -25,6 +25,7 @@ const rootHelpCommands = [
   'repo',
   'skill',
   'territory',
+  'tokens',
   'update',
   'work'
 ]
@@ -64,6 +65,7 @@ const nestedHelpOrder: Readonly<Record<string, readonly string[]>> = {
   'repo store': ['absent', 'bind', 'create', 'list', 'scan', 'unbind'],
   'repo skill': ['add', 'remove'],
   territory: territoryCommands,
+  tokens: ['collect', 'merge', 'report', 'snapshot'],
   skill: ['add', 'remove'],
   'repo batch': batchCommands,
   registry: registryCommands,

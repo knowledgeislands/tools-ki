@@ -94,6 +94,7 @@ components = [
   "registry",
   "repo",
   "skill",
+  "tokens",
   "trade",
 ]
 project_required = true
