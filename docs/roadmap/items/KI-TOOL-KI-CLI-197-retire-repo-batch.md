@@ -12,7 +12,7 @@ ki-horizon: now
 ki-status: awaiting-review
 ki-blocks: []
 ki-blocked-by: []
-ki-baseline-ref: 8ae5a8d6b6dcb2c742ad5263e73e7039b96a29bf
+ki-baseline-ref: aa6ff5a15c3226616c73f70b3bb55ca655b1677d
 ki-created-at: 2026-11-29T02:08:00Z
 ki-updated-at: 2026-12-04T21:20:00Z
 ---
@@ -69,7 +69,7 @@ cairn.summit's Capital layout (12), step 17; keeper Ferris.
 
 ### Delivered
 
-Delivered at `301dcdbe` on baseline `8ae5a8d6`, in two commits: `b977cf08` removes the command, `301dcdbe` retires its specification and guide. Nothing excluded from the boundary.
+Delivered at `8891ff55` on baseline `aa6ff5a1`, in two commits: `62754478` removes the command, `8891ff55` retires its specification and guide. Nothing excluded from the boundary.
 
 ### Change Summary
 
