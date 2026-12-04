@@ -38,7 +38,7 @@ Candidate behaviour not yet accepted, because it is uncertain or awaits a decisi
 | agoras.md | `AGORA` | Deprecated Agora selection requirements |
 | territories.md | `TERRITORY` | Capital-derived selection and literal filters |
 | bootstrap.md             | `BOOT`       | First-time user activation and refresh                         |
-| batches.md               | `BATCH`      | Batch execution and immutable completion evidence              |
+| batches.md               | `BATCH`      | Retired batch execution requirements                           |
 | cli.md                   | `CLI`        | Root command discovery, version, and failure boundary          |
 | development.md           | `DEV`        | Controlled local backpack development                           |
 | backpacks.md             | `HARN`       | Verified compatible backpack lifecycle                          |
