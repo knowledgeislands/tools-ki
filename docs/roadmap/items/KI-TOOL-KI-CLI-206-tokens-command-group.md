@@ -8,13 +8,13 @@ ki-project: tools-burndown
 ki-priority: medium
 ki-size: l
 ki-assignee: work/ki.tools
-ki-horizon: next
-ki-status: draft
+ki-horizon: now
+ki-status: awaiting-review
 ki-blocks: []
 ki-blocked-by: []
-ki-baseline-ref: null
+ki-baseline-ref: f118b96fb75409832e75228d3a7485552049992a
 ki-created-at: 2026-12-04T08:10:56Z
-ki-updated-at: 2026-12-04T08:10:56Z
+ki-updated-at: 2026-12-04T08:55:00Z
 ---
 
 # KI-TOOL-KI-CLI-206: Tokens command group
@@ -86,6 +86,44 @@ tools-ki only.
 ### Package
 
 ki.tools, keeper Ferris, as a new change document there.
+
+## Review
+
+### Delivered
+
+`ki tokens collect`, `merge`, `report` and `snapshot`, under `ki-env-tokenomics`' snapshot standard and `token-economics/1`. Baseline `f118b96fb75409832e75228d3a7485552049992a`; delivered at `49415a9d`, rebased onto `e54db26b`, with `@types/bun` 1.4.5 adopted alone at `e85f66fb`. Ferris settled the four open questions on 4 December 2026: seats a), `account` and `accounts` omitted for a follow-up; changes a), `changes` written empty for the SNAPSHOT mode to fill; shared agent classes a), a catch-all class qualified with its machine on merge, as `other:misc@sol`; report sections, the findings and recommendations headings left out entirely. Excluded, as the boundary sets: the method and format, findings, other machines' logs, the store commit, the Wayfinder tab, switching the mode, and the release.
+
+### Change Summary
+
+- `src/core/tokens/model.ts`: the format's constants and types, the window, weighting, medians, `ctx_p90` and round-half-even as the baseline takes them.
+- `src/core/tokens/claude.ts` and `src/core/tokens/codex.ts`: the two readers, totals only. Claude Code calls are deduplicated by message id across files in modification order, each component the largest recorded; wakes are tracked as `collect.py` tracks them, with the compaction artefact starting none. Codex counts each `last_token_usage`, skipping a repeated total.
+- `src/core/tokens/orca.ts`: the Orca adapter, naming an agent from its bot home and classifying a wake's opening by Orca's markers; with no Orca folders, no wakes are recorded and every chat falls under `other:misc`.
+- `src/core/tokens/logs.ts`, `collect.ts`, `data.ts`, `merge.ts` and `snapshot.ts`: listing and reading logs read-only, one machine's data file, reading a data file with its schema checked, merging with its refusals, and the stem, the previous snapshot and the write that refuses an existing stem.
+- `src/commands/tokens/`: the four subcommands and the report, with `tokens` in the root catalogue.
+- `src/tests/cli/tokens/`: CLI tests over synthetic logs with hand-computed figures, planted privacy markers, a read-only tree, window edges, merge refusals, an inline snapshot of a whole report, and a fixture Git store; `parity.test.ts` runs the baseline `collect.py`, vendored byte for byte from store commit `0129824ca` with its digest checked, under `python3 -I` with a sandboxed home. `src/core/tokens/orca.test.ts` covers each marker.
+- `man/ki.1`, `man/ki.commands.json`, `README.md`, `CHANGELOG.md`, `.ki.toml` components, the inventory test, and the [TOKENS area](../../specs/tokens.md), every requirement now `conforming` with its evidence.
+
+### Verification
+
+- `vitest run --coverage`: 90 files, 1,425 tests passed; 100% statements, branches, functions and lines.
+- `tsc --noEmit`, `biome check` on the changed sources, `knip`, `rumdl check` on the changed Markdown, `syncpack format --check`, `mandoc -T lint man/ki.1`, the command-inventory check and the dependency-boundaries test: clean. `ki repo audit --repo .`: FAIL=0, its warnings all standing ones outside this change.
+- The pre-commit and commit-msg hooks ran on every commit.
+- Not run on real session logs: the snapshot standard needs the owner's authorisation for that, so every run here was over synthetic fixtures.
+
+### Outstanding concerns
+
+- The pre-format baseline, `20261202-baseline`, is passed over as a previous snapshot with a warning, so the first weekly snapshot will report no earlier snapshot until the baseline's data file is converted to `token-economics/1`; that conversion is Gilder's to decide.
+- Deviations from `collect.py`, each following the standard or this record: a subagent file nested deeper than `subagents/` takes its session folder as its id, where the script took a path segment; `top_sessions` keeps ten, not sixty; `today_mail` is dropped; window and call times are written in the `Z` form.
+- Seats and `memory_lines` stay gaps in the TOKENS area.
+- The record went from draft to delivery without being pulled into a ki.tools change document, so the package holds no change document for it yet.
+
+### Post-change review
+
+The goal holds against the standard and the acceptance list: parity matches the baseline on every shared figure, floats included, and the scope held, with nothing outside tools-ki touched and no store written. Regression risk is low: a new command group, with the root catalogue, inventory and manual the only shared surfaces changed.
+
+### Mini recap
+
+Delivered the tokens command group with a parity test against the baseline; all gates pass. Proposed learning: vendoring the reference script byte for byte with a digest check made parity a standing test rather than a one-off comparison.
 
 ## Discussion
 
