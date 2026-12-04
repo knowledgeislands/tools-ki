@@ -14,7 +14,7 @@ ki-blocks: []
 ki-blocked-by: []
 ki-baseline-ref: f118b96fb75409832e75228d3a7485552049992a
 ki-created-at: 2026-12-04T08:10:56Z
-ki-updated-at: 2026-12-04T08:55:00Z
+ki-updated-at: 2026-12-04T09:04:00Z
 ---
 
 # KI-TOOL-KI-CLI-206: Tokens command group
@@ -101,25 +101,25 @@ ki.tools, keeper Ferris, as a new change document there.
 - `src/core/tokens/logs.ts`, `collect.ts`, `data.ts`, `merge.ts` and `snapshot.ts`: listing and reading logs read-only, one machine's data file, reading a data file with its schema checked, merging with its refusals, and the stem, the previous snapshot and the write that refuses an existing stem.
 - `src/commands/tokens/`: the four subcommands and the report, with `tokens` in the root catalogue.
 - `src/tests/cli/tokens/`: CLI tests over synthetic logs with hand-computed figures, planted privacy markers, a read-only tree, window edges, merge refusals, an inline snapshot of a whole report, and a fixture Git store; `parity.test.ts` runs the baseline `collect.py`, vendored byte for byte from store commit `0129824ca` with its digest checked, under `python3 -I` with a sandboxed home. `src/core/tokens/orca.test.ts` covers each marker.
-- `man/ki.1`, `man/ki.commands.json`, `README.md`, `CHANGELOG.md`, `.ki.toml` components, the inventory test, and the [TOKENS area](../../specs/tokens.md), every requirement now `conforming` with its evidence.
+- `man/ki.1`, `man/ki.commands.json`, `README.md`, `CHANGELOG.md`, `.ki.toml` components, the inventory test, and the [TOKENS area](../../specs/tokens.md), every requirement now `conforming` with its evidence from synthetic fixture logs; the real-machine run is pending, as Verification says.
 
 ### Verification
 
 - `vitest run --coverage`: 90 files, 1,425 tests passed; 100% statements, branches, functions and lines.
 - `tsc --noEmit`, `biome check` on the changed sources, `knip`, `rumdl check` on the changed Markdown, `syncpack format --check`, `mandoc -T lint man/ki.1`, the command-inventory check and the dependency-boundaries test: clean. `ki repo audit --repo .`: FAIL=0, its warnings all standing ones outside this change.
 - The pre-commit and commit-msg hooks ran on every commit.
-- Not run on real session logs: the snapshot standard needs the owner's authorisation for that, so every run here was over synthetic fixtures.
+- Not run on real session logs: the snapshot standard needs the owner's authorisation for that, so every run here was over synthetic fixtures. The acceptance's run of `collect` on sol and on terra, and `merge` over their two files, is pending, waiting on Kris's authorisation; until it is reported, the first two acceptance items are met on fixtures only.
 
 ### Outstanding concerns
 
 - The pre-format baseline, `20261202-baseline`, is passed over as a previous snapshot with a warning, so the first weekly snapshot will report no earlier snapshot until the baseline's data file is converted to `token-economics/1`; that conversion is Gilder's to decide.
 - Deviations from `collect.py`, each following the standard or this record: a subagent file nested deeper than `subagents/` takes its session folder as its id, where the script took a path segment; `top_sessions` keeps ten, not sixty; `today_mail` is dropped; window and call times are written in the `Z` form.
 - Seats and `memory_lines` stay gaps in the TOKENS area.
-- The record went from draft to delivery without being pulled into a ki.tools change document, so the package holds no change document for it yet.
+- The record went from draft to delivery without being pulled into a ki.tools change document; it was pulled in afterwards, as the Cairn store's `work/ki/ki.tools/15-ki-tokens.change.md`, which carries the real-machine run, sign-off and release.
 
 ### Post-change review
 
-The goal holds against the standard and the acceptance list: parity matches the baseline on every shared figure, floats included, and the scope held, with nothing outside tools-ki touched and no store written. Regression risk is low: a new command group, with the root catalogue, inventory and manual the only shared surfaces changed.
+The goal holds against the standard, and the acceptance list is met except the run on sol and terra against real session logs, which waits on Kris's authorisation: parity matches the baseline on every shared figure, floats included, and the scope held, with nothing outside tools-ki touched and no store written. Regression risk is low: a new command group, with the root catalogue, inventory and manual the only shared surfaces changed.
 
 ### Mini recap
 
