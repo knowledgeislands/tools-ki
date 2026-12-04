@@ -14,7 +14,7 @@ ki-blocks: []
 ki-blocked-by: []
 ki-baseline-ref: f118b96fb75409832e75228d3a7485552049992a
 ki-created-at: 2026-12-04T08:10:56Z
-ki-updated-at: 2026-12-04T09:04:00Z
+ki-updated-at: 2026-12-04T09:24:00Z
 ---
 
 # KI-TOOL-KI-CLI-206: Tokens command group
@@ -120,6 +120,18 @@ ki.tools, keeper Ferris, as a new change document there.
 ### Post-change review
 
 The goal holds against the standard, and the acceptance list is met except the run on sol and terra against real session logs, which waits on Kris's authorisation: parity matches the baseline on every shared figure, floats included, and the scope held, with nothing outside tools-ki touched and no store written. Regression risk is low: a new command group, with the root catalogue, inventory and manual the only shared surfaces changed.
+
+#### Independent review
+
+An independent review on 4 December 2026 came back accept with fixes; each finding was fixed test-first, and the record stays awaiting review with the real-machine run still pending.
+
+- Blocking, fixed: the two-machine snapshot the README showed failed, since each machine's window ended when it ran. Without `--end`, `snapshot` now ends this machine's window where the other machines' files end; a file that ends elsewhere is refused, naming the `--end` to collect it again with; the README shows the flow from terra to sol.
+- Should-fix, fixed: a wake kind the report does not know counts under Other, as §4.7 sets, so the wake tables agree; `--write` refuses a store that is not a Git working tree of its own, with a `next:` step; a log file that cannot be read, or that vanishes between listing and dating, is warned of on stderr with a count, and `snapshot` states it as a gap in the report's Method.
+- Nits, fixed: an incomplete data file stops with an error naming its first bad field; windows and weights compare by value; a change that rounds to zero shows no sign; previous snapshots order by parsed time, and one whose times do not parse is passed over with a warning; a write that fails half-way leaves neither file; a merged catch-all session's `project_class` takes its machine; the host name comes through `KiContext`; the Orca adapter's unit test is now a CLI test through `collect`; the window-mismatch and cannot-read errors carry a `next:` step.
+- Known differences that stay, for parity with the baseline: the greedy slug for a folder nested under a bot's home, `orca.ts`'s bot pattern taking all of the rest of the folder name; and assistant entries with neither `message.id` nor `uuid` collapsing into one call.
+- Parity: unchanged; no fix moves a figure `collect.py` produces. Unreadable files still count in `files` as the script counts them, and a vanished file, which stops the script, is skipped.
+- Gate after the fixes: `vitest run --coverage`, 90 files and 1,414 tests, 100% statements, branches, functions and lines, the Orca adapter's 23 unit cases now four CLI tests; `tsc --noEmit`, `biome check`, `knip`, `rumdl check`, `syncpack format --check`, `mandoc -T lint man/ki.1`, the command-inventory check and `ki repo audit --repo .` (FAIL=0): clean.
+- Gap left: another machine's unreadable logs cannot be carried in `token-economics/1`, which has no field for them, so only the snapshotting machine's are stated; the TOKENS area records it.
 
 ### Mini recap
 
