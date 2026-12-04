@@ -23,6 +23,9 @@ const TN_ID = /(?<![a-z0-9.-])tn\.summit(?![a-z0-9])/g
 export const apexForm = (name: string): string =>
   name.replace(FAM_FOLDER, '$1tn/tn.apex').replace(FAM_ID, 'tn.apex').replace(SUMMIT, '.apex')
 
+/** An id with every new top id read as its old one, `ki.apex` as `ki.summit`: the form a not yet moved folder carries. */
+export const summitForm = (name: string): string => name.replace(APEX, '.summit')
+
 /**
  * Every form an id or path may stand under in a store on either side of the move, the given one first: as given, its
  * apex form, then its summit forms, True North's under `fam` as well as `tn`. A reader tries each in turn, so a store

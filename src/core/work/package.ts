@@ -3,7 +3,7 @@ import { basename, dirname, join, resolve, sep } from 'node:path'
 import { REPOSITORY_DECLARATION_FILE } from '../configuration/index.ts'
 import { KiError } from '../errors.ts'
 import type { LocalRegistryEntry } from '../storage/local-registry.ts'
-import { aliasForms, apexForm, existingAlias, sameWork } from './aliases.ts'
+import { aliasForms, apexForm, existingAlias, sameWork, summitForm } from './aliases.ts'
 import { readWorkItemInventoryIfPresent, type WorkItem, workItemLane } from './items.ts'
 import { readDeclaredPlanningSource } from './planning.ts'
 import { capitalRoot } from './registry.ts'
@@ -630,10 +630,21 @@ const namedMeeting = (
   return aliased && { entry: aliased, alias: true }
 }
 
-/** The folder of the meeting a name gives, by its id or its folder as a session names it; undefined where none. */
-export const locateMeeting = async (store: string, given: string): Promise<string | undefined> => {
+/**
+ * The meeting a name gives, by its id or its folder as a session names it: its folder and the id it stands under on
+ * disk, `meeting:` prefixed; undefined where none.
+ */
+export const locateMeetingEntry = async (
+  store: string,
+  given: string
+): Promise<{ readonly folder: string; readonly id: string } | undefined> => {
   const found = namedMeeting(await meetingEntries(store), store, given)
-  return found && dirname(found.entry.path)
+  if (found === undefined) return undefined
+  const folder = dirname(found.entry.path)
+  // The id is the one the folder stands under: its top folder, `meetings/<top>/`, says apex or summit.
+  const id = meetingId(found.entry)
+  const top = basename(dirname(folder))
+  return { folder, id: `meeting:${top.endsWith('.apex') ? apexForm(id) : summitForm(id)}` }
 }
 
 /**

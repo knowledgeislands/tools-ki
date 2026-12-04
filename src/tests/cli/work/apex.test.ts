@@ -108,6 +108,7 @@ const unmoved = async (): Promise<Sandbox> => {
   box.setEnv({ TZ: 'Europe/London', MCP_CAIRN_STORE: `${box.project.path}/store` })
   await roster(box)
   await box.project.write('store/work/ex/ex.summit/_index.md', entry('ex.summit', { 'ki-level': 'territory' }))
+  await box.project.write('store/work/ex/ex.summit/sub/_index.md', entry('ex.summit+sub'))
   await box.project.write('store/work/fam/fam.summit/_index.md', entry('fam.summit', { 'ki-level': 'territory' }))
   await box.project.write('store/meetings/ex.summit/20261204-call/_index.md', meeting('ex.summit.call'))
   return box
@@ -253,7 +254,7 @@ describe('ki work resolve', () => {
         `├─ ex.summit@governor → ex.apex@governor · package · ${store}/work/ex/ex.apex`,
         `├─ fam.summit → tn.apex · package · ${store}/work/tn/tn.apex`,
         `├─ meeting:fam.summit.legal-agenda → meeting:tn.apex.legal-agenda · meeting · ${store}/meetings/tn.apex/20261202-legal-agenda`,
-        `├─ ex.summit.call → ex.apex.call · meeting · ${store}/meetings/ex.apex/20261204-call`,
+        `├─ ex.summit.call → meeting:ex.apex.call · meeting · ${store}/meetings/ex.apex/20261204-call`,
         '├─ ex.summit-forge → ex.apex-forge · not in the store',
         `├─ store/work/ex/ex.summit/sub → store/work/ex/ex.apex/sub · path · ${here}/work/ex/ex.apex/sub`,
         `├─ work/fam/fam.summit/88-renames.change.md → work/tn/tn.apex/88-renames.change.md · path · ${store}/work/tn/tn.apex/88-renames.change.md`,
@@ -273,15 +274,36 @@ describe('ki work resolve', () => {
       schema: 'ki/work-resolve/v1',
       store,
       names: [
-        { given: 'ex.apex', id: 'ex.apex', kind: 'package', found: `${store}/work/ex/ex.summit` },
-        { given: 'tn.apex', id: 'tn.apex', kind: 'package', found: `${store}/work/fam/fam.summit` },
+        { given: 'ex.apex', id: 'ex.summit', kind: 'package', found: `${store}/work/ex/ex.summit` },
+        { given: 'tn.apex', id: 'fam.summit', kind: 'package', found: `${store}/work/fam/fam.summit` },
         {
           given: 'meeting:ex.apex.call',
-          id: 'meeting:ex.apex.call',
+          id: 'meeting:ex.summit.call',
           kind: 'meeting',
           found: `${store}/meetings/ex.summit/20261204-call`
         }
       ]
     })
+  })
+
+  test('answers the id on disk in a store not yet moved, whichever form it is given', async () => {
+    const box = await unmoved()
+    const result = await run(
+      box,
+      'ki work resolve ex.summit ex.apex+sub ex.apex@governor fam.summit meeting:ex.summit.call ex.apex.call store/work/ex/ex.apex work/fam/fam.summit nothing.apex --store store --format json'
+    )
+    expect(result.exitCode).toBe(0)
+    const ids = (JSON.parse(result.stdout) as { names: { id: string }[] }).names.map((name) => name.id)
+    expect(ids).toEqual([
+      'ex.summit',
+      'ex.summit+sub',
+      'ex.summit@governor',
+      'fam.summit',
+      'meeting:ex.summit.call',
+      'meeting:ex.summit.call',
+      'store/work/ex/ex.summit',
+      'work/fam/fam.summit',
+      'nothing.apex'
+    ])
   })
 })

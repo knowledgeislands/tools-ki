@@ -1,6 +1,7 @@
+import { stat } from 'node:fs/promises'
 import { resolve } from 'node:path'
-import { apexForm, existingAlias } from './aliases.ts'
-import { locateMeeting, locateWorkPackage } from './package.ts'
+import { aliasForms, apexForm } from './aliases.ts'
+import { locateMeetingEntry, locateWorkPackage } from './package.ts'
 
 /**
  * `ki work resolve` reads a name as Summit to Apex (20) sets: its new form, every old top id read as its new one, and
@@ -14,7 +15,7 @@ export type ResolvedKind = 'package' | 'meeting' | 'path'
 export interface ResolvedWorkName {
   /** The name as given. */
   readonly given: string
-  /** Its new form: `ki.summit` as `ki.apex`, `fam.summit` as `tn.apex`, and every form built on them. */
+  /** The id as the store holds it, an alias only a way to find it; where it names nothing, the new form. */
   readonly id: string
   /** What the name was found as in the store, or null where it names nothing there, as a design id. */
   readonly kind: ResolvedKind | null
@@ -37,22 +38,25 @@ export const resolveWorkName = async (
   workingDirectory: string,
   given: string
 ): Promise<ResolvedWorkName> => {
-  const named = (kind: ResolvedKind | null, found: string | undefined): ResolvedWorkName => ({
-    given,
-    id: apexForm(given),
-    kind: found === undefined ? null : kind,
-    found: found ?? null
-  })
-  if (given.includes('/'))
-    return named(
-      'path',
-      (await existingAlias(resolve(workingDirectory, given))) ?? (await existingAlias(resolve(store, given)))
-    )
+  const named = (id: string, kind: ResolvedKind, found: string): ResolvedWorkName => ({ given, id, kind, found })
+  const nothing: ResolvedWorkName = { given, id: apexForm(given), kind: null, found: null }
+  if (given.includes('/')) {
+    for (const root of [workingDirectory, store])
+      for (const form of aliasForms(given)) {
+        const path = resolve(root, form)
+        if (await stat(path).catch(() => undefined)) return named(form, 'path', path)
+      }
+    return nothing
+  }
   if (!given.startsWith('meeting:')) {
     const located = await locateWorkPackage(store, given).catch(() => undefined)
-    if (located !== undefined) return named('package', located.folder)
+    if (located !== undefined) {
+      const seat = given.includes('@') ? `@${given.split('@').slice(1).join('@')}` : ''
+      return named(`${located.id}${seat}`, 'package', located.folder)
+    }
   }
-  return named('meeting', await locateMeeting(store, given))
+  const meeting = await locateMeetingEntry(store, given)
+  return meeting === undefined ? nothing : named(meeting.id, 'meeting', meeting.folder)
 }
 
 /** Every name resolved against the store, in the order given. */
