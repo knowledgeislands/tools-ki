@@ -37,7 +37,6 @@ const territoryChangelogCommands = [
 ]
 const repoCommands = [
   'audit',
-  'batch',
   'conform',
   'diag',
   'educate',
@@ -49,7 +48,6 @@ const repoCommands = [
   'store',
   'upgrade'
 ]
-const batchCommands = ['close', 'prepare', 'run', 'validate']
 const registryCommands = ['add', 'list', 'remove']
 
 const commandNames = (output: string): string[] =>
@@ -67,7 +65,6 @@ const nestedHelpOrder: Readonly<Record<string, readonly string[]>> = {
   territory: territoryCommands,
   tokens: ['collect', 'merge', 'report', 'snapshot'],
   skill: ['add', 'remove'],
-  'repo batch': batchCommands,
   registry: registryCommands,
   kb: ['index', 'search', 'status'],
   markdown: ['gfm'],
@@ -86,7 +83,6 @@ describe('[ki command inventory]', () => {
     const root = await box.run('ki --help')
     const territory = await box.run('ki territory --help')
     const repository = await box.run('ki repo --help')
-    const batch = await box.run('ki repo batch --help')
     const registry = await box.run('ki registry --help')
     const zsh = await box.run('ki completion zsh')
     const bash = await box.run('ki completion bash')
@@ -94,12 +90,10 @@ describe('[ki command inventory]', () => {
     expect(commandNames(root.output)).toEqual(rootHelpCommands)
     expect(commandNames(territory.output)).toEqual(territoryCommands)
     expect(commandNames(repository.output)).toEqual(nestedHelpOrder['repo'])
-    expect(commandNames(batch.output)).toEqual(batchCommands)
     expect(commandNames(registry.output)).toEqual(registryCommands)
     for (const command of rootHelpCommands) expect(zsh.output).toContain(`${command}:`)
     for (const command of territoryCommands) expect(zsh.output).toContain(`${command}:`)
     for (const command of repoCommands) expect(zsh.output).toContain(`${command}:`)
-    for (const command of batchCommands) expect(zsh.output).toContain(`${command}:`)
     for (const command of registryCommands) expect(zsh.output).toContain(`${command}:`)
     expect(bash.output).toContain(`'') printf '%s\\n' '${[...rootHelpCommands].sort().join(' ')}'`)
     for (const [path, expected] of Object.entries(nestedHelpOrder))

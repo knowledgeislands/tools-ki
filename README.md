@@ -180,24 +180,6 @@ ki markdown gfm --decisions streams.toml --preview /tmp/streams.preview.json --m
 
 See [convert Obsidian links to GitHub Markdown](docs/guides/user/markdown-conversion.md).
 
-## Automate canonical batch records
-
-`ki repo batch prepare`, `validate`, `run`, and `close` provide deterministic local file mechanics for an already-approved exact set of Ready work items. The commands protect the authority payload, bind a run, append explicit item evidence, and require every named item to match the approved completion target before recording closure. They do not select or implement work, infer approval, change work lifecycle, accept or prune items, push, or release.
-
-Batch operations use the parent `ki repo` selector and require exactly one repository. From elsewhere, use `ki repo --repo /path/to/repository batch <action>`.
-
-```sh
-ki repo batch prepare --item KI-EXAMPLE-001 --item KI-EXAMPLE-002 --approved \
-  --authority-mode reviewed-items --expires-at 2099-01-01T18:00:00Z \
-  --completion-target awaiting-review
-ki repo batch validate KI-EXAMPLE-BATCH-001
-ki repo batch run KI-EXAMPLE-BATCH-001
-```
-
-Replace the illustrative identifiers and expiry with the approved Ready items and active window for the selected repository.
-
-See [canonical batch records](docs/guides/user/batch-records.md) for result and close examples, retained-record handling, and the process-authority boundary.
-
 ## Inspect governed work
 
 `ki repo roadmap summary` shows selected repositories as rows against lane columns: the horizons `now`, `next`, `soon`, `future` and `hold`, then `triage`, `done` and `cancelled`. Each cell shows lifecycle-status counts and its sum, such as `d=1 r=2 Σ=3`; the `Σ` column and row aggregate repositories and lanes. The legend expands `t` (triage), `d` (draft), `r` (ready), `ip` (in-progress), `ar` (awaiting-review), `x` (done), and `c` (cancelled). `—` means no items in that cell, and `?` means unavailable. Repositories without a roadmap are named below the table. Malformed records remain diagnostic and return status `1`; counts include valid items only. The summary omits item identifiers and titles. `ki repo roadmap summary --by project`, `--by theme` or `--by area` shows one row per group instead, aggregated across the selected set.

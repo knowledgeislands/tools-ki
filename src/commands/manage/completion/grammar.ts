@@ -62,9 +62,7 @@ const optionValueStrategy = (path: string, option: Option): CompletionValueStrat
 }
 
 const repeatableOption = (path: string, option: Option): boolean =>
-  (option.long === '--repo' && /^(repo|registry)$/.test(path)) ||
-  (option.long === '--item' && path === 'repo batch prepare') ||
-  (option.long === '--runtime' && path === 'repo init')
+  (option.long === '--repo' && /^(repo|registry)$/.test(path)) || (option.long === '--runtime' && path === 'repo init')
 
 const option = (path: string, value: Option): CompletionOption => ({
   names: optionNames(value),

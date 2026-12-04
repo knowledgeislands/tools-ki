@@ -1736,68 +1736,6 @@ describe('[ki repo roadmap]', () => {
     }
   })
 
-  test('validates task links in a historical work-item snapshot through batch close', async () => {
-    const box = await sandbox()
-    await box.project.write(
-      'repository/.ki.toml',
-      [
-        '[repo]',
-        'backpacks = ["example/backpack"]',
-        '',
-        '[skills.ki-repo-project]',
-        '',
-        '[skills.ki-work]',
-        'adapter = "roadmap"',
-        '',
-        '[skills.ki-work-roadmap]',
-        '',
-        '[skills.ki-repo]',
-        'repo_type = "project"',
-        'primary_shape = "ki-repo-project"',
-        'repository = "https://github.com/example/repository"',
-        'repo_code = "EXAMPLE"',
-        ''
-      ].join('\n')
-    )
-    const record = 'repository/docs/roadmap/items/EXAMPLE-001-linked.md'
-    await box.project.write(record, item({ id: 'EXAMPLE-001', status: 'ready', task_links: taskLinks }))
-    const baseline = '1'.repeat(40)
-    const resultCommit = '2'.repeat(40)
-    const evidenceCommit = '3'.repeat(40)
-    let historical = item({ id: 'EXAMPLE-001', status: 'awaiting-review', task_links: taskLinks })
-    box.setRunner(async (command, arguments_) => {
-      if (command !== 'git') return { exitCode: 1, output: 'unexpected command' }
-      if (arguments_[2] === 'cat-file' && arguments_[3] === '-e') return { exitCode: 0, output: '' }
-      if (arguments_[2] === 'ls-tree' && arguments_.at(-1) === `${evidenceCommit}:docs/roadmap/items`)
-        return { exitCode: 0, output: `100644 blob ${'a'.repeat(40)}\tEXAMPLE-001-linked.md\0` }
-      if (arguments_[2] === 'cat-file' && arguments_[3] === 'blob') return { exitCode: 0, output: historical }
-      return { exitCode: 1, output: 'unexpected git operation' }
-    })
-    box.cd('repository')
-    const now = () => Date.parse('2026-09-15T08:00:00Z')
-    const prepare = await box.run(
-      'ki repo batch prepare --item EXAMPLE-001 --approved --authority-mode reviewed-items --expires-at 2026-09-15T12:00:00Z --completion-target awaiting-review',
-      { now }
-    )
-    expect(prepare.exitCode, prepare.output).toBe(0)
-    expect((await box.run('ki repo batch run EXAMPLE-BATCH-001', { now })).exitCode).toBe(0)
-    await box.project.write(record, historical)
-    const outcome = await box.run(
-      `ki repo batch run EXAMPLE-BATCH-001 --item EXAMPLE-001 --result awaiting-review --baseline ${baseline} --result-commit ${resultCommit}`,
-      { now }
-    )
-    expect(outcome.exitCode, outcome.output).toBe(0)
-
-    const close = `ki repo batch close EXAMPLE-BATCH-001 --completion-target awaiting-review --evidence-commit ${evidenceCommit}`
-    historical = historical.replace('relation: implementation', 'relation: active')
-    const invalid = await box.run(close, { now })
-    expect(invalid.exitCode).toBe(2)
-    expect(invalid.output).toContain('ki-task-links reference has an unsupported relation')
-    historical = item({ id: 'EXAMPLE-001', status: 'awaiting-review', task_links: taskLinks })
-    const valid = await box.run(close, { now })
-    expect(valid.exitCode, valid.output).toBe(0)
-  })
-
   test('prunes only completed items across selected repositories after every target is valid', async () => {
     const box = await sandbox()
     await box.project.write(

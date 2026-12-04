@@ -51,11 +51,6 @@ const commandPaths = [
   'registry remove',
   'repo',
   'repo audit',
-  'repo batch',
-  'repo batch close',
-  'repo batch prepare',
-  'repo batch run',
-  'repo batch validate',
   'repo conform',
   'repo educate',
   'repo init',
@@ -109,9 +104,8 @@ describe('[ki completion]', () => {
     expect(zsh.output).toContain("_describe -t ki-commands 'command or option' candidates")
     expect(bash.output).toContain('_ki_value_strategy()')
     expect(bash.output).toContain("'repo roadmap')")
-    expect(bash.output).toContain("'repo batch') printf '%s\\n' 'close prepare run validate'")
-    expect(bash.output).toContain("'repo batch prepare:--item')")
-    expect(bash.output).toContain("'repo batch prepare:--repo')")
+    expect(zsh.output).not.toContain("'repo batch")
+    expect(bash.output).not.toContain("'repo batch")
     expect(bash.output).toContain("'dev local')")
     expect(bash.output).toContain("'repo roadmap list:--horizon')")
     expect(bash.output).toContain("'repo roadmap list:--status')")

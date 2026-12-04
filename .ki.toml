@@ -83,7 +83,6 @@ components = [
   "acquire",
   "agent",
   "territory",
-  "batch",
   "bootstrap",
   "dev",
   "git",
