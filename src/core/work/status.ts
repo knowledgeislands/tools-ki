@@ -1,3 +1,4 @@
+import { apexForm, sameWork } from './aliases.ts'
 import { OUTSIDE_FIELDS } from './fields.ts'
 import { readStorePackages, type StorePackage } from './store.ts'
 
@@ -44,7 +45,7 @@ export interface WorkStatusEntry {
   readonly level: WorkLevel
   readonly label: string | null
   readonly project: string | null
-  /** The node or parent package the package sits beneath; null on the root and a territory's summit. */
+  /** The node or parent package the package sits beneath; null on the root and a territory's apex. */
   readonly parent: string | null
   /** The package's role, `ki-role`, or null where it declares none. */
   readonly role: string | null
@@ -168,16 +169,22 @@ const earlierSubPackageId = (found: StorePackage): string | undefined =>
 const definition = (found: StorePackage, values: Record<string, unknown>, notes: string[]) => {
   const written = values['ki-id']
   if (typeof written !== 'string' || !WORK_ID.test(written)) return 'ki-id must be a dotted work id'
-  const id = written === earlierSubPackageId(found) ? found.folderId : written
-  if (id !== found.folderId) return `ki-id ${written} must agree with its folder, ${found.folderId}`
-  if (id !== written) notes.push(`ki-id ${written} is the earlier sub-package form, read as ${id}`)
+  const earlier = earlierSubPackageId(found)
+  const earlierForm = earlier !== undefined && sameWork(written, earlier)
+  if (!earlierForm && !sameWork(written, found.folderId))
+    return `ki-id ${written} must agree with its folder, ${found.folderId}`
+  const id = found.folderId
+  if (earlierForm) notes.push(`ki-id ${written} is the earlier sub-package form, read as ${id}`)
+  else if (id !== written) notes.push(`ki-id ${written} is read as ${id}, its folder's id`)
   const territory = found.path.split('/')[1]
   if (territoryOf(id) !== territory) notes.push(`ki-id ${id} stands outside its territory's folder, work/${territory}/`)
   const level = values['ki-level']
   if (!workLevels.includes(level as WorkLevel)) return `ki-level must be one of ${workLevels.join(', ')}`
-  const parent = values['ki-parent'] ?? null
-  if (found.enclosing !== null && parent !== found.enclosing)
+  const writtenParent = values['ki-parent'] ?? null
+  if (found.enclosing !== null && (typeof writtenParent !== 'string' || !sameWork(writtenParent, found.enclosing)))
     return `ki-parent must name the parent package, ${found.enclosing}`
+  const parent = found.enclosing ?? writtenParent
+  if (parent !== writtenParent) notes.push(`ki-parent ${writtenParent} is read as ${parent}, its parent folder's id`)
   if (parent !== null && (typeof parent !== 'string' || !WORK_ID.test(parent)))
     return 'ki-parent must be a dotted work id'
   const worker = text(values['ki-worker'])
@@ -283,6 +290,21 @@ const treeWarnings = (work: readonly WorkStatusEntry[], unreadable: ReadonlySet<
   return warnings
 }
 
+/**
+ * Each `ki-parent` naming no package as written but one by an alias, an old top id for its new one or a new id in a
+ * store not yet moved, read as that package's id with a warning (Summit to Apex (20)).
+ */
+const aliasParents = (packages: WorkStatusEntry[], warnings: string[]): void => {
+  const ids = new Set(packages.map((entry) => entry.id))
+  const byApex = new Map(packages.map((entry) => [apexForm(entry.id), entry.id]))
+  packages.forEach((entry, index) => {
+    const parent = entry.parent === null || ids.has(entry.parent) ? undefined : byApex.get(apexForm(entry.parent))
+    if (parent === undefined) return
+    warnings.push(`${entry.path}: ki-parent ${entry.parent} is read as ${parent}`)
+    packages[index] = { ...entry, parent }
+  })
+}
+
 /** Whether a package's `ki-repositories` names the repository, `<owner>/<name>`: by the repository's name. */
 const listsRepository = (repositories: unknown, repository: string): boolean => {
   const name = repository.split('/').at(-1)
@@ -312,6 +334,7 @@ export const readWorkStatus = async (request: WorkStatusRequest): Promise<WorkSt
         unreadable.push({ id: found.folderId, path: found.path, changes: found.changes })
     }
   }
+  aliasParents(packages, warnings)
   warnings.push(...treeWarnings(packages, new Set(store.packages.map((found) => found.folderId))))
   return {
     report: {

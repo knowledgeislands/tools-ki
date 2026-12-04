@@ -3,6 +3,7 @@ import { basename, dirname, join, resolve, sep } from 'node:path'
 import { REPOSITORY_DECLARATION_FILE } from '../configuration/index.ts'
 import { KiError } from '../errors.ts'
 import type { LocalRegistryEntry } from '../storage/local-registry.ts'
+import { aliasForms, apexForm, existingAlias, sameWork } from './aliases.ts'
 import { readWorkItemInventoryIfPresent, type WorkItem, workItemLane } from './items.ts'
 import { readDeclaredPlanningSource } from './planning.ts'
 import { capitalRoot } from './registry.ts'
@@ -38,22 +39,30 @@ const timeField = (file: MarkdownFile, field: string): string => {
   return value
 }
 
+/** A package found by its id: its folder and that folder's id, the form of the id that found it. */
+export interface LocatedWorkPackage {
+  readonly folder: string
+  readonly id: string
+}
+
 /**
  * The folder of a package named by its id: `work/<territory>/<id>/`, a sub-package `<id>+<name>` one folder down,
- * its entry file's `ki-id` confirming it.
+ * its entry file's `ki-id` confirming it. A seat's `<id>@<role>` names its package. Each alias form of the id is tried
+ * after the id as given, so an old id finds its new folder and a new id a store not yet moved (Summit to Apex (20)).
  */
-export const locateWorkPackage = async (store: string, id: string): Promise<string> => {
-  const [base, ...subs] = id.split('+')
-  const territory = (base as string).split('.')[0] as string
-  const folder = join(store, STORE_WORK, territory, base as string, ...subs)
-  const entry = await readMarkdown(join(folder, PACKAGE_ENTRY))
-  if (entry?.fields['ki-id'] !== id)
-    throw new KiError(
-      `no work package ${id} in ${join(store, STORE_WORK)}`,
-      1,
-      'name a package by its ki-id, as ki.summit, or pass --store <dir> for another store'
-    )
-  return folder
+export const locateWorkPackage = async (store: string, given: string): Promise<LocatedWorkPackage> => {
+  for (const id of aliasForms(given.split('@')[0] as string)) {
+    const [base, ...subs] = id.split('+')
+    const territory = (base as string).split('.')[0] as string
+    const folder = join(store, STORE_WORK, territory, base as string, ...subs)
+    const written = (await readMarkdown(join(folder, PACKAGE_ENTRY)))?.fields['ki-id']
+    if (typeof written === 'string' && sameWork(written, id)) return { folder, id }
+  }
+  throw new KiError(
+    `no work package ${given} in ${join(store, STORE_WORK)}`,
+    1,
+    'name a package by its ki-id, as ki.apex, or pass --store <dir> for another store'
+  )
 }
 
 /** The package whose folder holds the working directory, and the store above its `work/` folder. */
@@ -71,7 +80,33 @@ export const enclosingWorkPackage = async (
   throw new KiError(
     `${workingDirectory} is not inside a work package`,
     1,
-    'name the package, as ki work banner ki.summit, or run from its folder in the Cairn store'
+    'name the package, as ki work banner ki.apex, or run from its folder in the Cairn store'
+  )
+}
+
+/** The package a path names, its folder and the store above its `work/` folder, and the path read. */
+export interface PackageAtPath {
+  readonly store: string
+  readonly folder: string
+  /** The path as it was found: the one given, or an alias form of it. */
+  readonly path: string
+  /** Whether the path was found under an alias form rather than as given. */
+  readonly alias: boolean
+}
+
+/**
+ * The package a path names, its folder or anything inside it under the store's `work/`, from the first root the path
+ * exists under, as given first and then under its alias forms (Summit to Apex (20)).
+ */
+export const locatePackagePath = async (roots: readonly string[], given: string): Promise<PackageAtPath> => {
+  for (const root of roots) {
+    const path = await existingAlias(resolve(root, given))
+    if (path !== undefined) return { ...(await enclosingWorkPackage(path)), path, alias: path !== resolve(root, given) }
+  }
+  throw new KiError(
+    `no path ${given} in ${roots.join(' or ')}`,
+    1,
+    'name a package by its folder in the Cairn store, or by its ki-id, as ki.apex'
   )
 }
 
@@ -476,9 +511,10 @@ const resolveLink = async (
   { after, link, step }: ClauseLink,
   own: string
 ): Promise<{ readonly after: string; readonly package: string | null; readonly step: number | null } | string> => {
-  const holding = await packageHolding(dirname(resolve(dirname(item.file.path), link)))
+  let holding: string | undefined
+  for (const form of aliasForms(dirname(resolve(dirname(item.file.path), link)))) holding ??= await packageHolding(form)
   if (holding === undefined) return `${clause} links to ${link}, which is in no work package`
-  return { after, package: holding === own ? null : holding, step }
+  return { after, package: sameWork(holding, own) ? null : holding, step }
 }
 
 /** An open item as the banner shows it, and a warning where its clause was malformed and it is read as do. */
@@ -557,7 +593,7 @@ const openMeetings = async (store: string, id: string, actors: readonly string[]
   (await meetingEntries(store)).filter(
     (entry) =>
       entry.fields['ki-status'] === 'open' &&
-      (meetingId(entry).startsWith(`${id}.`) ||
+      (apexForm(meetingId(entry)).startsWith(`${apexForm(id)}.`) ||
         actorIds(entry.fields['ki-participants']).some((actor) => actors.includes(actor)))
   ).length
 
@@ -576,26 +612,55 @@ export interface WorkPackageMeeting {
 }
 
 /**
+ * The meeting entry a session names: by the id after `meeting:` in its `ki-id`, with or without that prefix, or by its
+ * folder, as `meetings/cairn.apex/20261204-voice`, within the store or absolute. The given form is tried first, then
+ * its alias forms, an old id read as its new one or a new id finding a store not yet moved (Summit to Apex (20)).
+ */
+const namedMeeting = (
+  entries: readonly MarkdownFile[],
+  store: string,
+  given: string
+): { readonly entry: MarkdownFile; readonly alias: boolean } | undefined => {
+  const path = given.includes('/')
+  const key = path ? (entry: MarkdownFile): string => dirname(entry.path) : meetingId
+  const named = path ? resolve(store, given.replace(/\/(?:_index\.md)?$/, '')) : given.replace(/^meeting:/, '')
+  const exact = entries.find((entry) => key(entry) === named)
+  if (exact) return { entry: exact, alias: false }
+  const aliased = entries.find((entry) => sameWork(key(entry), named))
+  return aliased && { entry: aliased, alias: true }
+}
+
+/** The folder of the meeting a name gives, by its id or its folder as a session names it; undefined where none. */
+export const locateMeeting = async (store: string, given: string): Promise<string | undefined> => {
+  const found = namedMeeting(await meetingEntries(store), store, given)
+  return found && dirname(found.entry.path)
+}
+
+/**
  * The meetings the session sits in, each named by its id and the other participants under its `ki-participants`, the
- * session's own actor left out. The owner is never listed there, so is never named; an unknown meeting is an error.
+ * session's own actor left out. The owner is never listed there, so is never named; an unknown meeting is an error. A
+ * meeting found by an alias of the name given adds a note.
  */
 export const readSessionMeetings = async (
   store: string,
   ids: readonly string[],
-  self: string | null
+  self: string | null,
+  notes: string[]
 ): Promise<readonly WorkPackageMeeting[]> => {
   if (ids.length === 0) return []
   const entries = await meetingEntries(store)
   return Promise.all(
-    ids.map(async (id) => {
-      const entry = entries.find((candidate) => meetingId(candidate) === id)
-      if (!entry)
+    ids.map(async (given) => {
+      const found = namedMeeting(entries, store, given)
+      if (!found)
         throw new KiError(
-          `no meeting ${id} in ${join(store, 'meetings')}`,
+          `no meeting ${given} in ${join(store, 'meetings')}`,
           1,
           'name a meeting by the id after meeting: in its ki-id, as cairn.wayfinder.designs'
         )
-      const others = actorIds(entry.fields['ki-participants']).filter((actor) => actor !== self)
+      const id = meetingId(found.entry)
+      if (found.alias) notes.push(`meeting ${given} is read as ${id}`)
+      const others = actorIds(found.entry.fields['ki-participants']).filter((actor) => actor !== self)
       return {
         id,
         with: await Promise.all(

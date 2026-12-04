@@ -336,6 +336,9 @@ Flag store change documents whose ki-inputs moved past their version refs.
 .TP
 .B ki work banner [<package>] [--store <dir>] [--full|--short] [--no-art] [--do <run>]... [--defer <item>]... [--stuck <item>]... [--ask <tag>]... [--item <line>]... [--heading-for <line>] [--meeting <id>]... [--host <name>]
 Print a work package's closing banner from the Cairn store.
+.TP
+.B ki work resolve <name>... [--store <dir>] [--format text|json]
+Read work ids and paths with each old top id as its new one, read-only.
 .SS Token economics
 \&
 .TP
@@ -1629,9 +1632,11 @@ standard lays it out: the Knowledge Islands art with its scroll, the
 state's heading, the counts line, the roadmap and package lines, the
 items, the heading-for and meeting lines, and the seat's thread line.
 The package is named by its work id, as
-.IR ki.summit ,
-or a sub-package's
+.IR ki.apex ,
+a sub-package's
 .IR <parent>+<focus> ,
+or a seat's
+.IR <id>@<role> ,
 and found under
 .I work/<territory>/
 in the Cairn store, which is
@@ -1642,6 +1647,10 @@ then
 .B [store] path
 in the rig's
 .IR $XDG_CONFIG_HOME/cairn/config.toml ;
+a name holding
+.I /
+is a path to the package's folder or a file in it, from the working
+directory, then from the store;
 with none named, it is the package whose folder holds the working
 directory. The command reads the package's
 .I _index.md
@@ -1779,7 +1788,8 @@ the line after the heading-for glyph while the work is With worker, and
 a meeting the session sits in, by its id, the folder name its
 .I ki-id
 carries after
-.IR meeting: ;
+.IR meeting: ,
+with or without that prefix, or by its folder;
 the meeting line names each one with the other participants there, by
 their roster names or a seat's id, the session's own seat left out.
 .BR --full ,
@@ -1794,6 +1804,57 @@ or
 in the same configuration. The command exits 1 when the package, its
 store or anything it reads cannot be found or read, naming the file and
 field, and 2 on a usage error.
+.IP
+Every
+.B ki work
+command reads an old top id as its new one, for good, under the Cairn
+store's Summit to Apex change:
+.I <x>.summit
+as
+.IR <x>.apex ,
+and True North's
+.I fam.summit
+as
+.IR tn.apex ,
+wherever it stands as an id or a path, with the sub-package, seat,
+meeting and design ids built on it, and every path beneath
+.I work/<territory>/<top>/
+and
+.IR meetings/<top>/ .
+A name is tried as given first, then in its other forms, so a store not
+yet moved finds a new id under its summit folder and a moved store finds
+an old id under its apex. A package or meeting the banner finds by
+another form than the one given adds a note on standard error; the
+status reads an entry file's old
+.I ki-id
+or
+.I ki-parent
+as its folder's id, with a warning, and the base check finds a store
+input named by its old folder.
+.TP
+.B ki work resolve <name>... [--store <dir>] [--format text|json]
+Read each name as Summit to Apex sets: its new form, every old top id
+read as its new one, and what it names in the Cairn store, if anything.
+A name holding
+.I /
+is a path, from the working directory, then from the store; a
+.I meeting:
+id is found among the meetings; any other name is found as a package,
+its sub-package and seat forms included, then as a meeting. Each is
+tried as given first, then in its other forms. A name the store holds
+nothing for, such as a design id, still gets its new form. Each line
+reads
+.IR "<name> → <new form> · <package|meeting|path> · <where>" ,
+or
+.I "· not in the store"
+in place of the last two, then a summary line counts the names and those
+found.
+.B --format json
+writes the versioned
+.I ki/work-resolve/v1
+report: the store, and each name with its given and new forms, its kind
+and where it was found, or null. The command changes nothing and exits
+0, found or not.
 .SS Token economics
 \&
 .PP

@@ -77,7 +77,7 @@ const nestedHelpOrder: Readonly<Record<string, readonly string[]>> = {
   'dev local': ['off', 'on', 'set'],
   'dev skill': ['generate', 'rubric'],
   estate: ['converge'],
-  work: ['banner', 'base', 'status']
+  work: ['banner', 'base', 'resolve', 'status']
 }
 
 describe('[ki command inventory]', () => {

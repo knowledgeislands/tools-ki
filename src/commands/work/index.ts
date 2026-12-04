@@ -15,10 +15,12 @@ import {
 } from '../../core/work/base.ts'
 import {
   enclosingWorkPackage,
+  locatePackagePath,
   locateWorkPackage,
   readSessionMeetings,
   readWorkPackageBanner
 } from '../../core/work/package.ts'
+import { type ResolvedWorkName, resolveWorkNames, type WorkResolveReport } from '../../core/work/resolve.ts'
 import {
   deriveWorkViews,
   readWorkStatus,
@@ -28,7 +30,7 @@ import {
   type WorkViewLine,
   workViews
 } from '../../core/work/status.ts'
-import { readCairnConfiguration, resolveCairnStore } from '../../core/work/store.ts'
+import { configuredCairnStore, readCairnConfiguration, resolveCairnStore } from '../../core/work/store.ts'
 import { presentation, renderTree, type TreeEntry } from '../presentation/index.ts'
 import { renderBanner, staleAsks } from './banner.ts'
 
@@ -180,6 +182,20 @@ const repositoryIdentity = async (context: KiContext, repo: string | undefined):
   return declaredRepositoryIdentity(await readRepositoryDeclaration(location.declaration)).slice(
     'https://github.com/'.length
   )
+}
+
+/** One name: its new form, then what it names in the store, or that it names nothing there. */
+const resolvedLine = (name: ResolvedWorkName): TreeEntry => ({
+  label: `${name.given} → ${name.id} · ${name.kind === null ? 'not in the store' : `${name.kind} · ${name.found}`}`
+})
+
+/** Each name on its line, then a summary line counting those found in the store. */
+const renderResolve = (report: WorkResolveReport): string => {
+  const found = report.names.filter((name) => name.kind !== null).length
+  return renderTree({
+    title: 'KI WORK RESOLVE',
+    entries: [...report.names.map(resolvedLine), { label: `summary: NAMES=${report.names.length} FOUND=${found}` }]
+  }).join('\n')
 }
 
 const STORE_OPTION_HELP =
@@ -343,7 +359,7 @@ export const createWorkCommand = (context: KiContext): Command => {
       )
       .argument(
         '[package]',
-        "the package's work id, as ki.summit; default, the package whose folder holds the working directory"
+        "the package's work id, as ki.apex, a seat's <id>@<role>, or a path to its folder, an old id read as its new one; default, the package whose folder holds the working directory"
       )
       .option('--store <dir>', STORE_OPTION_HELP)
       .addOption(
@@ -411,24 +427,43 @@ export const createWorkCommand = (context: KiContext): Command => {
             'ki: warning: --blocked is retired and ignored, as ⛔ is counted from the Blocked clauses in the change documents; pass stuck work as --stuck "<what> stuck · <holder> · at <time>"\n'
           )
         const configuration = await readCairnConfiguration(xdgConfigHome(context.environment), context.homeDirectory)
+        const note = (text: string): void => {
+          context.stderr.write(`ki: note: ${text}\n`)
+        }
         const { store, folder } =
           id === undefined
             ? await enclosingWorkPackage(context.workingDirectory)
-            : await (async () => {
-                const root = resolveCairnStore(
-                  options.store,
-                  context.environment,
-                  configuration,
-                  context.workingDirectory
-                )
-                return { store: root, folder: await locateWorkPackage(root, id) }
-              })()
+            : id.includes('/')
+              ? await (async () => {
+                  const root =
+                    options.store === undefined
+                      ? configuredCairnStore(context.environment, configuration, context.workingDirectory)
+                      : resolve(context.workingDirectory, options.store)
+                  const roots = [context.workingDirectory, ...(root === undefined ? [] : [root])]
+                  const found = await locatePackagePath(roots, id)
+                  if (found.alias) note(`${id} is read as ${found.path}`)
+                  return found
+                })()
+              : await (async () => {
+                  const root = resolveCairnStore(
+                    options.store,
+                    context.environment,
+                    configuration,
+                    context.workingDirectory
+                  )
+                  const located = await locateWorkPackage(root, id)
+                  if (located.id !== id) note(`${id} is read as ${located.id}`)
+                  return { store: root, folder: located.folder }
+                })()
         const banner = await readWorkPackageBanner(
           store,
           folder,
           await requiredLocalRegistry(context.paths.state),
           context.paths.state
         )
+        const meetingNotes: string[] = []
+        const meetings = await readSessionMeetings(store, options.meeting, banner.actor, meetingNotes)
+        for (const text of meetingNotes) note(text)
         const host = options.host ?? configuration.rig
         const timeZone = context.environment['TZ'] || undefined
         for (const warning of [...banner.warnings, ...staleAsks(banner, options.ask)])
@@ -442,7 +477,7 @@ export const createWorkCommand = (context: KiContext): Command => {
             stuck: options.stuck,
             asks: options.ask,
             items: options.item,
-            meetings: await readSessionMeetings(store, options.meeting, banner.actor),
+            meetings,
             now: new Date(context.now()),
             ...(options.headingFor === undefined ? {} : { headingFor: options.headingFor }),
             ...(host === undefined ? {} : { host }),
@@ -450,6 +485,31 @@ export const createWorkCommand = (context: KiContext): Command => {
           })}\n`
         )
       })
+  )
+  command.addCommand(
+    new Command('resolve')
+      .description(
+        "read work ids and paths as Summit to Apex sets: each one's new form, an old top id read as its new one, and the package, meeting or path it names in the Cairn store, read-only"
+      )
+      .argument('<name...>', 'a work id, sub-package, seat, meeting, design id or path, old or new')
+      .option('--store <dir>', STORE_OPTION_HELP)
+      .addOption(
+        new Option('--format <format>', 'text lines or the versioned ki/work-resolve/v1 JSON')
+          .choices(['text', 'json'])
+          .default('text')
+      )
+      .action(
+        async (names: readonly string[], options: { readonly store?: string; readonly format: 'text' | 'json' }) => {
+          const report = await resolveWorkNames(
+            await cairnStore(context, options.store),
+            context.workingDirectory,
+            names
+          )
+          context.stdout.write(
+            `${options.format === 'json' ? JSON.stringify(report, null, 2) : renderResolve(report)}\n`
+          )
+        }
+      )
   )
   return command
 }

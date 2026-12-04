@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { join, posix } from 'node:path'
 import type { Runner } from '../runtime/runner.ts'
+import { aliasForms } from './aliases.ts'
 import { frontMatter } from './store.ts'
 
 /**
@@ -198,17 +199,22 @@ const gitInput = async (
 const refTime = (ref: string): number =>
   ref.includes('T') ? Date.parse(ref) : Date.parse(`${ref}T00:00:00Z`) + 24 * 60 * 60 * 1000 - 1
 
-/** A store file an input names, found beside the document, else from the store's root, never outside the store. */
+/**
+ * A store file an input names, found beside the document, else from the store's root, never outside the store; each
+ * place as written first, then under its alias forms, so an input naming a summit folder finds it moved to its apex
+ * (Summit to Apex (20)).
+ */
 const findStoreFile = async (
   file: string,
   document: BaseDocumentSource,
   store: string
 ): Promise<{ readonly path: string; readonly text: string } | undefined> => {
-  for (const path of [posix.normalize(posix.join(posix.dirname(document.path), file)), posix.normalize(file)]) {
-    if (path.startsWith('../')) continue
-    const text = await readFile(join(store, path), 'utf8').catch(() => undefined)
-    if (text !== undefined) return { path, text }
-  }
+  for (const written of [posix.normalize(posix.join(posix.dirname(document.path), file)), posix.normalize(file)])
+    for (const path of aliasForms(written)) {
+      if (path.startsWith('../')) continue
+      const text = await readFile(join(store, path), 'utf8').catch(() => undefined)
+      if (text !== undefined) return { path, text }
+    }
   return undefined
 }
 
