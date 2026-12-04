@@ -36,7 +36,7 @@ _Conformance:_ conforming
 
 _Verify:_ CLI tests feed `merge` and `report` a file with `schema: "token-economics/2"` and one with no `schema`.
 
-_Evidence:_ `merge.test.ts` — `stops on a data file in an unknown format, or none, naming the file and its schema`; `report.test.ts` — `stops on a data file or its previous snapshot in an unknown format`. They pass in the `bun run test:coverage` gate, at 100% coverage.
+_Evidence:_ `merge.test.ts` — `stops on a data file in an unknown format, or none, naming the file and its schema`, which also names the first missing or mistyped field of an incomplete file; `report.test.ts` — `stops on a data file or its previous snapshot in an unknown format` and `stops with an error, not a crash, on a data file whose agents are incomplete`. They pass in the `bun run test:coverage` gate, at 100% coverage.
 
 ### TOKENS-004 — No findings
 
@@ -94,13 +94,13 @@ _Evidence:_ `collect.test.ts` — `writes one machine's totals with the standard
 
 ### TOKENS-009 — The window
 
-The window MUST be §4.2's seven days ending at `--end`, a UTC time, or at the time collection starts when `--end` is absent; no option changes its length. Log files last modified before the window starts MUST be skipped.
+The window MUST be §4.2's seven days ending at `--end`, a UTC time; when `--end` is absent, `snapshot` given other machines' files MUST end it where those files end, and otherwise it ends at the time collection starts. No option changes its length. Log files last modified before the window starts MUST be skipped.
 
 _Conformance:_ conforming
 
 _Verify:_ CLI tests place calls and wakes either side of both window edges, and a file last modified before the start, and assert what is counted.
 
-_Evidence:_ `collect.test.ts` — `counts calls and wakes inside the window only, and skips files last modified before it` and `defaults the window to end now, and the machine to the rig, then the host name`. They pass in the `bun run test:coverage` gate, at 100% coverage.
+_Evidence:_ `collect.test.ts` — `counts calls and wakes inside the window only, and skips files last modified before it` and `defaults the window to end now, and the machine to the rig, then the host name`; `snapshot.test.ts` — `ends the window where the other machines' files end when no --end is given, as the README runs it`. They pass in the `bun run test:coverage` gate, at 100% coverage.
 
 ### TOKENS-010 — Claude Code reader
 
@@ -110,7 +110,7 @@ _Conformance:_ conforming
 
 _Verify:_ CLI tests over fixture logs with streamed duplicate entries, a synthetic call, a zero-usage call, nested subagent folders and compaction boundaries.
 
-_Evidence:_ `collect.test.ts` — `writes one machine's totals with the standard's fields and hand-computed figures`; `report.test.ts` — `reports a nested subagent folder under its session`; `parity.test.ts` — `agrees on every figure both produce over the same logs`. They pass in the `bun run test:coverage` gate, at 100% coverage.
+_Evidence:_ `collect.test.ts` — `writes one machine's totals with the standard's fields and hand-computed figures` and `passes over lines that are not JSON objects, and warns of log files it cannot read or find`; `report.test.ts` — `reports a nested subagent folder under its session`; `parity.test.ts` — `agrees on every figure both produce over the same logs`. They pass in the `bun run test:coverage` gate, at 100% coverage.
 
 ### TOKENS-011 — Codex reader
 
@@ -128,9 +128,9 @@ Naming an agent from an Orca bot's home folder and classifying a wake's opening 
 
 _Conformance:_ conforming
 
-_Verify:_ unit tests of the adapter over each marker the baseline scripts recognise, and a CLI test over logs with no Orca bot folders.
+_Verify:_ CLI tests that run `collect` over each marker the baseline scripts recognise and each of Orca's folder classes, and over logs with no Orca bot folders.
 
-_Evidence:_ `src/core/tokens/orca.test.ts` — `Orca adapter`; `report.test.ts` — `reports by session where no wakes are recorded and no other runtime ran`. They pass in the `bun run test:coverage` gate, at 100% coverage.
+_Evidence:_ `orca.test.ts` — `ki tokens collect with the Orca adapter`; `report.test.ts` — `reports by session where no wakes are recorded and no other runtime ran`. They pass in the `bun run test:coverage` gate, at 100% coverage.
 
 ### TOKENS-013 — Baseline parity where the standard is silent
 
@@ -152,7 +152,7 @@ _Conformance:_ conforming
 
 _Verify:_ CLI tests merge two fixture machines' files and assert the union, the ten heaviest sessions, and each refusal.
 
-_Evidence:_ `merge.test.ts` — `combines machines' files, keeping catch-all classes apart by machine and the ten heaviest sessions` and `refuses a machine twice, another window, other weights and one agent on two machines`. They pass in the `bun run test:coverage` gate, at 100% coverage.
+_Evidence:_ `merge.test.ts` — `combines machines' files, keeping catch-all classes apart by machine and the ten heaviest sessions`, `refuses a machine twice, another window, other weights and one agent on two machines`, whose window refusal names the `--end` to collect again with, and `compares windows and weights by their values, whatever order their keys are written in`. They pass in the `bun run test:coverage` gate, at 100% coverage.
 
 ## Report
 
@@ -164,7 +164,7 @@ _Conformance:_ conforming
 
 _Verify:_ a CLI test renders a fixture data file and compares the Markdown tables with expected output.
 
-_Evidence:_ `report.test.ts` — `draws the standard's tables and the change since the previous snapshot, with no findings`, an inline snapshot of the whole report. They pass in the `bun run test:coverage` gate, at 100% coverage.
+_Evidence:_ `report.test.ts` — `draws the standard's tables and the change since the previous snapshot, with no findings`, an inline snapshot of the whole report, and `counts a kind of wake it does not know under Other, so the wake tables agree, and shows no -0.0`. They pass in the `bun run test:coverage` gate, at 100% coverage.
 
 ### TOKENS-016 — Change since the last snapshot
 
@@ -186,20 +186,21 @@ _Conformance:_ conforming
 
 _Verify:_ a CLI test runs `snapshot` against a fixture store and asserts its output and that the store is unchanged.
 
-_Evidence:_ `snapshot.test.ts` — `previews the stem, the paths and the report, writing nothing`. They pass in the `bun run test:coverage` gate, at 100% coverage.
+_Evidence:_ `snapshot.test.ts` — `previews the stem, the paths and the report, writing nothing`, which takes the previous snapshot by time and passes over one whose times do not parse, and `states the logs this machine could not read as a gap in the report`. They pass in the `bun run test:coverage` gate, at 100% coverage.
 
 ### TOKENS-018 — Write without committing
 
-`ki tokens snapshot --write` MUST write `<stem>.json` and `<stem>.md` into the token-economics folder of the Cairn store's working tree, found by `--store`, then `MCP_CAIRN_STORE`, then the rig's Cairn configuration, and MUST NOT stage, commit or push. It MUST refuse to overwrite an existing stem.
+`ki tokens snapshot --write` MUST write `<stem>.json` and `<stem>.md` into the token-economics folder of the Cairn store's working tree, found by `--store`, then `MCP_CAIRN_STORE`, then the rig's Cairn configuration, and MUST NOT stage, commit or push. It MUST refuse a store that is not a Git working tree, MUST refuse to overwrite an existing stem, and MUST leave neither file behind when one cannot be written.
 
 _Conformance:_ conforming
 
 _Verify:_ a CLI test against a fixture Git store asserts the two new untracked files, an unchanged index and `HEAD`, and the refusal on a second run.
 
-_Evidence:_ `snapshot.test.ts` — `writes both files into the store's working tree uncommitted, and refuses an existing stem`, `takes the store from the rig's Cairn configuration, makes its folder, and names the kind in the stem` and `refuses a stem kept as a baseline folder, an unknown kind, and no store`. They pass in the `bun run test:coverage` gate, at 100% coverage.
+_Evidence:_ `snapshot.test.ts` — `writes both files into the store's working tree uncommitted, and refuses an existing stem`, `takes the store from the rig's Cairn configuration, makes its folder, and names the kind in the stem` and `refuses a stem kept as a baseline folder, an unknown kind, and no store`, `writes only into a store that exists as a Git working tree of its own` and `leaves nothing behind when the second file cannot be written`. They pass in the `bun run test:coverage` gate, at 100% coverage.
 
 ## Gaps
 
 - **Seats:** attributing each session to its account under §4.7's Seats rule, filling `bots.<slug>.account` and `accounts`, waits on where the estate's seat-launch records and seat history are read from; until then both are omitted, which §4.7 allows.
 - **Memory lines:** whether `collect` counts an Orca bot's memory-index lines into the optional `memory_lines`.
+- **Unreadable logs on another machine:** `token-economics/1` has no field for log files a machine could not read, so `snapshot` states only its own machine's as a gap in the report; another machine's are warned of when it runs `collect`, and carrying them in the data file waits on the format.
 - **Previous snapshot across formats:** the first snapshot, `20261202-baseline`, predates `token-economics/1`, so `snapshot` passes over it with a warning and the first weekly reports no earlier snapshot until the baseline's data file is converted to the format.

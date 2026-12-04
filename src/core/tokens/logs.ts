@@ -23,15 +23,33 @@ export const jsonLinesUnder = async (folder: string): Promise<string[]> => {
   return found
 }
 
+/** The log files a collection listed but could not read, counted so the run states them as a gap (§4.8). */
+export interface Unreadable {
+  count: number
+}
+
 /**
  * The files last modified at or after the window's start, oldest first: a file last modified before it is skipped
- * (§4.2), and the order is the one in which a call repeated across files is counted where it first appears.
+ * (§4.2), and the order is the one in which a call repeated across files is counted where it first appears. A file
+ * that cannot be dated, such as one removed since it was listed, is skipped and counted as unreadable.
  */
 export const modifiedSince = async <File extends { readonly path: string }>(
   files: readonly File[],
-  start: number
+  start: number,
+  unreadable: Unreadable
 ): Promise<File[]> => {
-  const dated = await Promise.all(files.map(async (file) => ({ file, modified: (await stat(file.path)).mtimeMs })))
+  const dated = await Promise.all(
+    files.map(async (file) => ({
+      file,
+      modified: await stat(file.path).then(
+        (stats) => stats.mtimeMs,
+        () => {
+          unreadable.count += 1
+          return Number.NaN
+        }
+      )
+    }))
+  )
   return dated
     .filter(({ modified }) => modified >= start)
     .sort((left, right) => left.file.path.localeCompare(right.file.path))
@@ -41,10 +59,13 @@ export const modifiedSince = async <File extends { readonly path: string }>(
 
 /**
  * A log file's entries, opened for reading only: each line that parses as a JSON object. A line that does not is
- * passed over, and a file that cannot be read has none.
+ * passed over, and a file that cannot be read has none and is counted as unreadable.
  */
-export const readEntries = async (path: string): Promise<Record<string, unknown>[]> => {
-  const text = await readFile(path, 'utf8').catch(() => '')
+export const readEntries = async (path: string, unreadable: Unreadable): Promise<Record<string, unknown>[]> => {
+  const text = await readFile(path, 'utf8').catch(() => {
+    unreadable.count += 1
+    return ''
+  })
   const entries: Record<string, unknown>[] = []
   for (const line of text.split('\n')) {
     let value: unknown

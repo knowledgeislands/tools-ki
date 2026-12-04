@@ -1,4 +1,5 @@
 import { lstat, realpath } from 'node:fs/promises'
+import { hostname } from 'node:os'
 import { resolve } from 'node:path'
 import type { Output } from './commands/presentation/index.ts'
 import type { Fetcher } from './core/backpack/acquire.ts'
@@ -17,6 +18,8 @@ export interface KiContext {
   readonly runtime: string
   /** Injected host platform, so platform-dependent behaviour stays reachable from a CLI test. */
   readonly platform: NodeJS.Platform
+  /** Injected host name, so a command that names this machine by it stays testable. */
+  readonly hostName: string
   readonly workingDirectory: string
   readonly environment: Environment
   readonly homeDirectory: string
@@ -45,6 +48,7 @@ export interface ContextOptions {
   readonly architecture?: string
   readonly runtime?: string
   readonly platform?: NodeJS.Platform
+  readonly hostName?: string
   readonly workingDirectory: string
   readonly environment: Environment
   readonly fetcher?: Fetcher
@@ -101,6 +105,7 @@ export const createContext = async (options: ContextOptions): Promise<KiContext>
     architecture: options.architecture ?? process.arch,
     runtime: options.runtime ?? hostRuntime(),
     platform: options.platform ?? process.platform,
+    hostName: options.hostName ?? hostname(),
     workingDirectory,
     environment: options.environment,
     homeDirectory,

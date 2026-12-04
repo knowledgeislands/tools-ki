@@ -1,10 +1,10 @@
-import { writeFile } from 'node:fs/promises'
-import { hostname } from 'node:os'
+import { realpath, writeFile } from 'node:fs/promises'
 import { basename, dirname, resolve } from 'node:path'
 import { Command, Option } from 'commander'
 import type { KiContext } from '../../context.ts'
 import { grammarError, KiError } from '../../core/errors.ts'
 import { xdgConfigHome } from '../../core/paths.ts'
+import { gitWorkingTreeRoot } from '../../core/runtime/git.ts'
 import {
   collectTokens,
   findPreviousSnapshot,
@@ -47,17 +47,28 @@ interface CollectCommandOptions {
 const machineName = async (context: KiContext, given: string | undefined): Promise<string> =>
   given ??
   (await readCairnConfiguration(xdgConfigHome(context.environment), context.homeDirectory)).rig ??
-  (hostname().split('.')[0] as string)
+  (context.hostName.split('.')[0] as string)
 
-const collectHere = async (context: KiContext, options: CollectCommandOptions): Promise<TokenData> => {
+/** This machine's data file, and the gaps to state in its report: the log files it could not read, if any. */
+interface Collected {
+  readonly data: TokenData
+  readonly gaps: readonly string[]
+}
+
+const collectHere = async (context: KiContext, options: CollectCommandOptions): Promise<Collected> => {
   const taken = context.now()
-  return collectTokens({
+  const machine = await machineName(context, options.machine)
+  const { data, unreadable } = await collectTokens({
     home: context.homeDirectory,
-    machine: await machineName(context, options.machine),
+    machine,
     end: options.end ?? taken,
     taken,
     method: METHOD
   })
+  if (!unreadable) return { data, gaps: [] }
+  const gap = `${machine}: could not read ${unreadable} log ${unreadable === 1 ? 'file' : 'files'}, counted as empty`
+  context.stderr.write(`ki: warning: ${gap}; check their permissions, then collect again\n`)
+  return { data, gaps: [gap] }
 }
 
 const writeOutput = async (context: KiContext, output: string | undefined, text: string): Promise<void> => {
@@ -103,15 +114,27 @@ const machineOption = () =>
     '--machine <name>',
     "this machine's estate name; default, [rig] name in the rig's cairn/config.toml, then the host name"
   ).argParser(validMachine)
-const endOption = () =>
-  new Option('--end <time>', 'the UTC time the seven-day window ends, as 2026-12-04T08:00:00Z; default, now').argParser(
-    parseEnd
-  )
+const endOption = (fallback: string) =>
+  new Option(
+    '--end <time>',
+    `the UTC time the seven-day window ends, as 2026-12-04T08:00:00Z; default, ${fallback}`
+  ).argParser(parseEnd)
 
 interface SnapshotCommandOptions extends CollectCommandOptions {
   readonly kind: SnapshotKind
   readonly store?: string
   readonly write?: boolean
+}
+
+/** Refuses to write into a store that is not the root of a Git working tree, as a Cairn store clone is. */
+const requireStoreClone = async (context: KiContext, store: string): Promise<void> => {
+  const root = await gitWorkingTreeRoot(store, context.runner, context.environment)
+  if (root === undefined || root !== (await realpath(store)))
+    throw new KiError(
+      `${store} is not a Git working tree, so it is not a Cairn store clone`,
+      1,
+      "pass the store's clone with --store, or clone the Cairn store there first"
+    )
 }
 
 const snapshot = async (context: KiContext, files: readonly string[], options: SnapshotCommandOptions) => {
@@ -121,9 +144,13 @@ const snapshot = async (context: KiContext, files: readonly string[], options: S
     await readCairnConfiguration(xdgConfigHome(context.environment), context.homeDirectory),
     context.workingDirectory
   )
+  if (options.write) await requireStoreClone(context, store)
   const others = await readInputs(context, files)
-  const here = await collectHere(context, options)
-  const merged = mergeTokens([{ path: 'this machine', data: here }, ...others], here.taken, METHOD)
+  // With no --end, this machine's window ends where the other machines' files end, as each was collected at its own
+  // moment; a file that ends elsewhere is then refused by the merge.
+  const end = options.end ?? (others[0] && Date.parse(others[0].data.window.end))
+  const here = await collectHere(context, { ...options, end })
+  const merged = mergeTokens([{ path: 'this machine', data: here.data }, ...others], here.data.taken, METHOD)
   const stem = snapshotStem(merged.window.end, options.kind)
   const paths = snapshotPaths(store, stem)
   const previous = await findPreviousSnapshot(dirname(paths.data), stem, merged.window.end, (warning) =>
@@ -144,7 +171,12 @@ const snapshot = async (context: KiContext, files: readonly string[], options: S
     // What landed since the previous snapshot is the SNAPSHOT mode's to add.
     changes: []
   }
-  const report = renderTokenReport(stem, data, previous ? { state: 'found', ...previous } : { state: 'none' })
+  const report = renderTokenReport(
+    stem,
+    data,
+    previous ? { state: 'found', ...previous } : { state: 'none' },
+    here.gaps
+  )
   context.stdout.write(
     [
       `stem: ${stem}`,
@@ -160,7 +192,7 @@ const snapshot = async (context: KiContext, files: readonly string[], options: S
     )
     return
   }
-  await writeSnapshot(paths, stem, { data: formatTokenData(data), report })
+  await writeSnapshot(paths, stem, { data: formatTokenData(data), report }, context.lstat)
   context.stdout.write('wrote both, uncommitted; the store keeper commits them\n')
 }
 
@@ -172,10 +204,10 @@ export const createTokensCommand = (context: KiContext): Command => {
     new Command('collect')
       .description("write this machine's token totals for the seven-day window, read-only from its own session logs")
       .addOption(machineOption())
-      .addOption(endOption())
+      .addOption(endOption('now'))
       .option('--output <file>', 'write the data file here instead of standard output')
       .action(async (options: CollectCommandOptions & { readonly output?: string }) => {
-        await writeOutput(context, options.output, formatTokenData(await collectHere(context, options)))
+        await writeOutput(context, options.output, formatTokenData((await collectHere(context, options)).data))
       })
   )
   command.addCommand(
@@ -206,7 +238,7 @@ export const createTokensCommand = (context: KiContext): Command => {
         new Option('--kind <kind>', 'the kind of snapshot, in its stem').choices(SNAPSHOT_KINDS).default('weekly')
       )
       .addOption(machineOption())
-      .addOption(endOption())
+      .addOption(endOption("where the other machines' files end, then now"))
       .option(
         '--store <dir>',
         "the Cairn store clone; default, MCP_CAIRN_STORE, then [store] path in the rig's cairn/config.toml"

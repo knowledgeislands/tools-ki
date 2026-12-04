@@ -1,5 +1,5 @@
 import { basename, join } from 'node:path'
-import { jsonLinesUnder, listing, modifiedSince, readEntries } from './logs.ts'
+import { jsonLinesUnder, listing, modifiedSince, readEntries, type Unreadable } from './logs.ts'
 import {
   type AgentTotals,
   addCall,
@@ -183,6 +183,7 @@ interface ReadState {
   readonly seen: Set<unknown>
   readonly agents: Map<string, AgentAccumulator>
   readonly sessions: SessionTotals[]
+  readonly unreadable: Unreadable
 }
 
 const agentFor = (state: ReadState, slug: string): AgentAccumulator => {
@@ -214,7 +215,7 @@ const closeWake = (state: ReadState, agent: AgentAccumulator, wake: Wake | undef
 }
 
 const readFile = async (state: ReadState, file: LogFile): Promise<void> => {
-  const entries = await readEntries(file.path)
+  const entries = await readEntries(file.path, state.unreadable)
   const slug = state.host?.agentOf(file.project) ?? UNNAMED_AGENT
   const agent = agentFor(state, slug)
   const { calls, firstAt } = billedCalls(entries, state.host?.quietEnding ?? '')
@@ -351,13 +352,21 @@ const agentTotals = (machine: string, agent: AgentAccumulator): AgentTotals => {
   }
 }
 
-/** Reads this machine's Claude Code logs for the window, read-only, into totals by agent and by session. */
-export const readClaudeCode = async (home: string, window: TokenWindow, machine: string): Promise<ClaudeTotals> => {
+/**
+ * Reads this machine's Claude Code logs for the window, read-only, into totals by agent and by session, counting the
+ * files it cannot read.
+ */
+export const readClaudeCode = async (
+  home: string,
+  window: TokenWindow,
+  machine: string,
+  unreadable: Unreadable
+): Promise<ClaudeTotals> => {
   const root = join(home, '.claude', 'projects')
   const all = await claudeLogFiles(root)
   const host = recogniseHost([...new Set(all.map((file) => file.project))])
-  const files = await modifiedSince(all, window.start)
-  const state: ReadState = { window, machine, host, seen: new Set(), agents: new Map(), sessions: [] }
+  const files = await modifiedSince(all, window.start, unreadable)
+  const state: ReadState = { window, machine, host, seen: new Set(), agents: new Map(), sessions: [], unreadable }
   for (const file of files) await readFile(state, file)
   return {
     files: files.length,

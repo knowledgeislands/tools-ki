@@ -1,5 +1,4 @@
 import { chmod, readdir, readFile, stat } from 'node:fs/promises'
-import { hostname } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, test } from 'vitest'
 import { type Sandbox, sandbox } from '../_cli_helper.ts'
@@ -240,9 +239,9 @@ describe('ki tokens collect', () => {
 
   test('defaults the window to end now, and the machine to the rig, then the host name', async () => {
     const box = await sandbox()
-    const unnamed = parsed((await tokens(box, 'collect')).stdout)
+    const unnamed = parsed((await tokens(box, 'collect', { hostName: 'studio.example.net' })).stdout)
     expect(unnamed.window).toEqual({ start: '2026-11-27T08:05:00Z', end: '2026-12-04T08:05:00Z' })
-    expect(Object.keys(unnamed.machines)).toEqual([hostname().split('.')[0]])
+    expect(Object.keys(unnamed.machines)).toEqual(['studio'])
     expect(unnamed).toMatchObject({ bots: {}, top_sessions: [] })
     await box.config.write('cairn/config.toml', '[rig]\nname = "sol"\n')
     expect(Object.keys(parsed((await tokens(box, 'collect')).stdout).machines)).toEqual(['sol'])
@@ -301,7 +300,7 @@ describe('ki tokens collect', () => {
     expect(result.stderr).toContain('ki: error: cannot write')
   })
 
-  test('passes over lines that are not JSON objects, and a file it cannot read', async () => {
+  test('passes over lines that are not JSON objects, and warns of log files it cannot read or find', async () => {
     const box = await sandbox()
     await writeLog(box, `.claude/projects/${FERRIS}/dddddddd-junk.jsonl`, [
       'not json',
@@ -314,12 +313,32 @@ describe('ki tokens collect', () => {
     const locked = await writeLog(box, `.claude/projects/${FERRIS}/eeeeeeee-locked.jsonl`, [
       answer('locked', '2026-12-01T10:00:01Z', [1, 0, 0, 0])
     ])
+    // A folder that can be listed but not searched: its log is listed, then cannot be found to date, as a log
+    // removed between the listing and its date would be.
+    await writeLog(box, `.claude/projects/${botProject('gone')}/gggggggg-gone.jsonl`, [
+      answer('gone', '2026-12-01T10:00:01Z', [1, 0, 0, 0])
+    ])
+    await writeLog(box, '.codex/sessions/hidden/rollout-hidden-12345678.jsonl', [
+      tokenCount('2026-12-01T10:00:00Z', { input: 1, cached: 0, output: 0 }, null)
+    ])
+    const unsearchable = [
+      join(box.home.path, '.claude/projects', botProject('gone')),
+      join(box.home.path, '.codex/sessions/hidden')
+    ]
     await chmod(locked, 0o000)
+    for (const folder of unsearchable) await chmod(folder, 0o444)
     try {
-      const data = parsed((await tokens(box, `collect --machine sol --end ${END}`)).stdout)
+      const result = await tokens(box, `collect --machine sol --end ${END}`)
+      expect(result.exitCode).toBe(0)
+      expect(result.stderr).toBe(
+        'ki: warning: sol: could not read 3 log files, counted as empty; check their permissions, then collect again\n'
+      )
+      const data = parsed(result.stdout)
       expect(data.machines.sol).toEqual({ files: 2, api_calls: 1, sessions: 1 })
+      expect(data.codex.sol.files).toBe(0)
     } finally {
       await chmod(locked, 0o644)
+      for (const folder of unsearchable) await chmod(folder, 0o755)
     }
   })
 })

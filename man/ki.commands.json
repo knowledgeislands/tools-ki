@@ -401,11 +401,11 @@
       "commands": [
         {
           "invocation": "ki tokens collect [--machine <name>] [--end <time>] [--output <file>]",
-          "description": "Read this machine's Claude Code logs under ~/.claude/projects/ and Codex logs under ~/.codex/sessions/ for the seven days ending at --end , a UTC time such as 2026-12-04T08:00:00Z , or now, and write one data file to standard output or --output . Calls are counted once by message id and weighted input 1, cache creation 1.25, cache read 0.1 and output 5. Where an Orca bot home is recognised, wakes are split by kind; otherwise the file reports by session. The machine is --machine , then [rig] name in the rig's cairn/config.toml , then the host name."
+          "description": "Read this machine's Claude Code logs under ~/.claude/projects/ and Codex logs under ~/.codex/sessions/ for the seven days ending at --end , a UTC time such as 2026-12-04T08:00:00Z , or now, and write one data file to standard output or --output . Calls are counted once by message id and weighted input 1, cache creation 1.25, cache read 0.1 and output 5. Where an Orca bot home is recognised, wakes are split by kind; otherwise the file reports by session. A log file it cannot read counts as empty, with a warning giving how many. The machine is --machine , then [rig] name in the rig's cairn/config.toml , then the host name."
         },
         {
           "invocation": "ki tokens merge <file>... [--output <file>]",
-          "description": "Combine data files collected on their own machines into one. Each must cover the same window with the same weights and name a different machine; catch-all agent groups are labelled with their machine, as other:misc@sol , and a named agent found on two machines stops the merge."
+          "description": "Combine data files collected on their own machines into one. Each must cover the same window with the same weights and name a different machine; a file that ends elsewhere is refused, naming the --end to collect it again with. Catch-all agent groups are labelled with their machine, as other:misc@sol , and a named agent found on two machines stops the merge."
         },
         {
           "invocation": "ki tokens report <file>",
@@ -413,7 +413,7 @@
         },
         {
           "invocation": "ki tokens snapshot [<file>...] [--kind weekly|asked|baseline] [--machine <name>] [--end <time>] [--store <dir>] [--write]",
-          "description": "Collect here, merge the other machines' files, find the previous snapshot in the store's analysis/token-economics/ folder, and preview the stem <YYYYMMDD>-<kind> , both paths and the report. The store is --store , then MCP_CAIRN_STORE , then [store] path in the rig's cairn/config.toml . --write writes <stem>.json and <stem>.md into the store's working tree and never commits; an existing stem stops it. The tokens commands exit 1 on a file they cannot read or write and 2 on a usage error."
+          "description": "Collect here, merge the other machines' files, find the previous snapshot in the store's analysis/token-economics/ folder, and preview the stem <YYYYMMDD>-<kind> , both paths and the report. With no --end , this machine's window ends where the other machines' files end. Log files this machine cannot read are stated as a gap in the report. The store is --store , then MCP_CAIRN_STORE , then [store] path in the rig's cairn/config.toml . --write writes <stem>.json and <stem>.md into the store's working tree and never commits; a store that is not a Git working tree, or an existing stem, stops it, and a file that cannot be written leaves neither behind. The tokens commands exit 1 on a file they cannot read or write and 2 on a usage error."
         }
       ]
     },

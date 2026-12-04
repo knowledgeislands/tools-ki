@@ -105,9 +105,17 @@ export const writeLog = async (
   return path
 }
 
-/** Runs a `ki tokens` command at the test's fixed time. */
-export const tokens = (box: Sandbox, command: string | readonly string[]) =>
-  box.run(typeof command === 'string' ? `ki tokens ${command}` : ['ki', 'tokens', ...command], { now: () => TAKEN })
+/** Runs a `ki tokens` command at the test's fixed time, or another, with Git for the store check. */
+export const tokens = (
+  box: Sandbox,
+  command: string | readonly string[],
+  options: { readonly now?: number; readonly hostName?: string } = {}
+) =>
+  box.run(typeof command === 'string' ? `ki tokens ${command}` : ['ki', 'tokens', ...command], {
+    now: () => options.now ?? TAKEN,
+    runner: 'default',
+    ...(options.hostName === undefined ? {} : { hostName: options.hostName })
+  })
 
 /** The data file a command printed. */
 export const parsed = (output: string): any => JSON.parse(output)

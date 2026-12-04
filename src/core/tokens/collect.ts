@@ -19,15 +19,22 @@ export interface CollectOptions {
 export const heaviest = <Session extends { readonly w: number }>(sessions: readonly Session[]): Session[] =>
   [...sessions].sort((left, right) => right.w - left.w).slice(0, TOP_SESSIONS)
 
+/** One machine's data file, and how many of its log files could not be read and so count as empty. */
+export interface CollectedTokens {
+  readonly data: TokenData
+  readonly unreadable: number
+}
+
 /**
  * One machine's totals for the window, read-only from its own logs, as a data file holding that machine's entries
- * under `machines`, `bots`, `top_sessions` and `codex`.
+ * under `machines`, `bots`, `top_sessions` and `codex`, with the count of log files it could not read.
  */
-export const collectTokens = async (options: CollectOptions): Promise<TokenData> => {
+export const collectTokens = async (options: CollectOptions): Promise<CollectedTokens> => {
   const window = tokenWindow(options.end)
-  const claude = await readClaudeCode(options.home, window, options.machine)
-  const codex = await readCodex(options.home, window)
-  return {
+  const unreadable = { count: 0 }
+  const claude = await readClaudeCode(options.home, window, options.machine, unreadable)
+  const codex = await readCodex(options.home, window, unreadable)
+  const data: TokenData = {
     schema: TOKENS_SCHEMA,
     taken: utc(options.taken),
     method: options.method,
@@ -40,4 +47,5 @@ export const collectTokens = async (options: CollectOptions): Promise<TokenData>
     top_sessions: heaviest(claude.sessions),
     codex: { [options.machine]: codex }
   }
+  return { data, unreadable: unreadable.count }
 }

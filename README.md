@@ -144,10 +144,12 @@ ki work banner --short --do "review · run/review · at 14:05" --defer "LATER ·
 
 ## Measure token economics
 
-`ki tokens` measures what the estate's agents spend in tokens under the `ki-env-tokenomics` snapshot standard, in its `token-economics/1` format. `ki tokens collect` reads this machine's Claude Code and Codex session logs for the seven days ending at `--end`, totals only and never a message's text, and writes one data file recording its method, `ki tokens <version>`, the weights and the format. Where Orca bot homes are recognised, each agent's wakes are split by kind; otherwise the file reports by session. `ki tokens merge` combines the files other machines collected into one, labelling catch-all agent groups with their machine. `ki tokens report` prints a data file's report. `ki tokens snapshot` collects here, merges the other machines' files, finds the previous snapshot in the Cairn store's `analysis/token-economics/` folder and previews the dated stem and its report; `--write` writes `<stem>.json` and `<stem>.md` into the store's working tree and never commits.
+`ki tokens` measures what the estate's agents spend in tokens under the `ki-env-tokenomics` snapshot standard, in its `token-economics/1` format. `ki tokens collect` reads this machine's Claude Code and Codex session logs for the seven days ending at `--end`, totals only and never a message's text, and writes one data file recording its method, `ki tokens <version>`, the weights and the format. Where Orca bot homes are recognised, each agent's wakes are split by kind; otherwise the file reports by session. `ki tokens merge` combines the files other machines collected into one, labelling catch-all agent groups with their machine. `ki tokens report` prints a data file's report. `ki tokens snapshot` collects here, merges the other machines' files, finds the previous snapshot in the Cairn store's `analysis/token-economics/` folder and previews the dated stem and its report; `--write` writes `<stem>.json` and `<stem>.md` into the store's working tree, which must be a Git clone of the store, and never commits. Without `--end`, `snapshot` ends this machine's window where the other machines' files end, so a file collected elsewhere a little earlier merges; a file that ends elsewhere is refused, naming the `--end` to collect it again with.
+
+On terra, then on sol with `terra.json` copied across:
 
 ```sh
-ki tokens collect --output sol.json
+ki tokens collect --machine terra --output terra.json
 ki tokens snapshot terra.json
 ki tokens snapshot terra.json --write
 ```

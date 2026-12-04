@@ -1,4 +1,4 @@
-import { lstat, mkdir, readdir, writeFile } from 'node:fs/promises'
+import { lstat, mkdir, readdir, rm, writeFile } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
 import { KiError } from '../errors.ts'
 import { readTokenData } from './data.ts'
@@ -38,8 +38,9 @@ export interface PreviousSnapshot {
 
 /**
  * The snapshot a new one compares with: of the folder's snapshots in this format whose window ends no later than the
- * new one's, the latest. One in another format, such as a baseline taken before the format, is passed over with a
- * warning, since its figures cannot be compared.
+ * new one's, the latest by its window's end, then by when it was taken. One in another format, such as a baseline
+ * taken before the format, or one whose times do not parse, is passed over with a warning, since its figures cannot
+ * be compared or placed.
  */
 export const findPreviousSnapshot = async (
   folder: string,
@@ -61,8 +62,11 @@ export const findPreviousSnapshot = async (
     })
     if (data && Date.parse(data.window.end) <= Date.parse(windowEnd)) found.push({ stem: candidate, data })
   }
-  const key = ({ data }: PreviousSnapshot): string => `${Date.parse(data.window.end)} ${Date.parse(data.taken)}`
-  return found.sort((left, right) => key(left).localeCompare(key(right))).at(-1)
+  // readTokenData has checked that both times parse, so they order by time, not by their digits.
+  const order = (left: PreviousSnapshot, right: PreviousSnapshot): number =>
+    Date.parse(left.data.window.end) - Date.parse(right.data.window.end) ||
+    Date.parse(left.data.taken) - Date.parse(right.data.taken)
+  return found.sort(order).at(-1)
 }
 
 export interface SnapshotFiles {
@@ -78,17 +82,19 @@ export const snapshotPaths = (store: string, stem: string): SnapshotFiles => {
 
 /**
  * Writes a snapshot's data file and report into the store's working tree, refusing a stem already there in either
- * form. It stages, commits and pushes nothing: the store's keeper commits it.
+ * form, and removing the first file again where the second cannot be written, so no half snapshot is left. It stages,
+ * commits and pushes nothing: the store's keeper commits it.
  */
 export const writeSnapshot = async (
   files: SnapshotFiles,
   stem: string,
-  contents: { readonly data: string; readonly report: string }
+  contents: { readonly data: string; readonly report: string },
+  stat: typeof lstat
 ): Promise<void> => {
   const folder = dirname(files.data)
   const existing = await Promise.all(
     [files.data, files.report, join(folder, stem)].map((path) =>
-      lstat(path).then(
+      stat(path).then(
         () => path,
         () => undefined
       )
@@ -102,6 +108,21 @@ export const writeSnapshot = async (
       'keep the snapshot that is there, or take one of another kind with --kind'
     )
   await mkdir(folder, { recursive: true })
-  await writeFile(files.data, contents.data, { flag: 'wx' })
-  await writeFile(files.report, contents.report, { flag: 'wx' })
+  const written: string[] = []
+  try {
+    for (const [path, text] of [
+      [files.data, contents.data],
+      [files.report, contents.report]
+    ] as const) {
+      await writeFile(path, text, { flag: 'wx' })
+      written.push(path)
+    }
+  } catch (error) {
+    await Promise.all(written.map((path) => rm(path, { force: true })))
+    throw new KiError(
+      `cannot write snapshot ${stem}: ${(error as Error).message}; nothing of it is left in the store`,
+      1,
+      'see what holds the stem in the store, then take the snapshot again'
+    )
+  }
 }

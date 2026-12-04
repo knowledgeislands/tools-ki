@@ -81,7 +81,7 @@ describe('ki tokens report', () => {
       | Agent | ~ Weighted (M), 20261127-weekly | ~ Weighted (M), this snapshot | Change |
       | --- | --- | --- | --- |
       | ferris | 0.9 | 1.5 | +0.6 |
-      | kitteth | 0.1 | 0.0 | -0.0 |
+      | kitteth | 0.1 | 0.0 | 0.0 |
 
       ## Tables
 
@@ -156,6 +156,76 @@ describe('ki tokens report', () => {
       - sol: 6 Claude Code log files, 5 model calls, 3 sessions.
       "
     `)
+  })
+
+  test('counts a kind of wake it does not know under Other, so the wake tables agree, and shows no -0.0', async () => {
+    const box = await sandbox()
+    const wake = (n: number, w: number, noreply: number) => ({
+      n,
+      w,
+      tok: { i: w, cc: 0, cr: 0, o: 0, calls: n },
+      noreply,
+      noreply_w: noreply * 1000
+    })
+    const snapshot = (weight: number, wakes: Record<string, unknown>) => ({
+      schema: 'token-economics/1',
+      kind: 'asked',
+      taken: END,
+      method: 'ki tokens 0.19.0',
+      window: { start: '2026-11-27T08:00:00Z', end: END },
+      weights: { i: 1, cc: 1.25, cr: 0.1, o: 5 },
+      machines: { sol: { files: 1, api_calls: 3, sessions: 1 } },
+      bots: {
+        ferris: {
+          machine: 'sol',
+          total: { i: weight, cc: 0, cr: 0, o: 0, calls: 3, w: weight },
+          models: {},
+          kinds: {},
+          wakes,
+          first_call: { n: 0, cold: 0, cache_write_tokens: 0, ctx_median: null, weighted: 0 },
+          ctx_median: null,
+          ctx_median_main: null,
+          ctx_median_sub: null,
+          ctx_p90: null,
+          first_turn_ctx_median: null,
+          first_turn_ctx_n: 0,
+          daily: {}
+        }
+      },
+      top_sessions: [],
+      codex: {}
+    })
+    await box.project.write('before.json', JSON.stringify(snapshot(1_000_010, {})))
+    await box.project.write(
+      'now.json',
+      JSON.stringify({
+        ...snapshot(1_000_000, { owner: wake(1, 1000, 0), other: wake(1, 2000, 0), reminder: wake(2, 3000, 1) }),
+        previous: 'before'
+      })
+    )
+    const result = await tokens(box, 'report now.json')
+    expect(result.stderr).toBe('')
+    expect(result.stdout).toContain('| ~ Weighted (M) | 1.0 | 1.0 | 0.0 |')
+    expect(result.stdout).toContain('| Wakes | 0 | 4 | +4 |')
+    expect(result.stdout).toContain('| Other | 3 | 0.0 | 2 | 1 | 0.0 | 33% |')
+    expect(result.stdout).toContain('| **Total** | 4 | 0.0 | 2 | 1 | 0.0 | 25% |')
+    expect(result.stdout).toContain('| ferris | 1 | 0 | 0 | 0 | 0 | 0 | 3 | 4 | 1 | 0.0 |')
+  })
+
+  test('stops with an error, not a crash, on a data file whose agents are incomplete', async () => {
+    const box = await sandbox()
+    const data = await week(box, END, 1, { previous: null })
+    delete data['bots'].ferris.first_call
+    await box.project.write('partial.json', JSON.stringify(data))
+    const result = await tokens(box, 'report partial.json')
+    expect(result.exitCode).toBe(1)
+    expect(result.stderr).toMatch(
+      /^ki: error: \/.+\/partial\.json is not a complete token-economics\/1 data file: bots\.ferris\.first_call is not an object\nnext: pass a data file written by ki tokens collect, merge or snapshot\n$/
+    )
+    const absent = await tokens(box, 'report absent.json')
+    expect(absent.exitCode).toBe(1)
+    expect(absent.stderr).toMatch(/^ki: error: cannot read \/.+\/absent\.json: ENOENT/)
+    expect(absent.stderr).toContain('\nnext: check that the file exists and that you may read it\n')
   })
 
   test('says there is no earlier snapshot, or that the one named is not in the folder', async () => {

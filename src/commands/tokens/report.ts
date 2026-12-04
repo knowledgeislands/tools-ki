@@ -4,7 +4,8 @@ import {
   type TokenBlock,
   type TokenData,
   WAKE_KINDS,
-  type WakeKind
+  type WakeKind,
+  type WakeTotals
 } from '../../core/tokens/index.ts'
 
 /**
@@ -21,12 +22,26 @@ export type PreviousState =
 
 const grouped = new Intl.NumberFormat('en-GB', { maximumFractionDigits: 0 })
 const oneDecimal = new Intl.NumberFormat('en-GB', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+// A change carries its sign, except one that rounds to zero, which shows as 0 or 0.0 rather than -0.0.
+const signedGrouped = new Intl.NumberFormat('en-GB', { maximumFractionDigits: 0, signDisplay: 'exceptZero' })
+const signedOneDecimal = new Intl.NumberFormat('en-GB', {
+  minimumFractionDigits: 1,
+  maximumFractionDigits: 1,
+  signDisplay: 'exceptZero'
+})
 
 const millions = (value: number): string => oneDecimal.format(value / 1e6)
 const thousands = (value: number): string => grouped.format(value / 1e3)
 const whole = (value: number | null): string => (value === null ? '-' : grouped.format(value))
 const share = (part: number, of: number, digits = 0): string => (of ? `${(100 * (part / of)).toFixed(digits)}%` : '-')
-const signed = (value: string, delta: number): string => (delta > 0 ? `+${value}` : value)
+
+/** A measure's figures, and its change with a sign. */
+interface Format {
+  readonly figure: (value: number) => string
+  readonly change: (delta: number) => string
+}
+const MILLIONS: Format = { figure: millions, change: (delta) => signedOneDecimal.format(delta / 1e6) }
+const WHOLE: Format = { figure: whole, change: (delta) => signedGrouped.format(delta) }
 
 const row = (...cells: readonly (string | number)[]): string => `| ${cells.join(' | ')} |`
 const table = (header: readonly string[], rows: readonly string[]): string =>
@@ -44,9 +59,35 @@ const WAKE_LABELS: Readonly<Record<WakeKind, string>> = {
 
 type Agents = readonly (readonly [string, AgentTotals])[]
 
+/** An agent's wakes with any kind this report does not know counted under `other`, as §4.7 sets. */
+const knownWakes = (wakes: AgentTotals['wakes']): AgentTotals['wakes'] => {
+  const known: AgentTotals['wakes'] = {}
+  for (const [kind, wake] of Object.entries(wakes) as [string, WakeTotals][]) {
+    const as: WakeKind = (WAKE_KINDS as readonly string[]).includes(kind) ? (kind as WakeKind) : 'other'
+    const found = known[as]
+    known[as] = found
+      ? {
+          n: found.n + wake.n,
+          w: found.w + wake.w,
+          tok: {
+            i: found.tok.i + wake.tok.i,
+            cc: found.tok.cc + wake.tok.cc,
+            cr: found.tok.cr + wake.tok.cr,
+            o: found.tok.o + wake.tok.o,
+            calls: found.tok.calls + wake.tok.calls
+          },
+          noreply: found.noreply + wake.noreply,
+          noreply_w: found.noreply_w + wake.noreply_w
+        }
+      : wake
+  }
+  return known
+}
+
 const byWeight = (data: TokenData): Agents =>
   // By name, then by weight: the sort is stable, so agents of equal weight keep their names' order.
   Object.entries(data.bots)
+    .map(([slug, agent]): readonly [string, AgentTotals] => [slug, { ...agent, wakes: knownWakes(agent.wakes) }])
     .sort(([left], [right]) => left.localeCompare(right))
     .sort(([, left], [, right]) => right.total.w - left.total.w)
 
@@ -75,8 +116,8 @@ const sinceLast = (data: TokenData, previous: PreviousState): string[] => {
   const before = estateFigures(previous.data)
   const now = estateFigures(data)
   const changes = data.changes ?? []
-  const measure = (label: string, then: number, current: number, format: (value: number) => string): string =>
-    row(label, format(then), format(current), signed(format(current - then), current - then))
+  const measure = (label: string, then: number, current: number, format: Format): string =>
+    row(label, format.figure(then), format.figure(current), format.change(current - then))
   const agents = [...new Set([...Object.keys(previous.data.bots), ...Object.keys(data.bots)])].sort()
   const agentWeight = (source: TokenData, slug: string): number => source.bots[slug]?.total.w ?? 0
   return [
@@ -89,18 +130,18 @@ const sinceLast = (data: TokenData, previous: PreviousState): string[] => {
     table(
       ['Measure', previous.stem, 'This snapshot', 'Change'],
       [
-        measure('~ Weighted (M)', before.weighted, now.weighted, millions),
-        measure('Model calls', before.calls, now.calls, whole),
-        measure('Wakes', before.wakes, now.wakes, whole),
-        measure('NO_REPLY wakes', before.noreply, now.noreply, whole),
-        measure('~ First-call weighted (M)', before.firstCallWeighted, now.firstCallWeighted, millions),
+        measure('~ Weighted (M)', before.weighted, now.weighted, MILLIONS),
+        measure('Model calls', before.calls, now.calls, WHOLE),
+        measure('Wakes', before.wakes, now.wakes, WHOLE),
+        measure('NO_REPLY wakes', before.noreply, now.noreply, WHOLE),
+        measure('~ First-call weighted (M)', before.firstCallWeighted, now.firstCallWeighted, MILLIONS),
         row('Cold-wake share', share(before.cold, before.firstCalls), share(now.cold, now.firstCalls), '')
       ]
     ),
     '',
     table(
       ['Agent', `~ Weighted (M), ${previous.stem}`, '~ Weighted (M), this snapshot', 'Change'],
-      agents.map((slug) => measure(slug, agentWeight(previous.data, slug), agentWeight(data, slug), millions))
+      agents.map((slug) => measure(slug, agentWeight(previous.data, slug), agentWeight(data, slug), MILLIONS))
     )
   ]
 }
@@ -327,7 +368,7 @@ const otherRuntimes = (data: TokenData): string => {
     : "No other runtime's calls fall in the window."
 }
 
-const method = (data: TokenData): string[] => {
+const method = (data: TokenData, gaps: readonly string[]): string[] => {
   const weights = data.weights
   return [
     `Collected by ${data.method} under \`ki-env-tokenomics\`' snapshot standard, format \`${data.schema}\`, taken ${data.taken}.`,
@@ -337,12 +378,21 @@ const method = (data: TokenData): string[] => {
     ...Object.entries(data.machines).map(
       ([machine, totals]) =>
         `- ${machine}: ${whole(totals.files)} Claude Code log files, ${whole(totals.api_calls)} model calls, ${whole(totals.sessions)} sessions.`
-    )
+    ),
+    ...(gaps.length ? ['', `Gaps: ${gaps.join('; ')}.`] : [])
   ]
 }
 
-/** The report for a data file: its title, the change since the previous snapshot, the tables and the method. */
-export const renderTokenReport = (title: string, data: TokenData, previous: PreviousState): string => {
+/**
+ * The report for a data file: its title, the change since the previous snapshot, the tables and the method, with the
+ * gaps the run that made it knows of, such as logs it could not read (§4.8).
+ */
+export const renderTokenReport = (
+  title: string,
+  data: TokenData,
+  previous: PreviousState,
+  gaps: readonly string[] = []
+): string => {
   const agents = byWeight(data)
   const anyWakes = agents.some(([, agent]) => Object.keys(agent.wakes).length)
   const noWakes = [
@@ -391,7 +441,7 @@ export const renderTokenReport = (title: string, data: TokenData, previous: Prev
     '',
     '## Method',
     '',
-    ...method(data),
+    ...method(data, gaps),
     ''
   ].join('\n')
 }

@@ -1,5 +1,5 @@
 import { basename, join } from 'node:path'
-import { jsonLinesUnder, modifiedSince, readEntries } from './logs.ts'
+import { jsonLinesUnder, modifiedSince, readEntries, type Unreadable } from './logs.ts'
 import {
   addCall,
   block,
@@ -33,11 +33,16 @@ const totalKey = (total: unknown): string | null =>
       )
     : null
 
-const readSession = async (path: string, window: TokenWindow, byModel: Map<string, TokenCount>) => {
+const readSession = async (
+  path: string,
+  window: TokenWindow,
+  byModel: Map<string, TokenCount>,
+  unreadable: Unreadable
+) => {
   let model = '?'
   let previous: string | null = null
   const total = emptyCount()
-  for (const entry of await readEntries(path)) {
+  for (const entry of await readEntries(path, unreadable)) {
     const payload = record(entry['payload'])
     if (entry['type'] === 'turn_context' && payload['model']) model = String(payload['model'])
     if (entry['type'] !== 'event_msg' || payload['type'] !== 'token_count') continue
@@ -63,16 +68,17 @@ const readSession = async (path: string, window: TokenWindow, byModel: Map<strin
   return { model, total }
 }
 
-/** Reads this machine's Codex logs for the window, read-only. */
-export const readCodex = async (home: string, window: TokenWindow): Promise<CodexTotals> => {
+/** Reads this machine's Codex logs for the window, read-only, counting those it cannot read. */
+export const readCodex = async (home: string, window: TokenWindow, unreadable: Unreadable): Promise<CodexTotals> => {
   const files = await modifiedSince(
     (await jsonLinesUnder(join(home, '.codex', 'sessions'))).map((path) => ({ path })),
-    window.start
+    window.start,
+    unreadable
   )
   const byModel = new Map<string, TokenCount>()
   const sessions: CodexSession[] = []
   for (const { path } of files) {
-    const { model, total } = await readSession(path, window, byModel)
+    const { model, total } = await readSession(path, window, byModel, unreadable)
     if (total.calls) sessions.push({ session: basename(path).slice(-14, -6), model, t: total, w: weighted(total) })
   }
   return {

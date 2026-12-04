@@ -16,7 +16,12 @@ export interface MergeInput {
 export const machineLabel = (slug: string, machine: string): string =>
   isCatchAll(slug) && !slug.includes('@') ? `${slug}@${machine}` : slug
 
-const sameJson = (left: unknown, right: unknown): boolean => JSON.stringify(left) === JSON.stringify(right)
+/** Whether two flat objects, such as two windows or two sets of weights, hold the same values, whatever their order. */
+const sameValues = (left: object, right: object): boolean => {
+  const canonical = (value: object): string =>
+    JSON.stringify(Object.entries(value).sort(([one], [other]) => one.localeCompare(other)))
+  return canonical(left) === canonical(right)
+}
 
 /**
  * Combines per-machine data files into one holding every input machine's entries, with the ten heaviest sessions
@@ -39,9 +44,13 @@ export const mergeTokens = (inputs: readonly MergeInput[], taken: string, method
   const sessions: SessionTotals[] = []
   const machineOf = new Map<string, string>()
   for (const { path, data } of inputs) {
-    if (!sameJson(data.window, first.data.window))
-      throw new KiError(`${path} covers another window than ${first.path}; merge files collected for the same --end`)
-    if (!sameJson(data.weights, first.data.weights))
+    if (!sameValues(data.window, first.data.window))
+      throw new KiError(
+        `${path} covers another window than ${first.path}: it ends ${data.window.end}, not ${first.data.window.end}`,
+        1,
+        `collect it again on its machine with --end ${first.data.window.end}`
+      )
+    if (!sameValues(data.weights, first.data.weights))
       throw new KiError(`${path} records other weights than ${first.path}; merge files collected under one method`)
     for (const [machine, totals] of Object.entries(data.machines)) {
       if (machineOf.has(machine))
@@ -61,7 +70,11 @@ export const mergeTokens = (inputs: readonly MergeInput[], taken: string, method
       merged.bots[label] = agent
     }
     for (const session of data.top_sessions)
-      sessions.push({ ...session, bot: machineLabel(session.bot, session.machine) })
+      sessions.push({
+        ...session,
+        bot: machineLabel(session.bot, session.machine),
+        project_class: machineLabel(session.project_class, session.machine)
+      })
     Object.assign(merged.codex, data.codex)
   }
   merged.top_sessions = heaviest(sessions)
