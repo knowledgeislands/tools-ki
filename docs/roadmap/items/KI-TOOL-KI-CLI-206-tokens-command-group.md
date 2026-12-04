@@ -109,7 +109,7 @@ ki.tools, keeper Ferris, as a new change document there.
 - `tsc --noEmit`, `biome check` on the changed sources, `knip`, `rumdl check` on the changed Markdown, `syncpack format --check`, `mandoc -T lint man/ki.1`, the command-inventory check and the dependency-boundaries test: clean. `ki repo audit --repo .`: FAIL=0, its warnings all standing ones outside this change.
 - The pre-commit and commit-msg hooks ran on every commit.
 - Real-machine run on sol, authorised by Kris on 4 December 2026 and run at `877702ca` with output kept outside the Cairn store: `collect` read 2,867 Claude Code log files, 107,200 model calls and 2,866 sessions across 22 agents, with no warnings; `merge` over that one file and `report` drew all seven tables and no findings; a `snapshot` preview wrote nothing, the store's `HEAD` and working tree unchanged, warning only of the pre-format baseline. Privacy held: the data file's strings were only the schema, method, window and call times, model names, agent slugs and eight-character session prefixes, and neither file held a path, message text or secret. On a fixed window ending `2026-12-04T19:00:00Z`, `collect` and the baseline `collect.py` agreed on every shared figure, files and calls included, with Codex sessions differing only in order.
-- Not yet run on terra: its `collect`, and `merge` over sol's and terra's files, are still to come, so the first two acceptance items are met on sol and on fixtures, not yet on terra.
+- Run on terra on 4 December with 0.19.0: `collect` finished cleanly over 50 sessions and 1,045 calls, and its file holds only totals, model, bot and machine names, timestamps and short session prefixes, with no prompts, paths or content. The two-machine `merge` comes with the first real snapshot, so the second acceptance item is met on fixtures, not yet on real files.
 
 ### Outstanding concerns
 
@@ -120,7 +120,7 @@ ki.tools, keeper Ferris, as a new change document there.
 
 ### Post-change review
 
-The goal holds against the standard, and the acceptance list is met except the run on terra against its real session logs and the two-machine `merge`; sol's run is clean, and the command ships in tools-ki 0.19.0: parity matches the baseline on every shared figure, floats included, and the scope held, with nothing outside tools-ki touched and no store written. Regression risk is low: a new command group, with the root catalogue, inventory and manual the only shared surfaces changed.
+The goal holds against the standard, and the acceptance list is met except the two-machine `merge` on real files; the runs on sol and terra are clean, and the command ships in tools-ki 0.19.0: parity matches the baseline on every shared figure, floats included, and the scope held, with nothing outside tools-ki touched and no store written. Regression risk is low: a new command group, with the root catalogue, inventory and manual the only shared surfaces changed.
 
 #### Independent review
 
