@@ -3,6 +3,7 @@ export {
   auditRepositoryFails,
   renderAuditFrameStart,
   renderAuditResults,
+  renderAuditUnauditable,
   renderConciseAuditSummary,
   renderConciseMultiRepositoryAuditSummary,
   renderMultiRepositoryAuditSummary

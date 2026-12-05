@@ -6,6 +6,7 @@ import type { Environment } from '../paths.ts'
 import type { Runner } from '../runtime/runner.ts'
 import { matchesDirectoryName, validateFilters } from '../territory/filters.ts'
 import { noRepositoriesMatched, resolveTerritory } from '../territory/index.ts'
+import type { TerritoryAbsence } from '../territory/types.ts'
 import { inspectRepositoryDeclarationState, repositoryDeclarationError } from './declaration.ts'
 import {
   physicalDirectory,
@@ -147,9 +148,21 @@ interface RepositorySelection {
   /** Finds the Cairn store whose territory register ranks an estate or the Capitals. */
   readonly store: () => Promise<string | undefined>
   readonly onSkippedMgitMembers?: (members: readonly string[]) => void
+  /**
+   * With `estate`, a registered repository that cannot be selected (no `.ki.toml`, a stale identity, a
+   * missing directory) is returned as an absence instead of failing the whole selection. Only a
+   * read-only operation asks for it; every other caller keeps the abort.
+   */
+  readonly reportAbsent?: boolean
 }
 
-const selectRepositoryTargets = async (options: RepositorySelection): Promise<readonly RepositoryLocation[]> => {
+export interface RepositorySelectionResult {
+  readonly targets: readonly RepositoryLocation[]
+  /** Registered repositories that could not be selected, reported only when `reportAbsent` asked. */
+  readonly absent: readonly TerritoryAbsence[]
+}
+
+const selectRepositoryTargets = async (options: RepositorySelection): Promise<RepositorySelectionResult> => {
   const selectorCount =
     Number(options.repositories.length > 0) +
     Number(options.territory !== undefined) +
@@ -181,17 +194,20 @@ const selectRepositoryTargets = async (options: RepositorySelection): Promise<re
         targets.push(await targetFromDirectory(match, `--repo pattern ${value} matched a non-KI directory`))
     }
     if (!targets.length) throw noRepositoriesMatched()
-    return distinctTargets(targets, '--repo')
+    return { targets: distinctTargets(targets, '--repo'), absent: [] }
   }
   if (options.territory !== undefined || options.estate || options.principals) {
     const profile = await resolveTerritory(
       { state: options.stateDirectory, configuration: options.configurationDirectory, store: options.store },
-      { ...options, filters }
+      { ...options, filters, ...(options.estate && options.reportAbsent ? { absent: 'report' as const } : {}) }
     )
-    return profile.roots.map((member) => ({
-      root: member.root,
-      declaration: join(member.root, REPOSITORY_DECLARATION_FILE)
-    }))
+    return {
+      targets: profile.roots.map((member) => ({
+        root: member.root,
+        declaration: join(member.root, REPOSITORY_DECLARATION_FILE)
+      })),
+      absent: profile.absent ?? []
+    }
   }
   const working = await realpath(options.workingDirectory)
   const members = await repositoriesFromMgitManifest(working, filters)
@@ -203,14 +219,14 @@ const selectRepositoryTargets = async (options: RepositorySelection): Promise<re
       )
     const targets = distinctTargets(members.repositories, MGIT_MANIFEST_FILE)
     if (members.skipped.length) options.onSkippedMgitMembers?.(members.skipped)
-    return targets
+    return { targets, absent: [] }
   }
   const local = await resolveRepository({
     workingDirectory: options.workingDirectory,
     homeDirectory: options.homeDirectory
   })
   if (!matchesDirectoryName(local.root, filters)) throw noRepositoriesMatched()
-  return [local]
+  return { targets: [local], absent: [] }
 }
 
 /**
@@ -218,14 +234,20 @@ const selectRepositoryTargets = async (options: RepositorySelection): Promise<re
  * result: an operation that completes over no repository and exits `0` reads as a clean estate to
  * its caller, so selection either yields at least one repository or fails loudly.
  */
-export const resolveRepositoryTargets = async (
-  options: RepositorySelection
-): Promise<readonly RepositoryLocation[]> => {
-  const targets = await selectRepositoryTargets(options)
+export const resolveRepositoryTargets = async (options: RepositorySelection): Promise<readonly RepositoryLocation[]> =>
+  (await resolveRepositorySelection(options)).targets
+
+/**
+ * As {@link resolveRepositoryTargets}, but with `reportAbsent` an estate selection also returns the
+ * registered repositories it could not select, so a read-only run can report each one and carry on.
+ * A selection that yields neither a repository nor an absence still fails.
+ */
+export const resolveRepositorySelection = async (options: RepositorySelection): Promise<RepositorySelectionResult> => {
+  const selected = await selectRepositoryTargets(options)
   /* v8 ignore next 3 -- every selector above yields at least one repository or throws, so no CLI
      input reaches this; it keeps a future selector from completing an operation over nothing and
      reporting that silence as success. */
-  if (!targets.length)
+  if (!selected.targets.length && !selected.absent.length)
     throw new KiError('repository selection resolved no repositories; refusing to report success over nothing', 2)
-  return targets
+  return selected
 }

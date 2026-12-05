@@ -1,12 +1,14 @@
 import { discoverInstalledBackpacks } from '../../backpack/inspection.ts'
 import { gatherSkillAuditEvidence, runGatheredSkillAudit } from '../../runtime/audit.ts'
 import type { AuditCriteria, Finding, PreparedSkill } from '../../runtime/types.ts'
+import { absenceText } from '../../territory/absence.ts'
+import type { TerritoryAbsence } from '../../territory/types.ts'
 import { completedAudit, incompleteAudit, recordAuditHealth } from '../audit-health.ts'
 import { gatherGitOverview, withGitOverviewFindings } from '../git-overview.ts'
 import { runWithEvidenceProgress } from '../progress/run.ts'
 import { gatherVendoredSkillFindings, withVendoredSkillFindings } from '../vendored-skills.ts'
 import { localRepositoryRegistration, repositorySkillActivation } from './local-state.ts'
-import { selectRepositorySkills } from './selection.ts'
+import { selectRepositorySkillsReporting } from './selection.ts'
 import type { RepositoryOperationContext, RepositorySelection } from './types.ts'
 import {
   type AuditVerdictScope,
@@ -30,6 +32,18 @@ export interface RepositoryAuditResult {
   readonly scope?: AuditVerdictScope
 }
 
+/** The check every unauditable estate repository fails, whatever stopped it being selected. */
+export const UNAUDITABLE_CHECK = {
+  code: 'REPO-SEL-1',
+  title: 'Repository auditable'
+} as const
+
+/** A registered repository the estate could not select, recorded as one FAIL finding and never audited. */
+export interface UnauditableRepository {
+  readonly repository: string
+  readonly finding: Finding
+}
+
 export interface RepositoryAuditOptions extends RepositorySelection {
   readonly verdict?: VerdictScopeRequest
 }
@@ -43,11 +57,29 @@ export interface RepositoryAuditObserver {
   ) => void
   readonly repositoryCompleted: (result: RepositoryAuditResult) => void
   readonly repositoryFailed: (repository: string) => void
+  /** An estate repository that could not be selected; it is reported as a failure and the run goes on. */
+  readonly repositoryUnauditable: (unauditable: UnauditableRepository) => void
 }
 
 export interface RepositoryAuditOperationResult {
   readonly repositories: readonly RepositoryAuditResult[]
+  readonly unauditable: readonly UnauditableRepository[]
   readonly failed: boolean
+}
+
+const unauditableRepository = (absence: TerritoryAbsence): UnauditableRepository => {
+  // An estate absence is always a registry entry, which holds its checkout path.
+  const repository = absence.path as string
+  return {
+    repository,
+    finding: {
+      level: 'fail',
+      code: UNAUDITABLE_CHECK.code,
+      title: UNAUDITABLE_CHECK.title,
+      message: `not audited: ${absenceText(absence)}`,
+      subject: repository
+    }
+  }
 }
 
 export const auditRepositories = async (
@@ -55,7 +87,11 @@ export const auditRepositories = async (
   selection: RepositoryAuditOptions,
   observer: RepositoryAuditObserver
 ): Promise<RepositoryAuditOperationResult> => {
-  const selected = await selectRepositorySkills(context, selection)
+  // Only an estate run tolerates a repository it cannot select: it reports it and audits the rest.
+  const { selected, absent } = await selectRepositorySkillsReporting(context, {
+    ...selection,
+    reportAbsent: Boolean(selection.estate)
+  })
   // Only an audit of every declared skill with an unscoped verdict is an island's audit health.
   const recorded = !selection.skill && !selection.verdict
   const completed: RepositoryAuditResult[] = []
@@ -140,5 +176,7 @@ export const auditRepositories = async (
       throw error
     }
   }
-  return { repositories: completed, failed }
+  const unauditable = absent.map(unauditableRepository)
+  for (const entry of unauditable) observer.repositoryUnauditable(entry)
+  return { repositories: completed, unauditable, failed: failed || unauditable.length > 0 }
 }

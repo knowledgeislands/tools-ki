@@ -10,6 +10,7 @@ import {
   operationOptions,
   renderAuditFrameStart,
   renderAuditResults,
+  renderAuditUnauditable,
   renderConciseAuditSummary,
   renderConciseMultiRepositoryAuditSummary,
   renderMultiRepositoryAuditSummary,
@@ -83,7 +84,12 @@ export const createRepoAuditCommand = (context: KiContext, selectedRepositories:
                 : renderConciseAuditSummary(context, repository, reports, registration, scope)
             )
           },
-          repositoryFailed: () => reporter?.finish({ label: 'audit failed' })
+          repositoryFailed: () => reporter?.finish({ label: 'audit failed' }),
+          repositoryUnauditable: ({ repository, finding }) => {
+            // Under KI_QUIET a failing repository keeps its frame, so the failure names its finding.
+            if (summaries.length && !output.concise) context.stdout.write('\n')
+            summaries.push(renderAuditUnauditable(context, repository, finding, output.concise && !output.quiet))
+          }
         }
       )
       if (summaries.length > 1) {

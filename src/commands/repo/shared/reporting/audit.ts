@@ -237,3 +237,29 @@ export const renderConciseMultiRepositoryAuditSummary = (
   const totals = auditTotals(summaries)
   context.stdout.write(`totals: KI REPO AUDIT ${auditCountsLabel(totals)}\n`)
 }
+
+/** Report one estate repository that could not be audited: its failing finding, counted as a failing repository. */
+export const renderAuditUnauditable = (
+  context: KiContext,
+  repository: string,
+  finding: Finding,
+  concise: boolean
+): AuditRepositorySummary => {
+  const summary: AuditRepositorySummary = {
+    repository,
+    passingSkills: 0,
+    warningSkills: 0,
+    failingSkills: 1,
+    failingFindings: 1,
+    warningFindings: 0,
+    criteria: NO_CRITERIA
+  }
+  if (concise) {
+    context.stdout.write(`${auditSummaryLabel(summary)}\n`)
+    return summary
+  }
+  const reporter = renderAuditFrameStart(context, repository, [])
+  reporter.section('results', 1).entry(findingEntry(finding))
+  reporter.finish({ label: auditSummaryLabel(summary) })
+  return summary
+}

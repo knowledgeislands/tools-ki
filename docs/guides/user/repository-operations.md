@@ -10,7 +10,9 @@ Use repeated `--repo <path-or-pattern>` for explicit physical roots. Use `-t, --
 
 Repeated `--filter <prefix>` arguments narrow directory basenames literally and case-sensitively with OR semantics. Filter alone narrows the native current-repository or direct-CWD mGit workspace default. Filtering happens before nested worktree expansion; empty prefixes and no matches fail.
 
-Territory registration must be complete before filtering. Selected roots must be physical KI checkouts matching their registered identity and declared Capital. A registered unavailable root excluded by a filter does not block the remaining operation. See [territory selection](territory-selection.md) for the atomic roots interface and local projection tools.
+Territory registration must be complete before filtering. Selected roots must be physical KI checkouts matching their registered identity and declared Capital. A registered unavailable root excluded by a filter does not block the remaining operation.
+
+`ki repo audit --estate` does not stop at a registered repository it cannot audit, whether it has no `.ki.toml`, its checkout names another identity than the registry, or its directory is gone. It reports that repository as a failing `REPO-SEL-1` finding that says what is wrong and how to fix it, audits the rest, and exits non-zero. It never audits such a repository or writes anything for it. `--repo`, and `conform` and `educate` under `--estate`, still stop before they act. See [territory selection](territory-selection.md) for the atomic roots interface and local projection tools.
 
 ```sh
 ki repo audit --repo .
