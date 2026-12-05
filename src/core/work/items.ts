@@ -456,6 +456,8 @@ const legacyShapes = (fields: Readonly<WorkItemFields>, status: WorkItemStatus):
   ...(status === 'done' && fields['ki-horizon'] && fields['ki-horizon'] !== 'triage' ? ['horizon on done'] : []),
   ...(workItemHorizons.includes(fields['ki-horizon'] as WorkItemHorizon) &&
   !isAllowedHorizon(status, fields['ki-horizon'] as WorkItemHorizon) &&
+  // A triage hold is a dated roadmap checkpoint here: parseWorkItem already rejects any other.
+  !(status === 'triage' && fields['ki-horizon'] === 'hold') &&
   status !== 'done'
     ? [`${status} at ${fields['ki-horizon']}`]
     : []),
@@ -525,8 +527,15 @@ export const parseWorkItem = (
   if (!statuses.has(fields['ki-status'] as string)) throw itemError(file, 'has an invalid lifecycle status')
   const status = fields['ki-status'] as WorkItemStatus
   const horizon = fields['ki-horizon'] as WorkItemHorizon | LegacyWorkItemHorizon | undefined
-  if ((status === 'triage' || status === 'cancelled') && horizon !== undefined)
-    throw itemError(file, `must omit ki-horizon at status ${status}`)
+  const hold = fields['ki-hold'] as WorkItemHold | undefined
+  // A triage record may hold only as a dated roadmap checkpoint: waiting-for, with a review date.
+  const checkpoint = horizon === 'hold' && hold?.reason === 'waiting-for' && hold.review !== undefined
+  if (status === 'cancelled' && horizon !== undefined) throw itemError(file, `must omit ki-horizon at status ${status}`)
+  if (status === 'triage' && horizon !== undefined && !checkpoint)
+    throw itemError(
+      file,
+      'must omit ki-horizon at status triage, except hold as a dated roadmap checkpoint (ki-hold reason waiting-for with a review date)'
+    )
   if (horizon === undefined && status !== 'triage' && status !== 'done' && status !== 'cancelled')
     throw itemError(file, `must declare ki-horizon at status ${status}`)
   if ((horizon === 'hold') !== (fields['ki-hold'] !== undefined))

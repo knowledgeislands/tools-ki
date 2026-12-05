@@ -282,6 +282,30 @@ describe('[ki repo roadmap] model fields', () => {
     })
   })
 
+  test('accepts a triage record held as a dated roadmap checkpoint', async () => {
+    const box = await sandbox()
+    await box.project.write('repo/.ki.toml', declaration(home('example/repo')))
+    await roadmapFile(
+      box,
+      'repo',
+      'KI-TOOL-KI-CLI-003',
+      record({
+        status: 'triage',
+        horizon: 'hold',
+        hold: '\n  reason: waiting-for\n  condition: "4 January 2027"\n  review: "2027-01-04"'
+      })
+    )
+    const result = await box.run('ki repo --repo repo roadmap list --format json')
+    expect(result.exitCode).toBe(0)
+    const [item] = JSON.parse(result.output).items
+    expect(item).toMatchObject({
+      status: 'triage',
+      horizon: 'hold',
+      hold: { reason: 'waiting-for', review: '2027-01-04' }
+    })
+    expect(item.legacy).toEqual([])
+  })
+
   test('rejects invalid new-shape values while tolerating legacy shapes', async () => {
     const box = await sandbox()
     await box.project.write('repo/.ki.toml', declaration(home('example/repo')))
@@ -301,6 +325,40 @@ describe('[ki repo roadmap] model fields', () => {
         'ki-component web must be declared in [skills.ki-work-roadmap].components'
       ],
       ['horizon at triage', { status: 'triage' }, 'must omit ki-horizon at status triage'],
+      [
+        'checkpoint hold with another reason',
+        { status: 'triage', horizon: 'hold', hold: '\n  reason: pre-empted\n  condition: Later\n  review: 2027-01-04' },
+        'must omit ki-horizon at status triage'
+      ],
+      [
+        'checkpoint hold without a review',
+        { status: 'triage', horizon: 'hold', hold: '\n  reason: waiting-for\n  condition: Later' },
+        'must omit ki-horizon at status triage'
+      ],
+      [
+        'checkpoint hold without a mapping',
+        { status: 'triage', horizon: 'hold' },
+        'must omit ki-horizon at status triage'
+      ],
+      [
+        'checkpoint at another horizon',
+        {
+          status: 'triage',
+          horizon: 'next',
+          hold: '\n  reason: waiting-for\n  condition: Later\n  review: 2027-01-04'
+        },
+        'must omit ki-horizon at status triage'
+      ],
+      [
+        'cancelled checkpoint',
+        {
+          status: 'cancelled',
+          resolution: 'obsolete',
+          horizon: 'hold',
+          hold: '\n  reason: waiting-for\n  condition: Later\n  review: 2027-01-04'
+        },
+        'must omit ki-horizon at status cancelled'
+      ],
       [
         'horizon at cancelled',
         { status: 'cancelled', resolution: 'obsolete' },
