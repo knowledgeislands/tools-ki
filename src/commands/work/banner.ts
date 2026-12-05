@@ -55,7 +55,7 @@ export interface BannerOptions {
   readonly asks: readonly string[]
   /** Live items from the session, each `<glyph> do · <what> · <holder> · at <time>` or the like. */
   readonly items: readonly string[]
-  /** The F7 line's text after `↪️`, while the work heads for a hold or a handoff. */
+  /** The F7 line's text after `↪️`, while the work heads for a handoff. */
   readonly headingFor?: string
   /** The meetings the session sits in, each with the other participants it works with there, for the F8 line. */
   readonly meetings: readonly WorkPackageMeeting[]
@@ -112,8 +112,6 @@ const friendly = (value: string, options: BannerOptions, zone: boolean): string 
 
 const plural = (count: number, one: string, many: string): string => `${count} ${count === 1 ? one : many}`
 
-const onHold = (banner: WorkPackageBanner): boolean => banner.hold !== null
-
 interface Piles {
   readonly robotDo: readonly WorkPackageItem[]
   readonly robotDefer: readonly WorkPackageItem[]
@@ -146,16 +144,14 @@ const piles = (banner: WorkPackageBanner): Piles => {
   }
 }
 
-/** What waits on Kris, as listed: what he has to do now, and on hold the parked queries too. */
-const waiting = (banner: WorkPackageBanner, listing: Listing): number =>
-  listing.lines['👤 do'].length + (onHold(banner) ? listing.parked : 0)
+/** What waits on Kris, as listed: what he has to do now. */
+const waiting = (listing: Listing): number => listing.lines['👤 do'].length
 
-/** The scroll's state, in Kris's terms: the hold or finish, or whether anything waits on him. */
+/** The scroll's state, in Kris's terms: the finish, or whether anything waits on him. */
 const scrollState = (banner: WorkPackageBanner, listing: Listing): string => {
-  if (banner.hold) return banner.hold.kind === 'paused' ? 'ON HOLD' : 'SNOOZING'
   if (banner.state === 'finished') return 'FINISHED'
   const withOwner = banner.state === 'with-supervisor' || banner.state === 'handoff-to-supervisor'
-  return withOwner || waiting(banner, listing) > 0 ? 'WITH YOU' : 'ALL CLEAR'
+  return withOwner || waiting(listing) > 0 ? 'WITH YOU' : 'ALL CLEAR'
 }
 
 /** Centres a line in the scroll's space, any odd space going on the right. */
@@ -178,13 +174,11 @@ const renderArt = (banner: WorkPackageBanner, listing: Listing, options: BannerO
   const now = localTime(options.now, options.timeZone)
   // Running counts the run lines `🤖 do` lists; a run repeating a file step is listed, and so counted, as that step.
   const running =
-    banner.hold || banner.state === 'finished'
-      ? 0
-      : listing.lines['🤖 do'].filter((entry) => entry.holder.startsWith('run/')).length
+    banner.state === 'finished' ? 0 : listing.lines['🤖 do'].filter((entry) => entry.holder.startsWith('run/')).length
   const scroll = [
     `${options.host.toUpperCase()}${SEPARATOR}${scrollState(banner, listing)}`,
     '',
-    `${count(waiting(banner, listing), 'waiting on you')}${SEPARATOR}${count(running, 'running')}`,
+    `${count(waiting(listing), 'waiting on you')}${SEPARATOR}${count(running, 'running')}`,
     `${now.weekday} ${now.date}${SEPARATOR}${now.time} ${now.zone}`
   ]
   const lines = art.trimEnd().split('\n')
@@ -208,11 +202,6 @@ const heading = (banner: WorkPackageBanner, at: string): string => {
       return `### 👤 → 🤖 Handoff to worker · at ${at}`
     case 'handoff':
       return `### → 🎯 Handoff to ${banner.target} · at ${at}`
-    case 'on-hold': {
-      const hold = banner.hold as NonNullable<WorkPackageBanner['hold']>
-      if (hold.kind === 'paused') return `### ⏸️ On hold · paused until ${hold.release} · at ${at}`
-      return `### 💤 Snoozing (on hold) ·${hold.idle ? ' idle ·' : ''} at ${at}`
-    }
     default:
       return `### 🏁 Finished · ${banner.label} closed at ${at}`
   }
@@ -220,9 +209,6 @@ const heading = (banner: WorkPackageBanner, at: string): string => {
 
 /** The counts line, each count covering every line its pile lists, the session's as well as the files'. */
 const countsLine = (banner: WorkPackageBanner, listing: Listing): string | undefined => {
-  const parked = `🅿️ ${plural(listing.parked, 'query', 'queries')} parked`
-  if (banner.hold?.kind === 'paused') return `⏸️ drained · ${parked}`
-  if (banner.hold) return `💤 waiting for a message · ${parked}`
   if (banner.state === 'finished') return undefined
   const count = (group: ItemGroup): number => listing.lines[group].length
   return [
@@ -430,17 +416,14 @@ const listingOf = (banner: WorkPackageBanner, options: BannerOptions): Listing =
   }
 }
 
-const itemLines = (banner: WorkPackageBanner, listing: Listing, options: BannerOptions): readonly string[] => {
+const itemLines = (listing: Listing, options: BannerOptions): readonly string[] => {
   const groups = ITEM_GROUPS.flatMap((group) => {
     const entries = listing.lines[group]
     if (group === '⛔' || group === '🅿️') return entries.map((entry) => entry.line)
     return capped(group.startsWith(WORDS.robot) ? WORDS.robot : WORDS.owner, entries)
   })
-  const release = banner.hold
-    ? [banner.hold.kind === 'paused' ? `⏸️ ${banner.hold.release}, or \`resume\`` : '💤 a message arrives, or `resume`']
-    : []
   const rest = options.items.filter((item) => groupOf(item) === undefined)
-  return [...groups, ...release, ...rest].map((item) => `- ${item}`)
+  return [...groups, ...rest].map((item) => `- ${item}`)
 }
 
 /** The meeting line, F8: each meeting by its id, then `· with` the others there, two or more joined by `, `. */
@@ -462,7 +445,7 @@ export const renderBanner = (banner: WorkPackageBanner, options: BannerOptions):
     throw new KiError('--heading-for applies only while the work is With worker', 2)
   const full = options.layout === 'full'
   const listing = listingOf(banner, options)
-  const items = itemLines(banner, listing, options)
+  const items = itemLines(listing, options)
   const blocks = [
     full && options.art ? renderArt(banner, listing, options) : undefined,
     heading(banner, friendly(banner.since, options, true)),

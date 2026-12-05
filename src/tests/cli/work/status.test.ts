@@ -84,14 +84,12 @@ const setup = async (): Promise<Sandbox> => {
   })
   await write(box, 'ex/ex.gamma', 'ex.gamma', {
     'ki-parent': 'ex.summit',
-    'ki-state': 'on-hold',
-    'ki-since': '2026-10-01T00:00:00Z',
-    'ki-hold': '\n  reason: paused\n  release: after the migration\n  set_by: owner'
+    'ki-state': 'with-supervisor',
+    'ki-since': '2026-10-01T00:00:00Z'
   })
   await write(box, 'ex/ex.delta', 'ex.delta', {
     'ki-parent': 'ex.alpha',
-    'ki-state': 'on-hold',
-    'ki-hold': '{reason: snoozing}',
+    'ki-state': 'with-supervisor',
     'ki-workers': 'none'
   })
   await write(box, 'ex/ex.epsilon', 'ex.epsilon', { 'ki-parent': 'ex.summit', 'ki-state': 'handoff-to-worker' })
@@ -152,7 +150,6 @@ describe('ki work status', () => {
       repositories: ['ex/app'],
       records: ['EX-APP-CLI-001'],
       state: 'handoff-to-supervisor',
-      hold: null,
       holder: 'owner',
       holderRole: 'supervisor',
       target: null,
@@ -177,8 +174,9 @@ describe('ki work status', () => {
       target: 'run/review',
       method_read: 'abc1234'
     })
-    expect(byId['ex.gamma'].hold).toEqual({ reason: 'paused', release: 'after the migration' })
-    expect(byId['ex.delta']).toMatchObject({ hold: { reason: 'snoozing', release: null }, workers: [] })
+    expect(byId['ex.gamma']).toMatchObject({ state: 'with-supervisor', holder: 'owner' })
+    expect(byId['ex.alpha']).not.toHaveProperty('hold')
+    expect(byId['ex.delta']).toMatchObject({ state: 'with-supervisor', workers: [] })
     expect(byId['ex.epsilon']).toMatchObject({ holder: 'agent', holderRole: 'worker' })
     expect(byId['ex.summit+sub']).toMatchObject({
       parent: 'ex.summit',
@@ -190,19 +188,18 @@ describe('ki work status', () => {
     expect(text.stdout).toBe(
       `${[
         '╭─ KI WORK STATUS example/app',
-        '├─ with you (2)',
+        '├─ with you (4)',
+        '│  ├─ 👤 ex.gamma · owner · since 2026-10-01T00:00:00Z',
         '│  ├─ 👤 ex.summit+sub · owner · since 2026-11-22T00:00:00Z',
-        '│  ╰─ 👤 ex.alpha · owner · since 2026-11-23T06:00:00Z',
+        '│  ├─ 👤 ex.alpha · owner · since 2026-11-23T06:00:00Z',
+        '│  ╰─ 👤 ex.delta · owner · since 2026-11-23T08:00:00Z',
         '├─ stuck (0)',
         '├─ blocked (2)',
         '│  ├─ ⛔ ex.alpha · owner · since 2026-11-23T06:00:00Z',
         '│  ╰─ ⛔ ex.beta · run/review · since 2026-11-23T08:00:00Z',
         '├─ moving (1)',
         '│  ╰─ 🤖 ex.epsilon · agent · since 2026-11-23T08:00:00Z',
-        '├─ on hold (2)',
-        '│  ├─ ⏸️ ex.delta · nobody · since 2026-11-23T08:00:00Z',
-        '│  ╰─ ⏸️ ex.gamma · nobody · since 2026-10-01T00:00:00Z · paused over 31 days',
-        '╰─ summary: WORK=7 WITH_YOU=2 STUCK=0 BLOCKED=2 MOVING=1 ON_HOLD=2'
+        '╰─ summary: WORK=7 WITH_YOU=4 STUCK=0 BLOCKED=2 MOVING=1'
       ].join('\n')}\n`
     )
   })
@@ -245,9 +242,9 @@ describe('ki work status', () => {
         '╭─ KI WORK ROUTING example/app',
         '├─ ex.alpha · handoff-to-supervisor · Runs ex.alpha. Takes its units.',
         '├─ ex.beta · handoff · no description',
-        '├─ ex.delta · on-hold · Runs ex.delta. Takes its units.',
+        '├─ ex.delta · with-supervisor · Runs ex.delta. Takes its units.',
         '├─ ex.epsilon · handoff-to-worker · Runs ex.epsilon. Takes its units.',
-        '├─ ex.gamma · on-hold · Runs ex.gamma. Takes its units.',
+        '├─ ex.gamma · with-supervisor · Runs ex.gamma. Takes its units.',
         '├─ ex.long · with-supervisor · A very long routing description that runs on and on A very long routing description that runs...',
         '├─ ex.summit+sub · with-supervisor · Runs ex.summit+sub. Takes its units.',
         '╰─ summary: WORK=8 LIVE=7'
@@ -265,16 +262,55 @@ describe('ki work status', () => {
         '│  ├─ ex.alpha · handoff-to-supervisor · owner · since 2026-11-23T06:00:00Z',
         '│  │  ├─ ex.alpha+deep',
         '│  │  │  ╰─ ex.alpha+deep+deeper · with-supervisor · owner · since 2026-11-23T08:00:00Z',
-        '│  │  ╰─ ex.delta · on-hold · nobody · since 2026-11-23T08:00:00Z',
+        '│  │  ╰─ ex.delta · with-supervisor · owner · since 2026-11-23T08:00:00Z',
         '│  ├─ ex.beta · handoff · run/review · since 2026-11-23T08:00:00Z',
         '│  ├─ ex.epsilon · handoff-to-worker · agent · since 2026-11-23T08:00:00Z',
-        '│  ├─ ex.gamma · on-hold · nobody · since 2026-10-01T00:00:00Z',
+        '│  ├─ ex.gamma · with-supervisor · owner · since 2026-10-01T00:00:00Z',
         '│  ├─ ex.long · with-supervisor · owner · since 2026-11-23T08:00:00Z',
         '│  ├─ ex.summit+sub · with-supervisor · owner · since 2026-11-22T00:00:00Z',
         '│  ╰─ ex.zeta · finished · nobody · since 2026-11-23T08:00:00Z',
         '╰─ summary: WORK=9 SHOWN=11'
       ].join('\n')}\n`
     )
+  })
+
+  test('reads a package still carrying the retired on-hold state as with-worker, and warns of it and of ki-hold', async () => {
+    const box = await setup()
+    await write(box, 'ex/ex.held', 'ex.held', {
+      'ki-parent': 'ex.summit',
+      'ki-state': 'on-hold',
+      'ki-since': '2026-10-01T00:00:00Z',
+      'ki-hold': '\n  reason: paused\n  release: after the migration\n  set_by: owner'
+    })
+    await write(box, 'ex/ex.napping', 'ex.napping', {
+      'ki-parent': 'ex.summit',
+      'ki-state': 'on-hold',
+      'ki-since': '2026-11-23T08:00:00Z'
+    })
+    await write(box, 'ex/ex.stray', 'ex.stray', {
+      'ki-parent': 'ex.summit',
+      'ki-state': 'with-supervisor',
+      'ki-hold': '{reason: snoozing}'
+    })
+    const json = await status(box, '--all --format json')
+    expect(json.exitCode).toBe(0)
+    const byId = Object.fromEntries(JSON.parse(json.stdout).work.map((work: { id: string }) => [work.id, work]))
+    expect(byId['ex.held']).toMatchObject({ state: 'with-worker', holder: 'agent', holderRole: 'worker' })
+    expect(byId['ex.napping']).toMatchObject({ state: 'with-worker' })
+    expect(byId['ex.stray']).toMatchObject({ state: 'with-supervisor' })
+    const retired = (id: string) =>
+      `ki: warning: work/ex/${id}/_index.md: ki-state on-hold is retired, as nothing is set aside: read as with-worker; move the package to the state its work lies in, each open change staying open and saying what it waits on\n`
+    const dropped = (id: string) =>
+      `ki: warning: work/ex/${id}/_index.md: ki-hold is retired along with the on-hold state: remove it, the release condition living in the open change that waits\n`
+    expect(json.stderr).toContain(retired('ex.held'))
+    expect(json.stderr).toContain(dropped('ex.held'))
+    expect(json.stderr).toContain(retired('ex.napping'))
+    expect(json.stderr).not.toContain(dropped('ex.napping'))
+    expect(json.stderr).not.toContain(retired('ex.stray'))
+    expect(json.stderr).toContain(dropped('ex.stray'))
+    const views = await status(box, '--all')
+    expect(views.stdout).not.toMatch(/on hold|⏸️|ON_HOLD/)
+    expect(views.stdout).toContain('⏳ ex.napping · agent · since 2026-11-23T08:00:00Z')
   })
 
   test('warns of each unreadable package and each parent that names none, leaves its territory or closes a cycle', async () => {
@@ -295,7 +331,6 @@ describe('ki work status', () => {
     await bad('bad.state', 'bad.state', { 'ki-state': 'resting' })
     await bad('bad.since', 'bad.since', { 'ki-since': 'yesterday' })
     await bad('bad.handoff', 'bad.handoff', { 'ki-state': 'handoff' })
-    await bad('bad.hold', 'bad.hold', { 'ki-state': 'on-hold', 'ki-hold': '{reason: bored}' })
     await bad('bad.lost', 'bad.lost', { 'ki-parent': 'bad.missing' })
     await bad('bad.abroad', 'bad.abroad', { 'ki-parent': 'ex.summit' })
     await bad('bad.one', 'bad.one', { 'ki-parent': 'bad.two' })
@@ -333,7 +368,6 @@ describe('ki work status', () => {
       'work/bad/bad.bare/_index.md: has no YAML front matter',
       'work/bad/bad.folder/_index.md: ki-id bad.elsewhere must agree with its folder, bad.folder',
       'work/bad/bad.handoff/_index.md: ki-target must name a holder in handoff',
-      'work/bad/bad.hold/_index.md: ki-hold.reason must be one of paused, more-expected, snoozing while on hold',
       'work/bad/bad.id/_index.md: ki-id must be a dotted work id',
       'work/bad/bad.level/_index.md: ki-level must be one of root, territory, regular, project',
       'work/bad/bad.lost/_index.md: ki-parent bad.missing names no package in the store',
@@ -347,7 +381,7 @@ describe('ki work status', () => {
       'work/bad/bad.records/_index.md: ki-records must be a list of record ids',
       'work/bad/bad.repositories/_index.md: ki-repositories must be a list of <territory folder>/<repository> names',
       'work/bad/bad.since/_index.md: ki-since must be a UTC time',
-      'work/bad/bad.state/_index.md: ki-state must be one of with-worker, handoff-to-supervisor, with-supervisor, handoff-to-worker, handoff, on-hold, finished',
+      'work/bad/bad.state/_index.md: ki-state must be one of with-worker, handoff-to-supervisor, with-supervisor, handoff-to-worker, handoff, finished',
       'work/bad/bad.summit/strand/_index.md: ki-parent must name the parent package, bad.summit',
       'work/bad/bad.supervisor/_index.md: ki-supervisor must name a holder',
       'work/bad/bad.two/_index.md: ki-parent closes a cycle back to bad.two',

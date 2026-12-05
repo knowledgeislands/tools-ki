@@ -443,7 +443,7 @@ describe('ki work base', () => {
     await box.root.write('store/work/ex/ex.broken/10-elsewhere.change.md', change('draft', []))
     await box.root.write(
       'store/work/ex/ex.held/_index.md',
-      '---\nki-id: ex.held\nki-repositories: [ex/app]\nki-state: on-hold\n---\n'
+      '---\nki-id: ex.held\nki-repositories: [ex/app]\nki-state: with-worker\n---\n'
     )
     await box.root.write('store/work/ex/ex.held/10-held.change.md', change('draft', [`${BACKPACK}:skills/d@${base}`]))
     box.cd('..')

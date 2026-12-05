@@ -120,7 +120,7 @@ ki link KI-TOOL-KI-CLI-127 KI-TOOL-KI-CLI-124
 
 ## Read the work model
 
-`ki work status` reads the work packages of the Cairn store, `work/<territory>/<id>/` and each sub-package inside its parent, and shows those whose `ki-repositories` names the repository in five views: with you, stuck, blocked, moving and on hold. It reads only each package's `_index.md` and the names of its `*.change.md` change documents, never `work-legacy/` or a repository's `+/_WORK/`. Whose move it is comes from the package's state. `--all` lists every package, `--view routing` gives the one-line routing listing State of play reads, and `--view tree` places the packages in their work tree by `ki-parent`. `--format json` writes the versioned `ki/work-status/v2` report. The store is `--store`, `MCP_CAIRN_STORE`, or `[store] path` in the rig's `cairn/config.toml`.
+`ki work status` reads the work packages of the Cairn store, `work/<territory>/<id>/` and each sub-package inside its parent, and shows those whose `ki-repositories` names the repository in four views: with you, stuck, blocked and moving. It reads only each package's `_index.md` and the names of its `*.change.md` change documents, never `work-legacy/` or a repository's `+/_WORK/`. Whose move it is comes from the package's state. `--all` lists every package, `--view routing` gives the one-line routing listing State of play reads, and `--view tree` places the packages in their work tree by `ki-parent`. `--format json` writes the versioned `ki/work-status/v2` report. The store is `--store`, `MCP_CAIRN_STORE`, or `[store] path` in the rig's `cairn/config.toml`.
 
 ```sh
 ki work status --repo ~/kis/ki/tools-ki

@@ -7,7 +7,7 @@ import { aliasForms, apexForm, existingAlias, sameWork, summitForm } from './ali
 import { readWorkItemInventoryIfPresent, type WorkItem, workItemLane } from './items.ts'
 import { readDeclaredPlanningSource } from './planning.ts'
 import { capitalRoot } from './registry.ts'
-import { type WorkState, workStates } from './status.ts'
+import { retiredHoldNotes, retiredState, retiredStateReadAs, type WorkState, workStates } from './status.ts'
 import { directories, frontMatter, PACKAGE_ENTRY, STORE_WORK } from './store.ts'
 
 interface MarkdownFile {
@@ -110,12 +110,6 @@ export const locatePackagePath = async (roots: readonly string[], given: string)
   )
 }
 
-export interface WorkPackageHold {
-  readonly kind: 'paused' | 'snoozing'
-  readonly release: string | null
-  readonly idle: boolean
-}
-
 /**
  * What a deferred item waits for, from its Defer clause: `until` a date, as the file writes it, an ISO date alone or
  * with a UTC time; or `after` a change, by its link text, the package holding it where that is not the banner's own,
@@ -175,7 +169,6 @@ export interface WorkPackageBanner {
   readonly label: string
   readonly state: WorkState
   readonly since: string
-  readonly hold: WorkPackageHold | null
   readonly target: string | null
   readonly blocking: boolean
   /** The seat's role glyph, or null for a seat with no role yet. */
@@ -184,14 +177,14 @@ export interface WorkPackageBanner {
   readonly name: string | null
   /** The seat's actor id, as `actor:loreward`, or null for a seat with no role or no active actor in it. */
   readonly actor: string | null
-  /** Open questions, oldest first, deferred, blocked or neither; on hold, none. */
+  /** Open questions, oldest first, deferred, blocked or neither. */
   readonly queries: readonly WorkPackageItem[]
-  /** Unticked steps, oldest first, deferred, blocked or neither; on hold, none. */
+  /** Unticked steps, oldest first, deferred, blocked or neither. */
   readonly steps: readonly WorkPackageItem[]
   /** In Project work, the package's records awaiting the owner's acceptance; elsewhere 0. */
   readonly toAccept: number
   readonly parked: number
-  /** The parked questions' tags, named as `queries` names them; on hold, every open question's too. */
+  /** The parked questions' tags, named as `queries` names them. */
   readonly parkedTags: readonly string[]
   readonly changes: number
   readonly held: number
@@ -772,22 +765,6 @@ const roadmapCounts = (items: readonly WorkItem[] | null, ideas: number): WorkPa
   return { records: items.length, open: items.length - done, done, ideas }
 }
 
-const holdOf = (entry: MarkdownFile, state: WorkState): WorkPackageHold | null => {
-  if (state !== 'on-hold') return null
-  const hold: Record<string, unknown> = Object(entry.fields['ki-hold'])
-  const reason = hold['reason']
-  if (reason !== 'paused' && reason !== 'more-expected' && reason !== 'snoozing')
-    throw missing(entry.path, 'ki-hold.reason', 'must be paused, more-expected or snoozing')
-  const release = hold['release']
-  if (reason === 'paused' && (typeof release !== 'string' || !release.trim()))
-    throw missing(entry.path, 'ki-hold.release')
-  return {
-    kind: reason === 'paused' ? 'paused' : 'snoozing',
-    release: reason === 'paused' ? (release as string) : null,
-    idle: hold['set_by'] === 'worker'
-  }
-}
-
 /**
  * In Project work, how many of the records the package names in `ki-records` await the owner's acceptance; elsewhere,
  * and for a record no package repository holds, none.
@@ -816,12 +793,12 @@ export const readWorkPackageBanner = async (
 ): Promise<WorkPackageBanner> => {
   const entry = (await readMarkdown(join(folder, PACKAGE_ENTRY))) as MarkdownFile
   const id = textField(entry, 'ki-id')
-  const state = textField(entry, 'ki-state') as WorkState
+  const written = textField(entry, 'ki-state')
+  const state = (written === retiredState ? retiredStateReadAs : written) as WorkState
   if (!workStates.includes(state))
-    throw missing(entry.path, 'ki-state', `must be one of ${workStates.join(', ')}, not ${state}`)
+    throw missing(entry.path, 'ki-state', `must be one of ${workStates.join(', ')}, not ${written}`)
   const since = timeField(entry, 'ki-since')
   const target = state === 'handoff' ? textField(entry, 'ki-target') : null
-  const hold = holdOf(entry, state)
   const documents = await changeDocuments(folder)
   const items = documents.map(documentItems)
   const seated = await seat(store, entry)
@@ -831,9 +808,12 @@ export const readWorkPackageBanner = async (
   const resolvedSteps = await resolveAll(items.flatMap((document) => document.steps))
   const questions = resolvedQuestions.map((resolved) => resolved.item).sort(oldestFirst)
   const steps = resolvedSteps.map((resolved) => resolved.item).sort(oldestFirst)
-  const warnings = [...resolvedQuestions, ...resolvedSteps].flatMap((resolved) =>
-    resolved.warning === undefined ? [] : [resolved.warning]
-  )
+  const warnings = [
+    ...retiredHoldNotes(entry.fields).map((note) => `${entry.path}: ${note}`),
+    ...[...resolvedQuestions, ...resolvedSteps].flatMap((resolved) =>
+      resolved.warning === undefined ? [] : [resolved.warning]
+    )
+  ]
   const parked = items.reduce((total, document) => total + document.parked, 0)
   const repositories = packageRepositories(entry, registry)
   const records = await roadmapRecords(repositories)
@@ -844,17 +824,13 @@ export const readWorkPackageBanner = async (
     label: typeof label === 'string' && label.trim() ? label : id,
     state,
     since,
-    hold,
     target,
     blocking: state === 'handoff-to-supervisor' && entry.fields['ki-blocking'] === true,
     ...seated,
-    queries: hold ? [] : questions,
-    steps: hold ? [] : steps,
-    parked: hold ? parked + questions.length : parked,
-    parkedTags: [
-      ...items.flatMap((document) => document.parkedTags),
-      ...(hold ? questions.map((question) => question.what) : [])
-    ],
+    queries: questions,
+    steps,
+    parked,
+    parkedTags: items.flatMap((document) => document.parkedTags),
     changes: documents.length,
     held,
     meetings: await openMeetings(store, id, actorIds(entry.fields['ki-workers'])),

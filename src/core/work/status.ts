@@ -16,20 +16,18 @@ export const workStates = [
   'with-supervisor',
   'handoff-to-worker',
   'handoff',
-  'on-hold',
   'finished'
 ] as const
-export const holdReasons = ['paused', 'more-expected', 'snoozing'] as const
+/**
+ * The package-hold state the standard retired, as nothing is set aside. A package still carrying it is read in
+ * `retiredStateReadAs` with a warning, never refused, so it can move to the state its work lies in.
+ */
+export const retiredState = 'on-hold'
+export const retiredStateReadAs = 'with-worker' as const
 export type WorkLevel = (typeof workLevels)[number]
 export type WorkState = (typeof workStates)[number]
-export type WorkHoldReason = (typeof holdReasons)[number]
 /** Whether the holder holds the work as its worker or its supervisor. */
 export type WorkHolderRole = 'worker' | 'supervisor'
-
-export interface WorkHold {
-  readonly reason: WorkHoldReason
-  readonly release: string | null
-}
 
 /** One seat under `ki-workers`, each key as written or null. */
 export interface WorkSeat {
@@ -58,7 +56,6 @@ export interface WorkStatusEntry {
   /** The records it works, by full record id. */
   readonly records: readonly string[]
   readonly state: WorkState
-  readonly hold: WorkHold | null
   /** The holder the work lies with now, derived from its state and never stored. */
   readonly holder: string | null
   readonly holderRole: WorkHolderRole | null
@@ -210,21 +207,34 @@ const definition = (found: StorePackage, values: Record<string, unknown>, notes:
   }
 }
 
+/**
+ * The warnings on a package still carrying the retired hold: its `on-hold` state, read as `with-worker`, and its
+ * `ki-hold`, which is never read. The warnings mirror the work-package checker's.
+ */
+export const retiredHoldNotes = (values: Record<string, unknown>): readonly string[] => [
+  ...(values['ki-state'] === retiredState
+    ? [
+        `ki-state ${retiredState} is retired, as nothing is set aside: read as ${retiredStateReadAs}; move the package to the state its work lies in, each open change staying open and saying what it waits on`
+      ]
+    : []),
+  ...('ki-hold' in values
+    ? [
+        'ki-hold is retired along with the on-hold state: remove it, the release condition living in the open change that waits'
+      ]
+    : [])
+]
+
 /** The state fields, or the reason they cannot be read. */
 const workState = (values: Record<string, unknown>, worker: string, supervisor: string) => {
-  const state = values['ki-state']
+  const written = values['ki-state']
+  const state = written === retiredState ? retiredStateReadAs : written
   if (!workStates.includes(state as WorkState)) return `ki-state must be one of ${workStates.join(', ')}`
   const since = utc(values['ki-since'])
   if (!since) return 'ki-since must be a UTC time'
   const target = text(values['ki-target'])
   if (state === 'handoff' && target === null) return 'ki-target must name a holder in handoff'
-  const declaredHold: Record<string, unknown> = Object(values['ki-hold'])
-  const reason = declaredHold['reason']
-  if (state === 'on-hold' && !holdReasons.includes(reason as WorkHoldReason))
-    return `ki-hold.reason must be one of ${holdReasons.join(', ')} while on hold`
   return {
     state: state as WorkState,
-    hold: state === 'on-hold' ? { reason: reason as WorkHoldReason, release: text(declaredHold['release']) } : null,
     ...workHolder(state as WorkState, worker, supervisor, target),
     target: state === 'handoff' ? target : null,
     blocking: values['ki-blocking'] === true,
@@ -252,6 +262,7 @@ const packageEntry = (found: StorePackage, notes: string[]): WorkStatusEntry | s
   if (found.fields === undefined) return 'has no YAML front matter'
   const fields = found.fields
   retiredFields(fields, notes)
+  notes.push(...retiredHoldNotes(fields))
   const defined = definition(found, fields, notes)
   if (typeof defined === 'string') return defined
   const state = workState(fields, defined.worker, defined.supervisor)
@@ -353,24 +364,22 @@ export const readWorkStatus = async (request: WorkStatusRequest): Promise<WorkSt
   }
 }
 
-export const workViews = ['with-you', 'stuck', 'blocked', 'moving', 'on-hold'] as const
+export const workViews = ['with-you', 'stuck', 'blocked', 'moving'] as const
 export type WorkView = (typeof workViews)[number]
 
-/** One line of a view: the work, its holder and since, and for on hold whether a paused hold is overdue. */
+/** One line of a view: the work, its holder and since. */
 export interface WorkViewLine {
   readonly id: string
-  readonly holder: string | null
+  readonly holder: string
   readonly since: string
-  readonly overdue?: true
 }
 
 const STUCK_AFTER = 10 * 60 * 1000
-const OVERDUE_AFTER = 31 * 24 * 60 * 60 * 1000
 
 /**
- * Derives the Work Process note's five views from a report: with you holds every work whose holder is `owner`, oldest
+ * Derives the work views from a report: with you holds every work whose holder is `owner`, oldest
  * first; stuck, worker-held work whose later of since and beat is over 10 minutes old; blocked, a blocking send or a
- * handoff to another target; on hold, with a paused hold flagged after 31 days; moving, the rest.
+ * handoff to another target; moving, the rest.
  */
 export const deriveWorkViews = (
   work: readonly WorkStatusEntry[],
@@ -378,23 +387,18 @@ export const deriveWorkViews = (
 ): Readonly<Record<WorkView, readonly WorkViewLine[]>> => {
   const age = (...times: readonly (string | null)[]): number =>
     now.getTime() - Math.max(...times.filter((time): time is string => time !== null).map(Date.parse))
-  const views: Record<WorkView, WorkViewLine[]> = { 'with-you': [], stuck: [], blocked: [], moving: [], 'on-hold': [] }
+  const views: Record<WorkView, WorkViewLine[]> = { 'with-you': [], stuck: [], blocked: [], moving: [] }
   for (const entry of work) {
     if (entry.state === 'finished') continue
-    const line = { id: entry.id, holder: entry.holder, since: entry.since }
+    // Only finished work has no holder, and it is skipped above.
+    const line = { id: entry.id, holder: entry.holder as string, since: entry.since }
     const placed: WorkView[] = []
     if (entry.holder === 'owner') placed.push('with-you')
     if (entry.holderRole === 'worker' && entry.state === 'with-worker' && age(entry.since, entry.beat) > STUCK_AFTER)
       placed.push('stuck')
     if (entry.blocking || entry.state === 'handoff') placed.push('blocked')
-    if (entry.state === 'on-hold') placed.push('on-hold')
     if (!placed.length) placed.push('moving')
-    for (const view of placed)
-      views[view].push(
-        view === 'on-hold' && entry.hold?.reason === 'paused' && age(entry.since) > OVERDUE_AFTER
-          ? { ...line, overdue: true }
-          : line
-      )
+    for (const view of placed) views[view].push(line)
   }
   views['with-you'].sort((left, right) => Date.parse(left.since) - Date.parse(right.since))
   return views

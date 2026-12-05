@@ -39,15 +39,14 @@ const viewLabels: Readonly<Record<WorkView, { readonly glyph: string; readonly l
     'with-you': { glyph: '👤', label: 'with you', key: 'WITH_YOU' },
     stuck: { glyph: '⏳', label: 'stuck', key: 'STUCK' },
     blocked: { glyph: '⛔', label: 'blocked', key: 'BLOCKED' },
-    moving: { glyph: '🤖', label: 'moving', key: 'MOVING' },
-    'on-hold': { glyph: '⏸️', label: 'on hold', key: 'ON_HOLD' }
+    moving: { glyph: '🤖', label: 'moving', key: 'MOVING' }
   }
 
 const viewLine = (view: WorkView, line: WorkViewLine): TreeEntry => ({
-  label: `${viewLabels[view].glyph} ${line.id} · ${line.holder ?? 'nobody'} · since ${line.since}${line.overdue ? ' · paused over 31 days' : ''}`
+  label: `${viewLabels[view].glyph} ${line.id} · ${line.holder} · since ${line.since}`
 })
 
-/** The text forms: the five views, the routing listing State of play reads, or the packages in their work tree. */
+/** The text forms: the four views, the routing listing State of play reads, or the packages in their work tree. */
 const textViews = ['views', 'routing', 'tree'] as const
 type TextView = (typeof textViews)[number]
 
@@ -66,7 +65,7 @@ const routingLine = (entry: WorkStatusEntry): TreeEntry => {
 
 type TextForm = { readonly entries: TreeEntry[]; readonly counts: string }
 
-/** The five views, one line per work, with their counts for the summary line. */
+/** The four views, one line per work, with their counts for the summary line. */
 const viewEntries = (status: WorkStatus, now: Date): TextForm => {
   const views = deriveWorkViews(status.report.work, now)
   return {
@@ -286,7 +285,7 @@ export const createWorkCommand = (context: KiContext): Command => {
       .addOption(
         new Option(
           '--view <view>',
-          'the text form: the five views; routing, one line per unfinished work with its id, state and description; or tree, the packages beneath their parents'
+          'the text form: the four views; routing, one line per unfinished work with its id, state and description; or tree, the packages beneath their parents'
         )
           .choices(textViews)
           .default('views')
@@ -404,7 +403,7 @@ export const createWorkCommand = (context: KiContext): Command => {
       )
       .option(
         '--heading-for <line>',
-        'the line after ↪️ while the work heads for a hold or a handoff, as "draining → ⏸️ On hold"'
+        'the line after ↪️ while the work heads for a handoff, as "draining → 👤 Handoff to supervisor"'
       )
       .option(
         '--meeting <id>',

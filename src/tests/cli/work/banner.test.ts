@@ -12,9 +12,9 @@ const KRIS_DRAWING = [
   '|======================================================================================|',
   '  _[===]_       ________________________________________________________       _[===]_',
   '   |:|:|       (_)----------------------------------------------------(_)       |:|:|',
-  '   |:|:|        |                  TERRA  ·  ON HOLD                   |        |:|:|',
+  '   |:|:|        |                 TERRA  ·  ALL CLEAR                  |        |:|:|',
   '   |:|:|        |                                                      |        |:|:|',
-  '   |:|:|        |         2 waiting on you  ·  nothing running         |        |:|:|',
+  '   |:|:|        |      nothing waiting on you  ·  nothing running      |        |:|:|',
   '   |:|:|        |       Wednesday 4 November 2026  ·  01:00 GMT        |        |:|:|',
   '   |:|:|       (_)----------------------------------------------------(_)       |:|:|',
   '  _|___|________________________________________________________________________|___|_'
@@ -284,15 +284,11 @@ describe('ki work banner', () => {
   })
 
   test('draws Kris’s scroll exactly, an odd split putting the extra space on the right', async () => {
-    const box = await setup({
-      'ki-state': 'on-hold',
-      'ki-hold': '\n  reason: paused\n  release: the harness migration lands',
-      'ki-since': '2026-11-04T00:10:00Z'
-    })
+    const box = await setup({ 'ki-since': '2026-11-04T00:10:00Z' })
     await box.project.write('store/work/ex/ex.summit/sub/10-sub.change.md', change('2026-11-03T10:00:00Z', [], false))
     await box.project.write(
       'store/work/ex/ex.summit/10-alpha.change.md',
-      change('2026-11-03T22:00:00Z', ['**ONE:** first.', '**TWO (parked):** second.'])
+      change('2026-11-03T22:00:00Z', ['**ONE (parked):** first.', '**TWO (parked):** second.'])
     )
     const result = await box.run('ki work banner ex.summit --host terra', {
       now: () => Date.parse('2026-11-04T01:00:00Z')
@@ -302,16 +298,15 @@ describe('ki work banner', () => {
     expect(result.stdout.split('\n').slice(13).join('\n')).toBe(
       [
         '',
-        '### ⏸️ On hold · paused until the harness migration lands · at 00:10 GMT',
+        '### 🤖 With worker · at 00:10 GMT',
         '',
-        '⏸️ drained · 🅿️ 2 queries parked',
+        '🤖 0 do · 0 defer · 👤 0 do · 0 defer · ⛔ 0 blocked · 🅿️ 2 parked',
         '',
         '🗺️ roadmap · 3 records · 2 open · 1 done awaiting prune · 2 ideas',
         '',
         '📦 package · changes 3 · open 0 · held 2 · meetings 2',
         '',
         '- 🅿️ 2 queries in the change documents',
-        '- ⏸️ the harness migration lands, or `resume`',
         '',
         'Ward (🏛️ 🔑 ex.summit)',
         ''
@@ -686,7 +681,7 @@ describe('ki work banner', () => {
     expect(result.stdout).toContain('\n- 👤 do · BOTH · owner · at yesterday 22:00\n')
   })
 
-  test('names a step’s worker by its actor id or as worker where the roster names none, and drops steps on hold', async () => {
+  test('names a step’s worker by its actor id or as worker where the roster names none', async () => {
     const box = await setup({ 'ki-workers': '\n  - id: actor:nobody\n    role: governor' })
     await box.project.write(
       'store/work/ex/ex.summit/20-beta.change.md',
@@ -698,13 +693,6 @@ describe('ki work banner', () => {
     expect((await banner(box, 'ex.summit --short')).stdout).toContain('\n- 🤖 do · Build it · nobody · at 00:30\n')
     await box.project.write('store/work/ex/ex.summit/_index.md', entry({ 'ki-workers': undefined }))
     expect((await banner(box, 'ex.summit --short')).stdout).toContain('\n- 🤖 do · Build it · worker · at 00:30\n')
-    await box.project.write(
-      'store/work/ex/ex.summit/_index.md',
-      entry({ 'ki-state': 'on-hold', 'ki-hold': '{reason: snoozing}' })
-    )
-    const held = await banner(box, 'ex.summit --short')
-    expect(held.stdout).toContain('💤 waiting for a message · 🅿️ 5 queries parked')
-    expect(held.stdout).not.toContain('Build it')
   })
 
   test.each([
@@ -805,7 +793,7 @@ describe('ki work banner', () => {
         '--item',
         '🤖 tools fix · work/ex.tools · at 03:05',
         '--heading-for',
-        'draining → ⏸️ On hold',
+        'draining → 👤 Handoff to supervisor',
         '--meeting',
         'ex.summit.call',
         '--meeting',
@@ -836,7 +824,7 @@ describe('ki work banner', () => {
         '- 🪟 until 08:00 · stop wake',
         '- ⏳ an old queued run · run/old · at 03:00',
         '',
-        '↪️ draining → ⏸️ On hold',
+        '↪️ draining → 👤 Handoff to supervisor',
         '',
         '🤝 in ex.summit.call, other.room · with Quire, ex.tools@reviewer',
         '',
@@ -882,32 +870,26 @@ describe('ki work banner', () => {
     expect(result.stdout).toContain('\n\n- 🤖 do · x · run/x · at 01:00\n')
   })
 
-  test('heads a Snoozing hold, idle when the worker set it, with its own counts and release', async () => {
+  test('reads a retired on-hold package as With worker, warning of its state and its ki-hold, never refusing it', async () => {
     const box = await setup({
       'ki-state': 'on-hold',
       'ki-hold': '\n  reason: more-expected\n  set_by: worker',
       'ki-since': '2026-11-18T23:58:00Z'
     })
-    const idle = await banner(box, 'ex.summit --host sol')
-    expect(idle.exitCode).toBe(0)
-    expect(idle.stdout).toContain(scrollLine(`${' '.repeat(19)}SOL  ·  SNOOZING${' '.repeat(19)}`))
-    expect(idle.stdout).toContain(scrollLine(`${' '.repeat(9)}5 waiting on you  ·  nothing running${' '.repeat(9)}`))
-    expect(idle.stdout).toContain(
-      [
-        '### 💤 Snoozing (on hold) · idle · at yesterday 23:58 GMT',
-        '',
-        '💤 waiting for a message · 🅿️ 5 queries parked',
-        ''
-      ].join('\n')
+    const retired = await banner(box, 'ex.summit --host sol')
+    expect(retired.exitCode).toBe(0)
+    expect(retired.stdout).toContain(scrollLine(`${' '.repeat(19)}SOL  ·  WITH YOU${' '.repeat(19)}`))
+    expect(retired.stdout).toContain('### 🤖 With worker · at yesterday 23:58 GMT\n\n🤖 0 do · 0 defer · 👤 4 do')
+    expect(retired.stdout).not.toMatch(/On hold|Snoozing|⏸️|💤/)
+    expect(retired.stderr).toContain(
+      'ex.summit/_index.md: ki-state on-hold is retired, as nothing is set aside: read as with-worker'
     )
-    expect(idle.stdout).toContain(
-      ['- 🅿️ 5 queries in the change documents', '- 💤 a message arrives, or `resume`', '', 'Ward'].join('\n')
-    )
-    await box.project.write(
-      'store/work/ex/ex.summit/_index.md',
-      entry({ 'ki-state': 'on-hold', 'ki-hold': '{reason: snoozing, release: a message}' })
-    )
-    expect((await banner(box, 'ex.summit --short')).stdout).toMatch(/^### 💤 Snoozing \(on hold\) · at 01:00 GMT\n/)
+    expect(retired.stderr).toContain('ex.summit/_index.md: ki-hold is retired along with the on-hold state')
+    await box.project.write('store/work/ex/ex.summit/_index.md', entry({ 'ki-state': 'on-hold' }))
+    const bare = await banner(box, 'ex.summit --short')
+    expect(bare.exitCode).toBe(0)
+    expect(bare.stdout).toMatch(/^### 🤖 With worker · at 01:00 GMT\n/)
+    expect(bare.stderr).not.toContain('ki-hold is retired')
   })
 
   test('closes a Finished package with its label and no counts line', async () => {
@@ -1170,16 +1152,6 @@ describe('ki work banner', () => {
         '- 🅿️ a tangent · owner · at 01:10'
       ].join('\n')
     )
-    await box.project.write(
-      'store/work/ex/ex.summit/_index.md',
-      entry({ 'ki-state': 'on-hold', 'ki-hold': '{reason: paused, release: 4 December}' })
-    )
-    const held = await box.run(
-      ['ki', 'work', 'banner', 'ex.summit', '--short', '--item', '🅿️ a tangent · owner · at 01:10'],
-      { now }
-    )
-    expect(held.stdout).toContain('\n⏸️ drained · 🅿️ 6 queries parked\n')
-    expect(held.stdout).toContain('\n- 🅿️ 5 queries in the change documents\n- 🅿️ a tangent · owner · at 01:10\n')
   })
 
   test('counts and lists once a session line repeating a file question, step or parked query, but not a near match', async () => {
@@ -1561,12 +1533,6 @@ describe('ki work banner', () => {
     ['an unknown state', { 'ki-state': 'resting' }, 'ki-state must be one of with-worker'],
     ['an unreadable since', { 'ki-since': 'soon' }, '_index.md: ki-since is not a time: soon'],
     ['a handoff without a target', { 'ki-state': 'handoff' }, '_index.md: ki-target is missing'],
-    ['a hold without a reason', { 'ki-state': 'on-hold' }, '_index.md: ki-hold.reason must be paused'],
-    [
-      'a paused hold without a release',
-      { 'ki-state': 'on-hold', 'ki-hold': '{reason: paused}' },
-      '_index.md: ki-hold.release is missing'
-    ],
     ['a role with no role page', { 'ki-role': 'mystery' }, 'roles/mystery/_index.md: ki-glyph is missing'],
     ['repositories that are not a list', { 'ki-repositories': 'ex/principal' }, 'ki-repositories must be a list'],
     ['a repository name that is not text', { 'ki-repositories': '[7]' }, 'ki-repositories must be a list'],

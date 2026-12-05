@@ -1399,7 +1399,7 @@ and each sub-package folder of the same shape inside its parent, and show
 those whose
 .B ki-repositories
 names the repository, default the working directory's KI repository, in
-five views:
+four views:
 .B with you
 (held by
 .BR owner ,
@@ -1410,15 +1410,21 @@ oldest first),
 (marked
 .B ki-blocking
 or in
-.BR handoff ),
+.BR handoff )
+and
 .B moving
-(the rest) and
-.B on hold
-(a paused hold older than 31 days flagged). Finished work is in no view.
+(the rest). Finished work is in no view. A package still carrying the
+retired
+.B ki-state: on-hold
+is read as
+.BR with-worker ,
+and its
+.B ki-hold
+is not read, each with a warning.
 .B --all
 lists every package in the store instead.
 .B --view routing
-replaces the five views with the routing listing State of play reads to
+replaces the four views with the routing listing State of play reads to
 choose which work takes a unit of work: one line per unfinished package,
 its id, state and routing description cut to one line of at most 96
 characters, or
@@ -1454,7 +1460,6 @@ disagrees with its folder, or whose
 .BR ki-level ,
 .BR ki-state ,
 .BR ki-since ,
-.BR ki-hold ,
 .B ki-repositories
 or
 .B ki-records
@@ -1499,7 +1504,7 @@ report: the store, the repository identity, or null under
 .BR --all ,
 and one entry per listed package with its id, level, label, project,
 parent, role, description, worker, supervisor, repositories, records,
-state, hold, holder, holderRole, target, blocking, since, received, beat,
+state, holder, holderRole, target, blocking, since, received, beat,
 mark, method_read, workers, path (its
 .IR _index.md )
 and changes (its change documents), and sends the warnings to standard
@@ -1610,7 +1615,7 @@ directory, then from the store;
 with none named, it is the package whose folder holds the working
 directory. The command reads the package's
 .I _index.md
-for its state, hold and seat, the open questions and unticked steps of
+for its state and seat, the open questions and unticked steps of
 its change documents, oldest first, the open meetings it sits in, the
 seat's role glyph and actor name from the store's roster, and the
 roadmap records of each repository the package names, through the
@@ -1721,8 +1726,8 @@ names a stuck item the session lists, matched the same way, is left
 out, as stuck work counts under
 .B ⛔
 alone and never under do. The
-scroll's waiting on you counts the owner's do items listed, and on
-hold the parked ones too; running counts the run lines listed under
+scroll's waiting on you counts the owner's do items listed; running
+counts the run lines listed under
 .IR "🤖 do" .
 .B --ask
 names a query tag the session's reply shows; the asked tags lead the
