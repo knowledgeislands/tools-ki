@@ -13,7 +13,7 @@ ki-horizon: now
 ki-status: awaiting-review
 ki-blocks: []
 ki-blocked-by: []
-ki-baseline-ref: c20b5b6e
+ki-baseline-ref: 335cf2027881a0bb104ea5ec9588e3334396c419
 ki-created-at: 2026-12-05T09:30:00Z
 ki-updated-at: 2026-12-05T09:30:00Z
 ---
@@ -53,8 +53,32 @@ tools-ki only.
 
 ### Delivered
 
-Delivered on baseline `c20b5b6e`. Nothing excluded from the boundary.
+Delivered at `3a1521e5` on baseline `335cf2027881a0bb104ea5ec9588e3334396c419`, in three commits: `c20b5b6e` names the absent `.ki.toml` when a registered root has none, `a871587b` reserves the id and `3a1521e5` reports an unauditable estate repository and carries on. Nothing excluded from the boundary.
+
+### Change Summary
+
+- `src/core/territory/resolution.ts`: a registered root with no `.ki.toml` is reported as the absent declaration rather than a missing directory; `src/core/territory/absence.ts` is new.
+- `src/core/repository/selection.ts`, `src/core/repository/operations/selection.ts` and `src/core/repository/operations/audit.ts`: an estate audit keeps the members it cannot resolve and emits one `REPO-SEL-1` FAIL finding for each, after the repositories it can audit.
+- `src/commands/repo/audit.ts`, `src/commands/repo/shared/reporting/audit.ts`, `src/commands/repo/shared/reporting/index.ts` and `src/commands/territory/index.ts`: the report and the shared absence wording.
+- Tests: `src/tests/cli/repo/estate-audit.test.ts` and `src/tests/cli/repo/store-scan.test.ts`.
+- `README.md` and `docs/guides/user/repository-operations.md`.
 
 ### Verification
 
-`vitest run --coverage` at 100%; `tsc --noEmit`, `biome check`, `knip`, `syncpack format --check`, `mandoc -T lint man/ki.1` and the command-inventory test clean.
+- Recorded when the work was delivered: `vitest run --coverage` at 100%; `tsc --noEmit`, `biome check`, `knip`, `syncpack format --check`, `mandoc -T lint man/ki.1` and the command-inventory test clean. The test counts were not recorded, and this restructuring did not re-run them.
+
+### Outstanding concerns
+
+- None known. The three registry entries on sol (`apps-uk.co.techmedix.fhm`, `preview-fhm`, `apps-uk.co.techmedix`) are outside the boundary and still need fixing.
+
+### Post-change review
+
+Not recorded at delivery; this record was restructured afterwards to meet the item shape. The goal as stated, an estate audit that reports each unauditable repository and audits the rest, is what the commits implement. Regression risk is unknown beyond the tests above.
+
+### Mini recap
+
+`ki repo audit --estate` now reports a repository it cannot audit as a `REPO-SEL-1` FAIL and audits the rest. No learning proposed.
+
+## Discussion
+
+`--repo`, `--territory` and `--principals`, `conform` and `educate` still stop on such a repository, by design.

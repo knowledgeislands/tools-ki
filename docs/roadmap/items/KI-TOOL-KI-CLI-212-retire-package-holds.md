@@ -12,7 +12,7 @@ ki-horizon: now
 ki-status: awaiting-review
 ki-blocks: []
 ki-blocked-by: []
-ki-baseline-ref: 080ca4db
+ki-baseline-ref: 3a1521e52ef6ca8487c24c79c9606e2597ffab84
 ki-created-at: 2026-12-05T13:00:00Z
 ki-updated-at: 2026-12-05T13:45:00Z
 ---
@@ -61,7 +61,7 @@ ki.tools; cairn.apex 66.
 
 ### Delivered
 
-Delivered on baseline `080ca4db`. Nothing excluded from the boundary.
+Delivered at `007487d6` on baseline `3a1521e5`, in three commits: `080ca4db` reserves the id, `0db5dfb1` retires the holds and `007487d6` drops the parked count. Nothing excluded from the boundary.
 
 ### Change Summary
 
@@ -87,3 +87,7 @@ The goal holds: six states, four views, and an old hold read with a warning. Reg
 ### Mini recap
 
 `ki work` no longer sets any package aside. Proposed learning: read a retired state as the nearest live one with a warning, so a store can move off it at its own pace.
+
+## Discussion
+
+SETASIDE-NONE a (cairn.apex 66) is the decision this record carries out; the parked-count follow-up was added after the backpack's `ab4a658d1` retired it from the counts line.
