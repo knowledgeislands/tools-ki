@@ -77,6 +77,7 @@ Delivered at `007487d6` on baseline `3a1521e5`, in three commits: `080ca4db` res
 
 ### Outstanding concerns
 
+- Ferris's, from cairn.apex 66 (5 December 2026): any On hold wording left in tools-ki outside the state list and banner already dropped is still to be cleared; cairn.apex 66 closed without waiting for it.
 - The banner draws no session rest line, so `💤 waiting for a message` has no way in; a flag would be a separate record.
 - A retired on-hold package read as With worker shows as stuck after ten minutes, which nudges its move.
 
