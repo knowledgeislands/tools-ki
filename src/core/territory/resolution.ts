@@ -189,7 +189,8 @@ const unregisteredAbsence = async (
 const memberAt = async (entry: LocalRegistryEntry, kind: TerritoryMember['kind']): Promise<TerritoryMember> => {
   const target = await targetFromDirectory(
     entry.path,
-    `${entry.key}: selected root must be an existing physical directory`
+    `${entry.key}: selected root must be an existing physical directory`,
+    `${entry.key}: ${join(entry.path, REPOSITORY_DECLARATION_FILE)} is absent; run ki repo init there, or ki registry remove ${entry.key}`
   )
   return { key: entry.key, repository: entry.repository, root: target.root, kind }
 }

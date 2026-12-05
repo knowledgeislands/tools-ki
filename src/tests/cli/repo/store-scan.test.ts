@@ -263,3 +263,14 @@ test('rejects a linked registered repository root', async () => {
   expect(result.exitCode).toBe(2)
   expect(result.output).toContain('must be an existing physical directory')
 })
+
+test('names the absent declaration of a registered repository root', async () => {
+  const box = await sandbox()
+  const path = await box.project.mkdir('undeclared-root')
+  await box.state.write('ki/registry.toml', registry([{ name: 'undeclared-root', path }]))
+
+  const result = await box.run('ki repo --estate store scan')
+
+  expect(result.exitCode).toBe(2)
+  expect(result.output).toContain(`undeclared-root: ${path}/.ki.toml is absent; run ki repo init there`)
+})
