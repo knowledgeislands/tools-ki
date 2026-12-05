@@ -11,7 +11,7 @@ ki-blocks: []
 ki-blocked-by: []
 ki-baseline-ref: null
 ki-created-at: 2026-11-26T02:47:03Z
-ki-updated-at: 2026-12-04T09:06:08Z
+ki-updated-at: 2026-12-05T20:24:16Z
 ---
 
 # KI-TOOL-KI-CLI-190: Change document commands
@@ -35,18 +35,54 @@ The command model goes to Kris before any build. Its place in `ki`'s command sur
 
 ## Discussion
 
-### Open questions
+### Command model (draft for Kris's sanity check)
 
-- **KI-STEPS: the command model.** Which commands, their names and what each writes, for Kris's sanity check before implementation. Not yet drafted.
+Nothing is built. The model names five units, each with one job, so that the writing commands stay small and the reading ones stay as they are.
 
-Open question moved here from ki.tools' Tool adoptions (14) when ki.tools was regrouped for delivery on 3 December 2026; it waits on this record until the work is picked up, and it is the owner's to answer. The layout it waited on was taken as VENEER-LAYOUT a on 26 November 2026, so it waits on nothing; building waits on KI-TOOL-KI-CLI-177's step 7, which splits out `ki-work`.
+#### Reading commands, which exist today
 
-**KI-STEPS: draft the `ki work` command model?**
+All four are read-only over the Cairn store, in `src/commands/work/`.
 
-- **Context.** Kris asked on 22 November for `ki work` commands such as `step add`, `tick`, `answer`, `query raise`, `clear` and `now set`, and to see the command model before anything is built. Not yet drafted; the layout gives the work model one home, `ki-work`, which KI-TOOL-KI-CLI-177 splits out at its step 7.
-- **Query.** Draft the command model into KI-TOOL-KI-CLI-190 for your sanity check, building nothing?
-- **Options.**
-  - a) (recommended, confidence medium - drafting writes no code, but the command names may shift before KI-TOOL-KI-CLI-177 splits out `ki-work`) Yes, now.
-  - b) After KI-TOOL-KI-CLI-177 splits out `ki-work`.
+| Command | Purpose |
+| --- | --- |
+| `ki work status` | The store's work packages naming a repository, as views, routing listing or tree. |
+| `ki work base` | Whether each change document's inputs have moved since it was written. |
+| `ki work banner` | A package's closing banner, from its open points and `Now`. |
+| `ki work resolve` | Work ids and paths, with each old top id as its new one. |
 
-Benefit: medium · Cascade: contained · Confidence: medium (KI-TOOL-KI-CLI-177's `ki-work` split settles it) · Waits on: none
+None is renamed or retired. The new commands add to this set, and `status` and `banner` show their effects without change.
+
+#### Writing commands, which KI-STEPS asks for
+
+Every writing command takes `<package>` and `<change>` (the document's number), edits that one file in place, bumps its `ki-revised`, checks the result against the same parser the reading commands use, and prints the diff, or only the diff under `--dry-run`. None commits or pushes.
+
+| Unit | Commands | What each writes |
+| --- | --- | --- |
+| **Steps** | `step add`, `step tick`, `step untick` | Adds a numbered step, optionally with a Defer or Blocked clause in its exact shape. Ticks or unticks step _k_, never renumbering. |
+| **Open points** | `query raise`, `query answer`, `query clear` | `raise` writes a question with its tag, Context, Query, Options and the recommended option first with its confidence. `answer` marks one question `_Answered <letter>_`. `clear` removes an answered question, or strikes through a withdrawn one with `--withdrawn`. |
+| **Now** | `now set`, `now clear` | Rewrites the package's `## Now` in `_index.md`, at most five lines, in place. |
+| **Held** | `held set`, `held clear` | Rewrites `## Held` the same way, one line per waiting change and its release condition. |
+
+What this adds: the whole writing set above. What it renames or retires: nothing today. `held` goes beyond the commands Kris named, because the `_index.md` state is `Now` and `Held` together.
+
+Not in the set, on purpose: moving a package's `ki-state`, holder or `ki-since`, which stays a coordinator's move under `ki-coordination`; creating, tidying or removing a package; and the Gaps and Consequences sections, which carry prose.
+
+#### Boundaries and hand-offs
+
+| Unit | Reads | Writes | Whose |
+| --- | --- | --- | --- |
+| **The format** | Nothing. | Nothing. | The backpack: the change format in `ki-authoring` and the package standard in `ki-work-package`. They say what is valid. |
+| **The method** | The standards. | Nothing. | The backpack: `ki-work`, `ki-work-package` and `ki-coordination` say when a session calls a command and who may move a package. |
+| **The reader** | Packages, through `src/core/work/package.ts` and `status.ts`. | Nothing. | tools-ki: `status`, `base`, `banner`, `resolve`. |
+| **The writer** | The one file to edit, through the same parser. | That file, inside the package's own folder in the store. | tools-ki: a new module under `src/core/work/`, called only by the writing commands. |
+| **The session** | The command's diff. | The commit, `git commit -- <path>`, and the push, under `ki-git`. | The calling session, never the tool. |
+
+The hand-off runs one way: the backpack defines the shape, the writer produces it, the reader and `ki repo audit --skill ki-work-package` check it, and the session commits it. If the format changes, the writer and the reader change together in one record, and the backpack's skill does not move.
+
+#### For Kris's sanity check
+
+1. **The tool writes text and nothing else.** It never commits, never moves a package between states and never picks a holder, so a command cannot change who has the work. Say if `now set` should also bump `ki-since`.
+2. **`query answer` records the letter but does not apply the outcome.** Applying it to the outline or Steps is a judgement, so the session does that and then calls `query clear`. Say if you would rather `answer` also ticks or edits a named step.
+3. **The names are noun then verb**, as in `step add` and `query raise`, matching your list, with `held` added beside `now`. Say if you want a different set or order before anything is built.
+
+Building waits on your yes to this model and on KI-TOOL-KI-CLI-177's step 7, which splits out `ki-work`.
