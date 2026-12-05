@@ -69,6 +69,7 @@ Delivered at `007487d6` on baseline `3a1521e5`, in three commits: `080ca4db` res
 - `src/core/work/package.ts`, `src/commands/work/banner.ts`, `src/commands/work/index.ts`: no hold in the banner; retired state read as With worker.
 - Tests, `README.md`, `man/ki.1`, `docs/specs/repository-operations.md` and `CHANGELOG.md`.
 - Parked-count follow-up: `src/core/work/package.ts` and `src/commands/work/banner.ts` lose the count, its tags and its line; `README.md`, `man/ki.1`, `man/ki.commands.json`, `CHANGELOG.md` and the banner tests follow. `ki work status` and its v2 JSON never carried it.
+- Leftover sweep (cairn.apex 66, 5 December 2026): `src`, `man/ki.1`, `man/ki.commands.json`, `docs/specs`, `docs/guides` and `README.md` searched for On hold, snoozing, parked and set aside. No package On hold wording remained, so no code or manual changed. Kept: the `on-hold` tolerance and its warnings in `src/core/work/status.ts`, the `(parked)` question marker read in `src/core/work/package.ts`, and the roadmap `hold` horizon and `ki-hold`. Other hits, such as hooks set aside by `ki estate converge` and parked backpack payloads, are unrelated.
 
 ### Verification
 
@@ -77,7 +78,6 @@ Delivered at `007487d6` on baseline `3a1521e5`, in three commits: `080ca4db` res
 
 ### Outstanding concerns
 
-- Ferris's, from cairn.apex 66 (5 December 2026): any On hold wording left in tools-ki outside the state list and banner already dropped is still to be cleared; cairn.apex 66 closed without waiting for it.
 - The banner draws no session rest line, so `💤 waiting for a message` has no way in; a flag would be a separate record.
 - A retired on-hold package read as With worker shows as stuck after ten minutes, which nudges its move.
 
