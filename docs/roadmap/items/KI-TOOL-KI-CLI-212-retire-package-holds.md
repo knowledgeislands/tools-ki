@@ -30,7 +30,8 @@ SETASIDE-NONE a, decided on 5 December 2026 and recorded in the Cairn store as c
 ## Boundary
 
 - **In:** the state list, the status entry and views, the banner's headings, counts, release line and scroll, the help text, the README, the manual, the specification and the changelog; reading an old `on-hold` or `ki-hold` with a warning.
-- **Out:** the roadmap records' own `ki-hold` mapping, which is a different thing; the Observatory; the parked-question count, which the standard does not mention either way.
+- **Out:** the roadmap records' own `ki-hold` mapping, which is a different thing; the Observatory; session rest (💤), which is the session's own state and no package carries it.
+- **Follow-up in scope:** the parked count, which the backpack retired from the counts line in `ab4a658d1`: dropped from the banner's counts line and items, the help text, the README, the manual and the command inventory; an old `(parked)` question or `🅿️` item is read, never counted or shown.
 
 ## Pull
 
@@ -67,6 +68,7 @@ Delivered on baseline `080ca4db`. Nothing excluded from the boundary.
 - `src/core/work/status.ts`: `on-hold` leaves the states; `retiredHoldNotes` warns; the hold entry field and the on-hold view are gone.
 - `src/core/work/package.ts`, `src/commands/work/banner.ts`, `src/commands/work/index.ts`: no hold in the banner; retired state read as With worker.
 - Tests, `README.md`, `man/ki.1`, `docs/specs/repository-operations.md` and `CHANGELOG.md`.
+- Parked-count follow-up: `src/core/work/package.ts` and `src/commands/work/banner.ts` lose the count, its tags and its line; `README.md`, `man/ki.1`, `man/ki.commands.json`, `CHANGELOG.md` and the banner tests follow. `ki work status` and its v2 JSON never carried it.
 
 ### Verification
 

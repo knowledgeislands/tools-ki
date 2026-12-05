@@ -1638,8 +1638,8 @@ The counts line gives the agents' do and defer under one
 .B 🤖
 and the owner's under one
 .BR 👤 ,
-then blocked and parked, every count written even when 0, as
-.IR "🤖 1 do · 2 defer · 👤 3 do · 1 defer · ⛔ 0 blocked · 🅿️ 0 parked" ;
+then blocked, every count written even when 0, as
+.IR "🤖 1 do · 2 defer · 👤 3 do · 1 defer · ⛔ 0 blocked" ;
 in Project work,
 .I "· 📥 <n> to accept"
 follows, counting the records
@@ -1714,8 +1714,8 @@ item after the files' blocked items. A passed line, these or an
 .B --item
 under a pile, whose
 .I <what>
-names one of the package's open questions, unticked steps or parked
-queries, a question by its tag and a step by its bold lead or
+names one of the package's open questions or unticked steps, a
+question by its tag and a step by its bold lead or
 .IR "<change> step <n>" ,
 compared exactly after trimming whitespace and ignoring case, repeats
 that item: it is left out, and the file's line is listed and counted
@@ -1733,7 +1733,7 @@ counts the run lines listed under
 names a query tag the session's reply shows; the asked tags lead the
 owner's do items in the order given, under the same cap, the oldest
 open questions filling any place left; a stale tag, one naming no open
-question or a parked, deferred or blocked one, is skipped with one
+question or a deferred or blocked one, is skipped with one
 warning naming the tag and why, so the banner never fails over it. The retired
 .BR --running ,
 .B --queued

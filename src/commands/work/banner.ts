@@ -16,20 +16,18 @@ const SEPARATOR = '  ·  '
 
 /**
  * The counts line's and the items' fixed words, as the ki-coordination standard writes them: the robot's and the
- * owner's do and defer under their one glyph each, then blocked, parked and, in Project work, records to accept.
+ * owner's do and defer under their one glyph each, then blocked and, in Project work, records to accept.
  */
 const WORDS = {
   join: ' · ',
   robot: '🤖',
   owner: '👤',
   blocked: '⛔',
-  parked: '🅿️',
   accept: '📥',
   do: 'do',
   defer: 'defer',
   ownerHolder: 'owner',
   blockedView: 'blocked',
-  parkedView: 'parked',
   acceptView: 'to accept',
   at: 'at',
   until: 'until',
@@ -217,7 +215,6 @@ const countsLine = (banner: WorkPackageBanner, listing: Listing): string | undef
     `${WORDS.owner} ${count('👤 do')} ${WORDS.do}`,
     `${count('👤 defer')} ${WORDS.defer}`,
     `${WORDS.blocked} ${count('⛔')} ${WORDS.blockedView}`,
-    `${WORDS.parked} ${listing.parked} ${WORDS.parkedView}`,
     ...(banner.toAccept > 0 ? [`${WORDS.accept} ${banner.toAccept} ${WORDS.acceptView}`] : [])
   ].join(WORDS.join)
 }
@@ -271,8 +268,8 @@ const fileItem = (glyph: string, item: WorkPackageItem, options: BannerOptions):
       )
     : [`${glyph} ${WORDS.defer}`, item.what, item.holder, releaseText(item.release, options)].join(WORDS.join)
 
-/** The standard's item order, the counts line's: each glyph's do, then its defer, then blocked and parked. */
-const ITEM_GROUPS = ['🤖 do', '🤖 defer', '👤 do', '👤 defer', '⛔', '🅿️'] as const
+/** The standard's item order, the counts line's: each glyph's do, then its defer, then blocked. */
+const ITEM_GROUPS = ['🤖 do', '🤖 defer', '👤 do', '👤 defer', '⛔'] as const
 type ItemGroup = (typeof ITEM_GROUPS)[number]
 
 /** The group a given item joins: `<glyph> defer` by its lead, any other item under a do glyph as do, or none. */
@@ -310,12 +307,10 @@ interface Entry {
 
 /**
  * Every line the banner lists under each group before any cap, the session's and the files' alike, so that each count
- * counts exactly what its pile lists, and the parked count beside the parked lines.
+ * counts exactly what its pile lists.
  */
 interface Listing {
   readonly lines: Readonly<Record<ItemGroup, readonly Entry[]>>
-  /** The files' parked queries and the session's own parked items. */
-  readonly parked: number
 }
 
 /** One pile's lines, strictly capped at three, then one rest line counting every other and naming their holders. */
@@ -338,7 +333,7 @@ const askedFirst = (
 }
 
 /**
- * Why an asked tag is stale, naming no open question or a parked, deferred or blocked one; undefined when it is open
+ * Why an asked tag is stale, naming no open question or a deferred or blocked one; undefined when it is open
  * with the owner to do.
  */
 const staleReason = (banner: WorkPackageBanner, tag: string): string | undefined => {
@@ -346,9 +341,7 @@ const staleReason = (banner: WorkPackageBanner, tag: string): string | undefined
   if (questions.some((question) => question.release === null && question.blocked === null)) return undefined
   if (questions.some(isBlocked)) return `its question in ${banner.id} is blocked`
   if (questions.length) return `its question in ${banner.id} is deferred`
-  return banner.parkedTags.includes(tag)
-    ? `its question in ${banner.id} is parked`
-    : `no open question in ${banner.id} has that tag`
+  return `no open question in ${banner.id} has that tag`
 }
 
 /**
@@ -363,18 +356,14 @@ export const staleAsks = (banner: WorkPackageBanner, asks: readonly string[]): r
 
 /**
  * The banner's listing: in each pile the session's own lines first, then the files', the owner's do led by the asked
- * questions. A session line whose what names one of the package's open questions, steps or parked queries repeats
+ * questions. A session line whose what names one of the package's open questions or steps repeats
  * that item, so it is left out, and the file item's line stands for both. A session do line whose what names a stuck
  * item the session lists is left out too, as stuck work counts under `⛔` and never under do.
  */
 const listingOf = (banner: WorkPackageBanner, options: BannerOptions): Listing => {
   const pile = piles(banner)
   const { asked, others } = askedFirst(pile.ownerDo, options.asks)
-  const named = new Set(
-    [...[...banner.queries, ...banner.steps].map((item) => item.what), ...banner.parkedTags]
-      .map(matchKey)
-      .filter(Boolean)
-  )
+  const named = new Set([...banner.queries, ...banner.steps].map((item) => matchKey(item.what)).filter(Boolean))
   const session = (lines: readonly string[]): readonly Entry[] =>
     lines
       .filter((line) => !named.has(matchKey(sessionWhat(line))))
@@ -387,7 +376,6 @@ const listingOf = (banner: WorkPackageBanner, options: BannerOptions): Listing =
     options.deferred
       .map((item) => `${glyph} ${WORDS.defer}${WORDS.join}${item}`)
       .filter((item) => (sessionHolder(item) === WORDS.ownerHolder) === owner)
-  const parked = session(given('🅿️'))
   const stuck = session([...options.stuck.map((item) => `${WORDS.blocked} ${item}`), ...given('⛔')])
   const stuckWhats = new Set(stuck.map((entry) => matchKey(sessionWhat(entry.line))).filter(Boolean))
   const moving = (entries: readonly Entry[]): readonly Entry[] =>
@@ -404,25 +392,19 @@ const listingOf = (banner: WorkPackageBanner, options: BannerOptions): Listing =
         ...session([...deferred(WORDS.owner, true), ...given('👤 defer')]),
         ...files(WORDS.owner, pile.ownerDefer)
       ],
-      '⛔': [...pile.blocked.map((item) => ({ line: blockedItem(item, options), holder: item.holder })), ...stuck],
-      '🅿️': [
-        ...(banner.parked
-          ? [{ line: `🅿️ ${plural(banner.parked, 'query', 'queries')} in the change documents`, holder: '' }]
-          : []),
-        ...parked
-      ]
-    },
-    parked: banner.parked + parked.length
+      '⛔': [...pile.blocked.map((item) => ({ line: blockedItem(item, options), holder: item.holder })), ...stuck]
+    }
   }
 }
 
 const itemLines = (listing: Listing, options: BannerOptions): readonly string[] => {
   const groups = ITEM_GROUPS.flatMap((group) => {
     const entries = listing.lines[group]
-    if (group === '⛔' || group === '🅿️') return entries.map((entry) => entry.line)
+    if (group === '⛔') return entries.map((entry) => entry.line)
     return capped(group.startsWith(WORDS.robot) ? WORDS.robot : WORDS.owner, entries)
   })
-  const rest = options.items.filter((item) => groupOf(item) === undefined)
+  // A retired parked item (🅿️) is neither counted nor shown.
+  const rest = options.items.filter((item) => groupOf(item) === undefined && !item.startsWith('🅿'))
   return [...groups, ...rest].map((item) => `- ${item}`)
 }
 

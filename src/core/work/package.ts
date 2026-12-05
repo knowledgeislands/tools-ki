@@ -183,9 +183,6 @@ export interface WorkPackageBanner {
   readonly steps: readonly WorkPackageItem[]
   /** In Project work, the package's records awaiting the owner's acceptance; elsewhere 0. */
   readonly toAccept: number
-  readonly parked: number
-  /** The parked questions' tags, named as `queries` names them. */
-  readonly parkedTags: readonly string[]
   readonly changes: number
   readonly held: number
   readonly meetings: number
@@ -217,6 +214,7 @@ const QUESTION_HEADING = /^####\s+(.*?)\s*$/
 const HEADING_TAG = /^(?:\d+(?:\.\d+)*[a-z]?\.?\s+)?([A-Z][A-Z0-9]+(?:-[A-Z0-9]+)+|[A-Z][A-Z0-9]{2,})(?::|\s+[-–—])\s/
 /** A line recording a heading question's answer as its bold lead: `**Done …**`, `**Taken …**`, `**Agreed.**` and the like. */
 const ANSWERED = /^(?:[-*]\s+)?\*\*(?:Done|Taken|Answered|Agreed|Settled)\b/
+/** The retired `(parked)` marker: such a question is still read, never counted or shown (SETASIDE-NONE a). */
 const PARKED = /\(parked\)/i
 /** The lead words that say a numbered question is settled, kept only as its record: `**Done, 18 November:**`, `**Closed**`. */
 const SETTLED_LEAD =
@@ -394,7 +392,7 @@ interface AskedQuestion {
   readonly item: string
 }
 
-/** Questions asked as headings, each with the lines under it: answered by a `Done`-style lead, parked in its heading. */
+/** Questions asked as headings, each with the lines under it: answered by a `Done`-style lead, retired as parked in its heading. */
 const headedQuestions = (lines: readonly string[]): readonly AskedQuestion[] => {
   const found: { heading: string; lines: string[] }[] = []
   for (const line of lines) {
@@ -412,7 +410,7 @@ const headedQuestions = (lines: readonly string[]): readonly AskedQuestion[] => 
   }))
 }
 
-/** The older numbered questions: answered when struck through or settled (`settledItem`), parked when the item says `(parked)`. */
+/** The older numbered questions: answered when struck through or settled (`settledItem`), retired as parked when the item says `(parked)`. */
 const numberedQuestions = (lines: readonly string[]): readonly AskedQuestion[] =>
   numberedItems(lines).map((item) => ({
     number: item.number,
@@ -438,8 +436,6 @@ interface OpenItem {
 interface DocumentItems {
   readonly questions: readonly OpenItem[]
   readonly steps: readonly OpenItem[]
-  readonly parked: number
-  readonly parkedTags: readonly string[]
 }
 
 /** A step's short name: its bold lead, without the punctuation closing it. */
@@ -447,7 +443,7 @@ const STEP_LEAD = /^\[ \] \*\*(.+?)[\s:,.;]*\*\*/
 
 /**
  * The open items of a change document: the questions of its `### <n>.1 Questions` under `## <n>. Open`, answered,
- * parked or open, and the unticked steps of its `## <n>. Steps`. Each question is asked in the one form, a
+ * retired as parked or open, and the unticked steps of its `## <n>. Steps`. Each question is asked in the one form, a
  * `#### TAG: title` heading (QUESTIONS-FORM a), or, until every package converts, as a numbered item. A question is
  * the owner's and a step the worker's, to do now, unless a Defer or a Blocked clause ends it.
  */
@@ -455,24 +451,22 @@ const documentItems = (file: MarkdownFile): DocumentItems => {
   const open = section(file.body, /^## \d+\. Open\b/, 2)
   const lines = section(open.join('\n'), /^### \d+\.1 Questions\b/, 3)
   const headed = headedQuestions(lines)
-  const live = (headed.length ? headed : numberedQuestions(lines)).filter((question) => !question.answered)
+  const live = (headed.length ? headed : numberedQuestions(lines)).filter(
+    (question) => !question.answered && !question.parked
+  )
   const change = basename(file.path, '.change.md')
   const steps = numberedItems(section(file.body, /^## \d+\. Steps\b/, 2)).filter((item) =>
     item.first.startsWith('[ ] ')
   )
   const what = (question: (typeof live)[number]): string => question.tag ?? `${change} question ${question.number}`
   return {
-    parked: live.filter((question) => question.parked).length,
-    parkedTags: live.filter((question) => question.parked).map(what),
-    questions: live
-      .filter((question) => !question.parked)
-      .map((question) => ({
-        what: what(question),
-        revised: timeField(file, 'ki-revised'),
-        holder: 'owner',
-        ...clauses(question.item),
-        file
-      })),
+    questions: live.map((question) => ({
+      what: what(question),
+      revised: timeField(file, 'ki-revised'),
+      holder: 'owner',
+      ...clauses(question.item),
+      file
+    })),
     steps: steps.map((step) => ({
       what: STEP_LEAD.exec(step.first)?.[1] ?? `${change} step ${step.number}`,
       revised: timeField(file, 'ki-revised'),
@@ -814,7 +808,6 @@ export const readWorkPackageBanner = async (
       resolved.warning === undefined ? [] : [resolved.warning]
     )
   ]
-  const parked = items.reduce((total, document) => total + document.parked, 0)
   const repositories = packageRepositories(entry, registry)
   const records = await roadmapRecords(repositories)
   const held = section(entry.body, /^## Held\s*$/, 2).filter((line) => line.startsWith('- ')).length
@@ -829,8 +822,6 @@ export const readWorkPackageBanner = async (
     ...seated,
     queries: questions,
     steps,
-    parked,
-    parkedTags: items.flatMap((document) => document.parkedTags),
     changes: documents.length,
     held,
     meetings: await openMeetings(store, id, actorIds(entry.fields['ki-workers'])),

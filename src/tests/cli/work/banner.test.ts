@@ -220,7 +220,7 @@ const expectOneClauseWarning = (stderr: string, fileAndItem: string, reason: str
 
 /**
  * The counts line that the listed items add up to: each item under its pile, a rest line's number standing for the
- * items it hides, and the parked line's number for the parked queries in the change documents.
+ * items it hides.
  */
 const tally = (stdout: string): string => {
   const counts = new Map<string, number>()
@@ -230,10 +230,8 @@ const tally = (stdout: string): string => {
   let pile = '🤖 do'
   for (const item of stdout.split('\n').flatMap((line) => (line.startsWith('- ') ? [line.slice(2)] : []))) {
     const hidden = /^(?:🤖|👤) (\d+) more in the change documents/u.exec(item)
-    const parked = /^🅿️ (\d+) quer(?:y|ies) in the change documents$/u.exec(item)
     if (hidden) add(pile, Number(hidden[1]))
-    else if (parked) add('🅿️', Number(parked[1]))
-    else if (/^(?:⛔|🅿️)/u.test(item)) add(item.startsWith('⛔') ? '⛔' : '🅿️', 1)
+    else if (item.startsWith('⛔')) add('⛔', 1)
     else if (/^(?:🤖|👤)/u.test(item)) {
       const glyph = item.startsWith('🤖') ? '🤖' : '👤'
       pile = `${glyph} ${item.startsWith(`${glyph} defer `) ? 'defer' : 'do'}`
@@ -241,7 +239,7 @@ const tally = (stdout: string): string => {
     }
   }
   const count = (key: string): number => counts.get(key) ?? 0
-  return `🤖 ${count('🤖 do')} do · ${count('🤖 defer')} defer · 👤 ${count('👤 do')} do · ${count('👤 defer')} defer · ⛔ ${count('⛔')} blocked · 🅿️ ${count('🅿️')} parked`
+  return `🤖 ${count('🤖 do')} do · ${count('🤖 defer')} defer · 👤 ${count('👤 do')} do · ${count('👤 defer')} defer · ⛔ ${count('⛔')} blocked`
 }
 
 const banner = (box: Sandbox, arguments_: string) => box.run(`ki work banner ${arguments_}`.trim(), { now })
@@ -265,7 +263,7 @@ describe('ki work banner', () => {
         '',
         '### 🤖 With worker · at 01:00 GMT',
         '',
-        '🤖 0 do · 0 defer · 👤 4 do · 0 defer · ⛔ 0 blocked · 🅿️ 1 parked',
+        '🤖 0 do · 0 defer · 👤 4 do · 0 defer · ⛔ 0 blocked',
         '',
         '🗺️ roadmap · 3 records · 2 open · 1 done awaiting prune · 2 ideas',
         '',
@@ -275,7 +273,6 @@ describe('ki work banner', () => {
         '- 👤 do · ALPHA-ONE · owner · at yesterday 22:00',
         '- 👤 do · MENTION-TAG · owner · at yesterday 22:00',
         '- 👤 1 more in the change documents · owner',
-        '- 🅿️ 1 query in the change documents',
         '',
         'Ward (🏛️ 🔑 ex.summit)',
         ''
@@ -300,13 +297,11 @@ describe('ki work banner', () => {
         '',
         '### 🤖 With worker · at 00:10 GMT',
         '',
-        '🤖 0 do · 0 defer · 👤 0 do · 0 defer · ⛔ 0 blocked · 🅿️ 2 parked',
+        '🤖 0 do · 0 defer · 👤 0 do · 0 defer · ⛔ 0 blocked',
         '',
         '🗺️ roadmap · 3 records · 2 open · 1 done awaiting prune · 2 ideas',
         '',
         '📦 package · changes 3 · open 0 · held 2 · meetings 2',
-        '',
-        '- 🅿️ 2 queries in the change documents',
         '',
         'Ward (🏛️ 🔑 ex.summit)',
         ''
@@ -325,13 +320,12 @@ describe('ki work banner', () => {
       [
         '### 🤖 With worker · at 01:00 GMT',
         '',
-        '🤖 0 do · 0 defer · 👤 4 do · 0 defer · ⛔ 0 blocked · 🅿️ 1 parked',
+        '🤖 0 do · 0 defer · 👤 4 do · 0 defer · ⛔ 0 blocked',
         '',
         '- 👤 do · SUB-Q · owner · at Tuesday 17 November 10:00',
         '- 👤 do · ALPHA-ONE · owner · at yesterday 22:00',
         '- 👤 do · MENTION-TAG · owner · at yesterday 22:00',
         '- 👤 1 more in the change documents · owner',
-        '- 🅿️ 1 query in the change documents',
         '',
         'Ward (🏛️ 🔑 ex.summit)',
         ''
@@ -387,13 +381,12 @@ describe('ki work banner', () => {
     expect(result.exitCode).toBe(0)
     expect(result.stdout).toContain(
       [
-        '🤖 0 do · 0 defer · 👤 7 do · 0 defer · ⛔ 0 blocked · 🅿️ 2 parked',
+        '🤖 0 do · 0 defer · 👤 7 do · 0 defer · ⛔ 0 blocked',
         '',
         '- 👤 do · SUB-Q · owner · at Tuesday 17 November 10:00',
         '- 👤 do · ALPHA-ONE · owner · at yesterday 22:00',
         '- 👤 do · MENTION-TAG · owner · at yesterday 22:00',
-        '- 👤 4 more in the change documents · owner',
-        '- 🅿️ 2 queries in the change documents'
+        '- 👤 4 more in the change documents · owner'
       ].join('\n')
     )
   })
@@ -414,13 +407,12 @@ describe('ki work banner', () => {
     expect(result.exitCode).toBe(0)
     expect(result.stdout).toContain(
       [
-        '🤖 0 do · 0 defer · 👤 5 do · 0 defer · ⛔ 0 blocked · 🅿️ 1 parked',
+        '🤖 0 do · 0 defer · 👤 5 do · 0 defer · ⛔ 0 blocked',
         '',
         '- 👤 do · SUB-Q · owner · at Tuesday 17 November 10:00',
         '- 👤 do · ALPHA-ONE · owner · at yesterday 22:00',
         '- 👤 do · MENTION-TAG · owner · at yesterday 22:00',
-        '- 👤 2 more in the change documents · owner',
-        '- 🅿️ 1 query in the change documents'
+        '- 👤 2 more in the change documents · owner'
       ].join('\n')
     )
   })
@@ -498,7 +490,7 @@ describe('ki work banner', () => {
       [
         '### 🤖 With worker · at 01:00 GMT',
         '',
-        '🤖 3 do · 5 defer · 👤 6 do · 3 defer · ⛔ 0 blocked · 🅿️ 1 parked',
+        '🤖 3 do · 5 defer · 👤 6 do · 3 defer · ⛔ 0 blocked',
         '',
         '🗺️ roadmap · 3 records · 2 open · 1 done awaiting prune · 2 ideas',
         '',
@@ -518,7 +510,6 @@ describe('ki work banner', () => {
         '- 👤 defer · CAPITAL-INOUT · owner · until 4 December',
         '- 👤 defer · LATER-HEAD · owner · after ex.summit+sub Sub (10)',
         '- 👤 defer · Ask Kris · owner · after cairn.summit Repository shapes (11) step 4',
-        '- 🅿️ 1 query in the change documents',
         '',
         'Ward (🏛️ 🔑 ex.summit)',
         ''
@@ -576,7 +567,7 @@ describe('ki work banner', () => {
       [
         '### 🤖 With worker · at 01:00 GMT',
         '',
-        '🤖 1 do · 0 defer · 👤 4 do · 0 defer · ⛔ 5 blocked · 🅿️ 1 parked',
+        '🤖 1 do · 0 defer · 👤 4 do · 0 defer · ⛔ 5 blocked',
         '',
         '🗺️ roadmap · 3 records · 2 open · 1 done awaiting prune · 2 ideas',
         '',
@@ -592,7 +583,6 @@ describe('ki work banner', () => {
         '- ⛔ Wait for rumdl · Gilder · at 18 November 16:30',
         '- ⛔ Ship it · run/review · at 02:15',
         '- ⛔ work-model stuck · run/work-model · at 03:20',
-        '- 🅿️ 1 query in the change documents',
         '',
         'Ward (🏛️ 🔑 ex.summit)',
         ''
@@ -657,7 +647,7 @@ describe('ki work banner', () => {
       const result = await banner(box, 'ex.summit --short')
       expect(result.exitCode).toBe(0)
       expectOneClauseWarning(result.stderr, '20-beta.change.md: Build it', message)
-      expect(result.stdout).toContain('\n🤖 1 do · 0 defer · 👤 4 do · 0 defer · ⛔ 0 blocked · 🅿️ 1 parked\n')
+      expect(result.stdout).toContain('\n🤖 1 do · 0 defer · 👤 4 do · 0 defer · ⛔ 0 blocked\n')
       expect(result.stdout).toContain('\n- 🤖 do · Build it · Ward · at 00:30\n')
     }
   )
@@ -677,7 +667,7 @@ describe('ki work banner', () => {
       '10-alpha.change.md: BOTH',
       'Blocked stands beside a Defer clause; an item carries one or the other, never both'
     )
-    expect(result.stdout).toContain('\n🤖 0 do · 0 defer · 👤 2 do · 0 defer · ⛔ 0 blocked · 🅿️ 0 parked\n')
+    expect(result.stdout).toContain('\n🤖 0 do · 0 defer · 👤 2 do · 0 defer · ⛔ 0 blocked\n')
     expect(result.stdout).toContain('\n- 👤 do · BOTH · owner · at yesterday 22:00\n')
   })
 
@@ -722,7 +712,7 @@ describe('ki work banner', () => {
       const result = await banner(box, 'ex.summit --short')
       expect(result.exitCode).toBe(0)
       expectOneClauseWarning(result.stderr, '20-beta.change.md: Build it', message)
-      expect(result.stdout).toContain('\n🤖 1 do · 0 defer · 👤 4 do · 0 defer · ⛔ 0 blocked · 🅿️ 1 parked\n')
+      expect(result.stdout).toContain('\n🤖 1 do · 0 defer · 👤 4 do · 0 defer · ⛔ 0 blocked\n')
       expect(result.stdout).toContain('\n- 🤖 do · Build it · Ward · at 00:30\n')
     }
   )
@@ -737,7 +727,7 @@ describe('ki work banner', () => {
       'principal/docs/roadmap/items/EX-005-other.md',
       record(5, ['ki-horizon: now', 'ki-status: awaiting-review'])
     )
-    const counts = '🤖 0 do · 0 defer · 👤 4 do · 0 defer · ⛔ 0 blocked · 🅿️ 1 parked'
+    const counts = '🤖 0 do · 0 defer · 👤 4 do · 0 defer · ⛔ 0 blocked'
     expect((await banner(box, 'ex.summit --short')).stdout).toContain(`\n${counts} · 📥 1 to accept\n`)
     await box.project.write('store/work/ex/ex.summit/_index.md', entry({ 'ki-records': '\n  - EX-004' }))
     expect((await banner(box, 'ex.summit --short')).stdout).toContain(`\n${counts}\n`)
@@ -806,7 +796,7 @@ describe('ki work banner', () => {
       [
         '### 🤖 With worker · at 01:00 GMT',
         '',
-        '🤖 2 do · 1 defer · 👤 5 do · 2 defer · ⛔ 2 blocked · 🅿️ 2 parked',
+        '🤖 2 do · 1 defer · 👤 5 do · 2 defer · ⛔ 2 blocked',
         '',
         '- 🤖 do · review · run/review · at 03:30',
         '- 🤖 tools fix · work/ex.tools · at 03:05',
@@ -819,8 +809,6 @@ describe('ki work banner', () => {
         '- 👤 defer · SOONER · owner · until 3 December',
         '- ⛔ work-model stuck · run/work-model · at 03:25',
         '- ⛔ package commit · repo/ki-cairn-store · at 02:40',
-        '- 🅿️ 1 query in the change documents',
-        '- 🅿️ a tangent · owner · at 01:10',
         '- 🪟 until 08:00 · stop wake',
         '- ⏳ an old queued run · run/old · at 03:00',
         '',
@@ -866,7 +854,7 @@ describe('ki work banner', () => {
     expect(lines[6]).toBe(scrollLine(`${' '.repeat(left)}${host}${' '.repeat(54 - host.length - left)}`))
     expect(lines[8]).toContain('nothing waiting on you  ·  1 running')
     expect(lines[14]).toBe(heading)
-    expect(lines[16]).toBe('🤖 1 do · 0 defer · 👤 0 do · 0 defer · ⛔ 0 blocked · 🅿️ 0 parked')
+    expect(lines[16]).toBe('🤖 1 do · 0 defer · 👤 0 do · 0 defer · ⛔ 0 blocked')
     expect(result.stdout).toContain('\n\n- 🤖 do · x · run/x · at 01:00\n')
   })
 
@@ -1076,7 +1064,7 @@ describe('ki work banner', () => {
     expect(result.exitCode).toBe(0)
     expect(result.stdout).toContain(
       [
-        '🤖 5 do · 0 defer · 👤 4 do · 0 defer · ⛔ 0 blocked · 🅿️ 1 parked',
+        '🤖 5 do · 0 defer · 👤 4 do · 0 defer · ⛔ 0 blocked',
         '',
         '- 🤖 do · a · run/a · at 03:00',
         '- 🤖 do · b · run/b · at 03:01',
@@ -1102,7 +1090,7 @@ describe('ki work banner', () => {
       ],
       { now }
     )
-    expect(bare.stdout).toContain('\n🤖 6 do · 0 defer · 👤 4 do · 0 defer · ⛔ 0 blocked · 🅿️ 1 parked\n')
+    expect(bare.stdout).toContain('\n🤖 6 do · 0 defer · 👤 4 do · 0 defer · ⛔ 0 blocked\n')
     expect(bare.stdout).toContain('\n- 🤖 3 more in the change documents\n')
   })
 
@@ -1135,7 +1123,7 @@ describe('ki work banner', () => {
     )
     expect(result.exitCode).toBe(0)
     expect(result.stdout).toContain(scrollLine(`${' '.repeat(12)}5 waiting on you  ·  2 running${' '.repeat(12)}`))
-    expect(result.stdout).toContain('\n🤖 2 do · 1 defer · 👤 5 do · 1 defer · ⛔ 1 blocked · 🅿️ 2 parked\n')
+    expect(result.stdout).toContain('\n🤖 2 do · 1 defer · 👤 5 do · 1 defer · ⛔ 1 blocked\n')
     expect(result.stdout).toContain(`\n${tally(result.stdout)}\n`)
     expect(result.stdout).toContain(
       [
@@ -1147,14 +1135,12 @@ describe('ki work banner', () => {
         '- 👤 do · ALPHA-ONE · owner · at yesterday 22:00',
         '- 👤 2 more in the change documents · owner',
         '- 👤 defer · LATER · owner · after Beta (20)',
-        '- ⛔ old-run stuck · run/old-run · at 03:25',
-        '- 🅿️ 1 query in the change documents',
-        '- 🅿️ a tangent · owner · at 01:10'
+        '- ⛔ old-run stuck · run/old-run · at 03:25'
       ].join('\n')
     )
   })
 
-  test('counts and lists once a session line repeating a file question, step or parked query, but not a near match', async () => {
+  test('counts and lists once a session line repeating a file question or step, but not a near match', async () => {
     const box = await setup()
     await box.project.write(
       'store/work/ex/ex.summit/30-gamma.change.md',
@@ -1209,7 +1195,7 @@ describe('ki work banner', () => {
     expect(result.stdout).toContain(scrollLine(`${' '.repeat(12)}5 waiting on you  ·  1 running${' '.repeat(12)}`))
     expect(result.stdout).toContain(
       [
-        '🤖 3 do · 0 defer · 👤 5 do · 1 defer · ⛔ 2 blocked · 🅿️ 1 parked',
+        '🤖 3 do · 0 defer · 👤 5 do · 1 defer · ⛔ 2 blocked',
         '',
         '🗺️ roadmap · 3 records · 2 open · 1 done awaiting prune · 2 ideas',
         '',
@@ -1225,7 +1211,6 @@ describe('ki work banner', () => {
         '- 👤 defer · ALPHA · owner · until 4 December',
         '- ⛔ Wait for rumdl · Gilder · at 18 November 16:30',
         '- ⛔ Wait for rumdl 0.3.6 stuck · Gilder · at 03:11',
-        '- 🅿️ 1 query in the change documents',
         ''
       ].join('\n')
     )
@@ -1321,7 +1306,7 @@ describe('ki work banner', () => {
       [
         '### 🤖 With worker · at 23:41 BST',
         '',
-        '🤖 7 do · 1 defer · 👤 1 do · 1 defer · ⛔ 1 blocked · 🅿️ 0 parked',
+        '🤖 7 do · 1 defer · 👤 1 do · 1 defer · ⛔ 1 blocked',
         '',
         '🗺️ roadmap · 5 records · 4 open · 1 done awaiting prune · 1 idea',
         '',
@@ -1343,7 +1328,7 @@ describe('ki work banner', () => {
     const stuck = await worked(['--stuck', 'Work-Model stuck · run/work-model · at 23:30'])
     expect(stuck.stdout).toContain(
       [
-        '🤖 6 do · 1 defer · 👤 1 do · 1 defer · ⛔ 2 blocked · 🅿️ 0 parked',
+        '🤖 6 do · 1 defer · 👤 1 do · 1 defer · ⛔ 2 blocked',
         '',
         '🗺️ roadmap · 5 records · 4 open · 1 done awaiting prune · 1 idea',
         '',
@@ -1368,7 +1353,7 @@ describe('ki work banner', () => {
       '--item',
       '⛔ work-note stuck · owner · at 23:10'
     ])
-    expect(owner.stdout).toContain('\n🤖 7 do · 1 defer · 👤 1 do · 1 defer · ⛔ 2 blocked · 🅿️ 0 parked\n')
+    expect(owner.stdout).toContain('\n🤖 7 do · 1 defer · 👤 1 do · 1 defer · ⛔ 2 blocked\n')
     expect(owner.stdout).not.toContain('WORK-NOTE')
   })
 
@@ -1398,7 +1383,7 @@ describe('ki work banner', () => {
       { now }
     )
     expect(result.exitCode).toBe(0)
-    expect(result.stdout).toContain('\n🤖 5 do · 4 defer · 👤 5 do · 4 defer · ⛔ 0 blocked · 🅿️ 1 parked\n')
+    expect(result.stdout).toContain('\n🤖 5 do · 4 defer · 👤 5 do · 4 defer · ⛔ 0 blocked\n')
     expect(result.stdout).toContain(`\n${tally(result.stdout)}\n`)
     expect(result.stdout).toContain('\n- 🤖 2 more in the change documents · run/d, run/e\n')
     expect(result.stdout).toContain('\n- 🤖 1 more in the change documents · Gilder\n')
@@ -1431,8 +1416,7 @@ describe('ki work banner', () => {
         '- 👤 do · 10-alpha question 5 · owner · at yesterday 22:00',
         '- 👤 do · MENTION-TAG · owner · at yesterday 22:00',
         '- 👤 do · SUB-Q · owner · at Tuesday 17 November 10:00',
-        '- 👤 1 more in the change documents · owner',
-        '- 🅿️ 1 query in the change documents'
+        '- 👤 1 more in the change documents · owner'
       ].join('\n')
     )
     const stale = await box.run(
@@ -1456,7 +1440,7 @@ describe('ki work banner', () => {
     expect(stale.exitCode).toBe(0)
     expect(stale.stderr).toBe(
       [
-        'ki: warning: --ask SOMETHING is skipped, as its question in ex.summit is parked',
+        'ki: warning: --ask SOMETHING is skipped, as no open question in ex.summit has that tag',
         'ki: warning: --ask NO-SUCH is skipped, as no open question in ex.summit has that tag',
         ''
       ].join('\n')
@@ -1478,7 +1462,7 @@ describe('ki work banner', () => {
         ''
       ].join('\n')
     )
-    expect(result.stdout).toContain('\n🤖 0 do · 0 defer · 👤 4 do · 0 defer · ⛔ 0 blocked · 🅿️ 1 parked\n')
+    expect(result.stdout).toContain('\n🤖 0 do · 0 defer · 👤 4 do · 0 defer · ⛔ 0 blocked\n')
     const help = await banner(box, '--help')
     expect(help.stdout).toContain('--do <run>')
     expect(help.stdout).toContain('--stuck <item>')
