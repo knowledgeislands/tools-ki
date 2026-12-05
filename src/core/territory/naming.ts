@@ -17,8 +17,7 @@ export const territoryCode = (root: string): string => basename(dirname(root))
  * its territory code and basename, `<territory code>/<repository>`. The fallback names come from the
  * layout before it and are only ever found, never created: a territory Capital's canonical territory
  * handle, `territory_prefix` or else its registry key, then the repository basename. The basename is
- * also how a store for a high-level purpose is found, such as `sources-inbox` for the `inbox`
- * repository. A fallback name equal to the territory code is the current layout's territory folder,
+ * also how a store for a high-level purpose is found. A fallback name equal to the territory code is the current layout's territory folder,
  * not a store, so it is left out. Aliases never name a store.
  */
 export interface SourcesStoreNames {
