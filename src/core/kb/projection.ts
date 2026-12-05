@@ -10,6 +10,7 @@ import {
   ENGINE,
   fail,
   modelPaths,
+  OLD_ZONE_NAMES,
   record,
   type SearchMapping,
   safePath,
@@ -61,9 +62,10 @@ export const createProjection = async (
   cache: string,
   id: string | undefined,
   cwd: string,
-  daemon: string | null
+  daemon: string | null,
+  warn: (message: string) => void
 ): Promise<SearchMapping> => {
-  const authority = await kbAuthority(state, id, cwd)
+  const authority = await kbAuthority(state, id, cwd, warn)
   const registry_id = authority.entry.key
   const index = `ki-kb-${registry_id}`
   const generation = randomUUID()
@@ -165,8 +167,16 @@ export const publishMapping = async (state: string, mapping: SearchMapping): Pro
     } catch {
       return fail('unmanaged mapping collision')
     }
-    // A mapping written before Streams left the search zones (Repository shapes (11)) is still ours to replace.
-    if (record(value) && record(value['zones'])) delete value['zones']['Streams']
+    // A mapping written before Streams left the search zones (Repository shapes (11)) is still ours to replace,
+    // as is one written under the old Title Case zone keys.
+    if (record(value) && record(value['zones'])) {
+      delete value['zones']['Streams']
+      for (const [name, old] of Object.entries(OLD_ZONE_NAMES))
+        if (old in value['zones']) {
+          value['zones'][name] = value['zones'][old]
+          delete value['zones'][old]
+        }
+    }
     validateMapping(value, state, mapping.registry_id)
   }
   const writes = await prepareWrites(base, [
@@ -180,8 +190,13 @@ export const publishMapping = async (state: string, mapping: SearchMapping): Pro
   await publishWrites(writes, false)
   return path
 }
-export const loadMapping = async (state: string, id: string | undefined, cwd: string): Promise<SearchMapping> => {
-  const authority = await kbAuthority(state, id, cwd)
+export const loadMapping = async (
+  state: string,
+  id: string | undefined,
+  cwd: string,
+  warn: (message: string) => void
+): Promise<SearchMapping> => {
+  const authority = await kbAuthority(state, id, cwd, warn)
   const base = join(state, 'search', authority.entry.key)
   await assertOwnedPath(state, base)
   await assertOwnedPath(state, join(base, '.owner'))

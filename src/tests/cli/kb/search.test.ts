@@ -7,7 +7,7 @@ const declaration = `[repo]\nbackpacks = ["example/backpack"]\n[skills.ki-repo-k
 const fixture = async () => {
   const box = await sandbox()
   await box.project.write('.ki.toml', declaration)
-  await box.project.write('Resources/Note.md', '# Local title\n\nBudget approval lives here.\n')
+  await box.project.write('resources/Note.md', '# Local title\n\nBudget approval lives here.\n')
   await box.state.write(
     'ki/registry.toml',
     `schema = 1\n[repositories.alpha]\nrepository = "https://github.com/example/alpha"\npath = ${JSON.stringify(await realpath(box.project.path))}\nsearch_boundary = "alpha-owner"\n`
@@ -76,17 +76,17 @@ const fixture = async () => {
 
 test('isolates fresh projection and authenticates every visible field from local bytes', async () => {
   const { box, calls } = await fixture()
-  await box.project.write('Resources/.secret.md', 'PRIVATE')
+  await box.project.write('resources/.secret.md', 'PRIVATE')
   await box.project.write('Outside/Note.md', 'PRIVATE')
-  await box.project.write('Resources/Nested/.ki.toml', '[repo]')
-  await box.project.write('Resources/Nested/Private.md', 'PRIVATE')
-  await box.project.write('Resources/asset.bin', 'PRIVATE')
-  await symlink(join(box.project.path, 'Outside'), join(box.project.path, 'Resources', 'Escape'))
+  await box.project.write('resources/Nested/.ki.toml', '[repo]')
+  await box.project.write('resources/Nested/Private.md', 'PRIVATE')
+  await box.project.write('resources/asset.bin', 'PRIVATE')
+  await symlink(join(box.project.path, 'Outside'), join(box.project.path, 'resources', 'Escape'))
   const indexed = await box.run('ki kb index --kb alpha --daemon-url http://127.0.0.1:8181')
   expect(indexed.exitCode, indexed.output).toBe(0)
   const mapping = JSON.parse(indexed.stdout)
   expect(Object.values(mapping.documents)).toEqual([
-    { path: 'Resources/Note.md', sha256: expect.stringMatching(/^[a-f0-9]{64}$/) }
+    { path: 'resources/Note.md', sha256: expect.stringMatching(/^[a-f0-9]{64}$/) }
   ])
   expect(await readdir(join(mapping.projection, 'documents'))).toHaveLength(1)
   expect(await readFile(mapping.config, 'utf8')).toContain('models:')
@@ -101,9 +101,9 @@ test('isolates fresh projection and authenticates every visible field from local
     '--mode',
     'search',
     '--zone',
-    'Resources',
+    'resources',
     '--path-prefix',
-    'Resources'
+    'resources'
   ])
   expect(result.exitCode).toBe(0)
   expect(result.output).not.toContain('SIBLING_PRIVATE')
@@ -115,7 +115,7 @@ test('isolates fresh projection and authenticates every visible field from local
     source_store_binding_declared: false
   })
   expect(receipt.results[0]).toMatchObject({
-    path: 'Resources/Note.md',
+    path: 'resources/Note.md',
     title: 'Local title',
     snippet: 'Budget approval lives here.\n',
     line_start: 3,
@@ -177,9 +177,9 @@ test('makes wrong engine, runtime failure, missing model, stale source and chang
     'provision the pinned embed model'
   )
   expect((await f.box.run('ki kb search budget --kb alpha --mode search')).exitCode).toBe(0)
-  await f.box.project.write('Resources/Note.md', '# Changed\nPRIVATE\n')
+  await f.box.project.write('resources/Note.md', '# Changed\nPRIVATE\n')
   expect((await f.box.run('ki kb search budget --kb alpha --mode search')).output).toContain('source changed')
-  await f.box.project.write('Resources/Note.md', '# Local title\n\nBudget approval lives here.\n')
+  await f.box.project.write('resources/Note.md', '# Local title\n\nBudget approval lives here.\n')
   const m = JSON.parse(await f.box.state.read('ki/search/alpha/mapping.json'))
   await writeFile(join(m.projection, Object.keys(m.documents)[0] as string), 'PRIVATE')
   expect((await f.box.run('ki kb search budget --kb alpha --mode search')).output).toContain(
@@ -294,7 +294,7 @@ test('mirror labels remain local, conservative and free of unsafe private declar
     [`ki-source-path: kit-alpha-sources/Records/Export.txt\nki-source-sha256: ${'a'.repeat(64)}`, null, null],
     ['ki-note-type: ordinary', null, null]
   ] as const) {
-    await box.project.write('Resources/Note.md', `---\n${header}\n---\n${body}`)
+    await box.project.write('resources/Note.md', `---\n${header}\n---\n${body}`)
     expect((await box.run('ki kb index --kb alpha')).exitCode).toBe(0)
     const result = await box.run('ki kb search canonical --kb alpha --mode search')
     expect(result.exitCode, result.output).toBe(0)
@@ -304,7 +304,7 @@ test('mirror labels remain local, conservative and free of unsafe private declar
     expect(note.line_start).toBeGreaterThan(1)
   }
   await box.project.write(
-    'Resources/Note.md',
+    'resources/Note.md',
     `---\nki-mirrors: kit-alpha-sources/Records/Example.pdf\nki-mirror-type: summarised\nki-mirror-sha256: ${'a'.repeat(64)}\n---\n# Mirror\n**Source:** \`kit-alpha-sources/Records/missing.pdf\`\n`
   )
   expect((await box.run('ki kb index --kb alpha')).exitCode).toBe(0)
@@ -324,16 +324,16 @@ test('scope revocation, symlink replacement and generation tampering fail before
     },
     async () => {
       await f.box.project.write('.ki.toml', declaration)
-      await f.box.project.write('Resources/.ki.toml', '[repo]')
+      await f.box.project.write('resources/.ki.toml', '[repo]')
     },
     async () => {
-      await rm(join(f.box.project.path, 'Resources/.ki.toml'))
-      await rm(join(f.box.project.path, 'Resources/Note.md'))
-      await symlink(join(f.box.project.path, '.ki.toml'), join(f.box.project.path, 'Resources/Note.md'))
+      await rm(join(f.box.project.path, 'resources/.ki.toml'))
+      await rm(join(f.box.project.path, 'resources/Note.md'))
+      await symlink(join(f.box.project.path, '.ki.toml'), join(f.box.project.path, 'resources/Note.md'))
     },
     async () => {
-      await rm(join(f.box.project.path, 'Resources/Note.md'))
-      await f.box.project.write('Resources/Note.md', '# Local title\n\nBudget approval lives here.\n')
+      await rm(join(f.box.project.path, 'resources/Note.md'))
+      await f.box.project.write('resources/Note.md', '# Local title\n\nBudget approval lives here.\n')
       await writeFile(mapping.config, 'malicious config')
     }
   ]
@@ -352,10 +352,10 @@ test('query bytes, filtering and raw runtime response errors are bounded and exp
     expect((await f.box.run(['ki', 'kb', 'search', query, '--kb', 'alpha'])).exitCode).toBe(1)
   expect((await f.box.run('ki kb index --kb alpha')).exitCode).toBe(0)
   expect(
-    JSON.parse((await f.box.run('ki kb search Budget --kb alpha --mode vsearch --zone Pillars')).stdout).results
+    JSON.parse((await f.box.run('ki kb search Budget --kb alpha --mode vsearch --zone pillars')).stdout).results
   ).toEqual([])
   expect(
-    JSON.parse((await f.box.run('ki kb search Budget --kb alpha --mode search --path-prefix Resources/Other')).stdout)
+    JSON.parse((await f.box.run('ki kb search Budget --kb alpha --mode search --path-prefix resources/Other')).stdout)
       .results
   ).toEqual([])
   f.box.setRunner(async () => ({ exitCode: 1, output: 'PRIVATE_ENGINE_ERROR' }))
@@ -375,14 +375,14 @@ test('canonical declared zone aliases select sources before engine indexing', as
   const { box } = await fixture()
   await box.project.write(
     '.ki.toml',
-    `${declaration}\n[skills.ki-repo-kb.zones]\nResources = "Library"\n"+" = "Incoming"\n`
+    `${declaration}\n[skills.ki-repo-kb.zones]\nresources = "Library"\n"+" = "Incoming"\n`
   )
   await box.project.write('Library/Authorized.md', '# Library\nbudget authorization\n')
   await box.project.write('Incoming/Packet.md', '# Packet\nexplicit input\n')
   const result = await box.run('ki kb index --kb alpha')
   expect(result.exitCode, result.output).toBe(0)
   const mapping = JSON.parse(result.stdout)
-  expect(mapping.zones).toMatchObject({ Resources: 'Library', inbound: 'Incoming' })
+  expect(mapping.zones).toMatchObject({ resources: 'Library', inbound: 'Incoming' })
   expect(
     Object.values(mapping.documents)
       .map((doc: any) => doc.path)
@@ -393,11 +393,72 @@ test('canonical declared zone aliases select sources before engine indexing', as
     // Streams retired with Repository shapes (11): it is no longer a search zone.
     '\n[skills.ki-repo-kb.zones]\nStreams = "Streams"\n',
     '\n[skills.ki-repo-kb]\nzones = 3\n',
-    '\n[knowledgeislands-kb.zones]\nResources = "Outside"\n'
+    '\n[knowledgeislands-kb.zones]\nresources = "Outside"\n'
   ]) {
     await box.project.write('.ki.toml', declaration + extra)
     expect((await box.run('ki kb index --kb alpha')).exitCode).toBe(1)
   }
+})
+
+test('default folders match the lowercase zone keys and an absent pair is silent', async () => {
+  const { box } = await fixture()
+  await box.project.write('journal/Day.md', '# Day\nbudget day\n')
+  const result = await box.run('ki kb index --kb alpha')
+  expect(result.exitCode, result.output).toBe(0)
+  expect(JSON.parse(result.stdout).zones).toEqual({
+    admin: 'admin',
+    journal: 'journal',
+    pillars: 'pillars',
+    resources: 'resources',
+    inbound: '+',
+    outbound: '-'
+  })
+  expect(result.stderr).not.toContain('warning')
+})
+
+test('an old zone key warns and is read as its new key', async () => {
+  const { box } = await fixture()
+  await box.project.write('.ki.toml', `${declaration}\n[skills.ki-repo-kb.zones]\nCalendar = "Diary"\n`)
+  const result = await box.run('ki kb index --kb alpha')
+  expect(result.exitCode, result.output).toBe(0)
+  expect(JSON.parse(result.stdout).zones.journal).toBe('Diary')
+  expect(result.stderr).toContain('warning: zone key Calendar is the old form of journal')
+})
+
+test('both forms of one zone key are an error', async () => {
+  const { box } = await fixture()
+  await box.project.write('.ki.toml', `${declaration}\n[skills.ki-repo-kb.zones]\nCalendar = "a"\njournal = "b"\n`)
+  expect((await box.run('ki kb index --kb alpha')).exitCode).toBe(1)
+})
+
+test('an old Title Case folder is read with a warning when the lowercase folder is absent', async () => {
+  const { box } = await fixture()
+  await box.project.write('Calendar/Day.md', '# Day\nbudget day\n')
+  const result = await box.run('ki kb index --kb alpha')
+  expect(result.exitCode, result.output).toBe(0)
+  const mapping = JSON.parse(result.stdout)
+  expect(mapping.zones.journal).toBe('Calendar')
+  expect(Object.values(mapping.documents).map((doc: any) => doc.path)).toContain('Calendar/Day.md')
+  expect(result.stderr).toContain('warning: zone folder Calendar/ is the old form of journal/')
+  const search = await box.run('ki kb search budget --kb alpha --mode search')
+  expect(search.stderr).toContain('zone folder Calendar/')
+})
+
+test('an old mapping under Title Case keys is replaced by the next index', async () => {
+  const { box } = await fixture()
+  expect((await box.run('ki kb index --kb alpha')).exitCode).toBe(0)
+  const old = JSON.parse(await box.state.read('ki/search/alpha/mapping.json'))
+  old.zones = {
+    Calendar: 'journal',
+    Pillars: 'pillars',
+    Resources: 'resources',
+    Admin: 'admin',
+    inbound: '+',
+    outbound: '-'
+  }
+  await box.state.write('ki/search/alpha/mapping.json', JSON.stringify(old))
+  const result = await box.run('ki kb index --kb alpha')
+  expect(result.exitCode, result.output).toBe(0)
 })
 
 // A mapping published before Streams retired (Repository shapes (11)) is replaced by the next index, not refused.
@@ -422,7 +483,7 @@ test('nested configured alias through an outside symlink never traverses or inge
   const { box, calls } = await fixture()
   await box.root.write('outside/Hidden/Canary.md', 'EXTERNAL_PRIVATE_CANARY')
   await symlink(join(box.root.path, 'outside'), join(box.project.path, 'Link'))
-  await box.project.write('.ki.toml', `${declaration}\n[skills.ki-repo-kb.zones]\nResources = "Link/Hidden"\n`)
+  await box.project.write('.ki.toml', `${declaration}\n[skills.ki-repo-kb.zones]\nresources = "Link/Hidden"\n`)
   const result = await box.run('ki kb index --kb alpha')
   expect(result.exitCode).toBe(1)
   expect(result.output).toContain('configured zone ancestry contains a symlink')
@@ -502,11 +563,11 @@ test('identity, declaration, source and derived ancestry failures refuse all ret
   )
   expect((await f.box.run('ki kb index --kb alpha')).output).toContain('physical root mismatch')
   await f.box.state.write('ki/registry.toml', registry)
-  await rm(join(f.box.project.path, 'Resources/Note.md'))
+  await rm(join(f.box.project.path, 'resources/Note.md'))
   expect((await f.box.run('ki kb search budget --kb alpha --mode search')).exitCode).toBe(1)
-  await f.box.project.write('Resources/Note.md', '# Local title\n\nBudget approval lives here.\n')
-  await rm(join(f.box.project.path, 'Resources'), { recursive: true })
-  await f.box.project.write('Resources', 'file in place of directory')
+  await f.box.project.write('resources/Note.md', '# Local title\n\nBudget approval lives here.\n')
+  await rm(join(f.box.project.path, 'resources'), { recursive: true })
+  await f.box.project.write('resources', 'file in place of directory')
   expect((await f.box.run('ki kb search budget --kb alpha --mode search')).output).toContain(
     'unsafe or oversized source'
   )
@@ -532,7 +593,7 @@ test('derived mapping ownership, bounds and physical artifact checks refuse tamp
   }
   for (const change of [
     { trust_boundary: 'other-owner' },
-    { zones: { ...m.zones, Admin: 'Operations' } },
+    { zones: { ...m.zones, admin: 'Operations' } },
     { source_store_declared: true },
     { source_store_binding_declared: true }
   ]) {
@@ -604,7 +665,7 @@ test('invalid zone table type is refused rather than defaulted', async () => {
 
 test('unsafe source filenames are excluded and missing generated artifacts fail explicitly', async () => {
   const { box } = await fixture()
-  await box.project.write('Resources/unsafe:name.md', 'NEVER_INDEX')
+  await box.project.write('resources/unsafe:name.md', 'NEVER_INDEX')
   const result = await box.run('ki kb index --kb alpha')
   expect(result.exitCode, result.output).toBe(0)
   const mapping = JSON.parse(result.stdout)

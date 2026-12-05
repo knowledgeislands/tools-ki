@@ -5,7 +5,14 @@ import { parseDocument } from 'yaml'
 import { ambiguousMirrorFrontmatter, classifySourceMirror } from './source-mirrors.ts'
 
 export const ENGINE = { name: 'qmd', version: '2.8.3', revision: 'facd35e01359e59d938bc9418e93fb9318addee3' } as const
-export const ZONES = ['Calendar', 'Pillars', 'Resources', 'Admin', 'inbound', 'outbound'] as const
+export const ZONES = ['admin', 'journal', 'pillars', 'resources', 'inbound', 'outbound'] as const
+/** The old Title Case names of the four zones; `Calendar` is the old name of `journal`. */
+export const OLD_ZONE_NAMES: Readonly<Record<string, string>> = {
+  admin: 'Admin',
+  journal: 'Calendar',
+  pillars: 'Pillars',
+  resources: 'Resources'
+}
 export const CANDIDATE_LIMIT = 200
 export const SOURCE_BYTES = 1024 * 1024
 export const RESPONSE_BYTES = 2 * 1024 * 1024

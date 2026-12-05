@@ -44,12 +44,24 @@ const execute = async (
     return fail('qmd execution unavailable or exceeded its bound')
   }
 }
+const warner =
+  (context: KiContext) =>
+  (message: string): void => {
+    context.stderr.write(`ki: warning: ${message}\n`)
+  }
 const version = async (context: KiContext, mapping: SearchMapping): Promise<void> => {
   const output = await execute(context, mapping, ['--version'], 10000)
   if (!/^qmd 2\.8\.3(?: \(facd35e\))?\s*$/.test(output)) fail(`provision qmd ${ENGINE.version} at the pinned revision`)
 }
 export const indexKb = async (context: KiContext, id: string | undefined, daemon: string | null) => {
-  const mapping = await createProjection(context.paths.state, context.paths.cache, id, context.workingDirectory, daemon)
+  const mapping = await createProjection(
+    context.paths.state,
+    context.paths.cache,
+    id,
+    context.workingDirectory,
+    daemon,
+    warner(context)
+  )
   await currentSources(mapping)
   await requireModels(mapping, 'vsearch', 'cli')
   await version(context, mapping)
@@ -62,7 +74,7 @@ export const indexKb = async (context: KiContext, id: string | undefined, daemon
 }
 export const searchKb = async (context: KiContext, id: string | undefined, request: SearchRequest) => {
   validateRequest(request)
-  const mapping = await loadMapping(context.paths.state, id, context.workingDirectory)
+  const mapping = await loadMapping(context.paths.state, id, context.workingDirectory, warner(context))
   await currentSources(mapping)
   await requireModels(mapping, request.mode, 'cli')
   await version(context, mapping)
@@ -85,7 +97,7 @@ export const searchKb = async (context: KiContext, id: string | undefined, reque
   return authenticateResults(mapping, await currentSources(mapping), raw, request, 'cli')
 }
 export const statusKb = async (context: KiContext, id: string | undefined) => {
-  const mapping = await loadMapping(context.paths.state, id, context.workingDirectory)
+  const mapping = await loadMapping(context.paths.state, id, context.workingDirectory, warner(context))
   await currentSources(mapping)
   if (!mapping.daemon_url) return fail('explicit daemon binding required')
   let health: unknown

@@ -65,7 +65,7 @@ const fixture = async () => {
     '.ki.toml',
     '[repo]\nbackpacks = ["example/backpack"]\n[skills.ki-repo-kb]\n[skills.ki-repo]\nrepo_type = "kb"\nprimary_shape = "ki-repo-kb"\nstore_roles = ["notes"]\nrepository = "https://github.com/example/alpha"\ntitle = "Alpha"\ndescription = "Synthetic runtime"\nrepo_code = "ALPHA"\nvisibility = "private"\n'
   )
-  await box.project.write('Resources/Note.md', '# Synthetic\npublic fixture\n')
+  await box.project.write('resources/Note.md', '# Synthetic\npublic fixture\n')
   await box.state.write(
     'ki/registry.toml',
     `schema = 1\n[repositories.alpha]\nrepository = "https://github.com/example/alpha"\npath = ${JSON.stringify(await realpath(box.project.path))}\nsearch_boundary = "alpha-owner"\n`

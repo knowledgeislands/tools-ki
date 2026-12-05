@@ -36,7 +36,7 @@ description = "Independent synthetic boundary fixture"
 repo_code = "${id.toUpperCase()}"
 visibility = "private"
 [skills.ki-repo-kb.zones]
-Resources = "Library"
+resources = "Library"
 `
 
 const isolatedBases = async () => {
@@ -119,7 +119,7 @@ test('independent CLI review isolates equal relative paths and ignores fingerpri
     expect(
       calls.filter((call) => call.index === mapping.index).every((call) => call.config === dirname(mapping.config))
     ).toBe(true)
-    const result = await box.run(`ki kb search budget --kb ${id} --mode search --zone Resources`)
+    const result = await box.run(`ki kb search budget --kb ${id} --mode search --zone resources`)
     expect(result.exitCode, result.output).toBe(0)
     expect(result.stdout).not.toContain(backendCanary)
     const response = JSON.parse(result.stdout)

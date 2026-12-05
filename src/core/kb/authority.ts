@@ -1,4 +1,4 @@
-import { lstat, readFile, realpath } from 'node:fs/promises'
+import { lstat, readdir, readFile, realpath } from 'node:fs/promises'
 import { join } from 'node:path'
 import { parse } from 'smol-toml'
 import {
@@ -8,9 +8,14 @@ import {
   parseRepositoryDeclaration
 } from '../configuration/declaration.ts'
 import { requiredLocalRegistry } from '../storage/local-registry.ts'
-import { fail, record, safeId, sha256, ZONES } from './contract.ts'
+import { fail, OLD_ZONE_NAMES, record, safeId, sha256, ZONES } from './contract.ts'
 
-export const kbAuthority = async (state: string, id: string | undefined, cwd: string) => {
+export const kbAuthority = async (
+  state: string,
+  id: string | undefined,
+  cwd: string,
+  warn: (message: string) => void
+) => {
   if (id !== undefined && !safeId(id)) return fail('invalid registry ID')
   const entries = await requiredLocalRegistry(state)
   const entry = entries.find((candidate) => (id ? candidate.key === id : candidate.path === cwd))
@@ -33,16 +38,27 @@ export const kbAuthority = async (state: string, id: string | undefined, cwd: st
   const configured = kb['zones']
   if (configured !== undefined && !record(configured)) return fail('invalid declared zones')
   const canonical = ZONES.map((name) => (name === 'inbound' ? '+' : name === 'outbound' ? '-' : name))
-  if (record(configured) && Object.keys(configured).some((name) => !(canonical as readonly string[]).includes(name)))
+  const known: readonly string[] = [...canonical, ...Object.values(OLD_ZONE_NAMES)]
+  if (record(configured) && Object.keys(configured).some((name) => !known.includes(name)))
     return fail('unknown declared zone')
-  const zones = Object.fromEntries(
-    ZONES.map((name, i) => [
-      name,
-      record(configured) && configured[canonical[i] as string] !== undefined
-        ? configured[canonical[i] as string]
-        : canonical[i]
-    ])
-  ) as Record<string, string>
+  // Read from the directory so a case-insensitive file system agrees with Git.
+  const folders = await readdir(entry.path)
+  const zones: Record<string, string> = {}
+  for (const [i, name] of ZONES.entries()) {
+    const key = canonical[i] as string
+    const old = OLD_ZONE_NAMES[name]
+    const declaredNew = record(configured) ? configured[key] : undefined
+    const declaredOld = record(configured) && old !== undefined ? configured[old] : undefined
+    if (declaredNew !== undefined && declaredOld !== undefined)
+      return fail(`zone ${name} is declared as both ${old} and ${name}`)
+    if (declaredOld !== undefined) warn(`zone key ${old} is the old form of ${name}`)
+    const declared = declaredNew ?? declaredOld
+    if (declared !== undefined) zones[name] = declared as string
+    else if (old !== undefined && !folders.includes(name) && folders.includes(old)) {
+      warn(`zone folder ${old}/ is the old form of ${name}/`)
+      zones[name] = old
+    } else zones[name] = key
+  }
   return {
     entry,
     purpose: { title: metadata.title, description: metadata.description },

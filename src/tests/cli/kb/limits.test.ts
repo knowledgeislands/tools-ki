@@ -13,7 +13,7 @@ const fault = vi.hoisted(() => ({
 }))
 vi.mock('node:fs/promises', async (importOriginal) => {
   const original = await importOriginal<typeof import('node:fs/promises')>()
-  const virtual = (path: unknown) => String(path).startsWith(`${fault.root}/Resources/Virtual`)
+  const virtual = (path: unknown) => String(path).startsWith(`${fault.root}/resources/Virtual`)
   return {
     ...original,
     link: async (source: unknown, target: unknown) => {
@@ -28,8 +28,8 @@ vi.mock('node:fs/promises', async (importOriginal) => {
     },
     readdir: async (path: unknown, ...args: unknown[]) => {
       const text = String(path)
-      if (text === `${fault.root}/Resources` && fault.mode === 'vanished-entry') return ['Missing.md']
-      if (text === `${fault.root}/Resources` && ['documents', 'corpus', 'walk'].includes(fault.mode))
+      if (text === `${fault.root}/resources` && fault.mode === 'vanished-entry') return ['Missing.md']
+      if (text === `${fault.root}/resources` && ['documents', 'corpus', 'walk'].includes(fault.mode))
         return Array.from(
           { length: fault.mode === 'documents' ? 10001 : fault.mode === 'walk' ? 20001 : 101 },
           (_, i) => `Virtual${i}${fault.mode === 'walk' ? '' : '.md'}`
@@ -92,9 +92,9 @@ const fixture = async () => {
     '.ki.toml',
     '[repo]\nbackpacks = ["example/backpack"]\n[skills.ki-repo-kb]\n[skills.ki-repo]\nrepo_type = "kb"\nprimary_shape = "ki-repo-kb"\nstore_roles = ["notes"]\nrepository = "https://github.com/example/alpha"\ntitle = "Alpha"\ndescription = "Synthetic resource limits"\nrepo_code = "ALPHA"\nvisibility = "private"\n'
   )
-  await box.project.write('Resources/Note.md', 'safe fixture')
+  await box.project.write('resources/Note.md', 'safe fixture')
   fault.root = await realpath(box.project.path)
-  fault.reference = `${fault.root}/Resources/Note.md`
+  fault.reference = `${fault.root}/resources/Note.md`
   await box.state.write(
     'ki/registry.toml',
     `schema = 1\n[repositories.alpha]\nrepository = "https://github.com/example/alpha"\npath = ${JSON.stringify(fault.root)}\nsearch_boundary = "alpha-owner"\n`
@@ -158,7 +158,7 @@ test('a forged oversized manifest is rejected before retrieval even when each au
   const docs: Record<string, { path: string; sha256: string }> = {}
   const checksum = createHash('sha256').update(Buffer.alloc(1048576, 65)).digest('hex')
   for (let i = 0; i < 101; i++) {
-    const path = `Resources/Virtual${i}.md`
+    const path = `resources/Virtual${i}.md`
     const key = `documents/${createHash('sha256').update(path).digest('hex')}.md`
     docs[key] = { path, sha256: checksum }
     await box.project.write(path, 'A')

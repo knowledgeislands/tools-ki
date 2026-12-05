@@ -18,7 +18,7 @@ const root = '/synthetic/alpha'
 const state = '/synthetic/state'
 const generation = `${state}/search/alpha/generations/example`
 const text = '# Local note\n\nBudget approval\n'
-const key = `documents/${sha256('Resources/Note.md')}.md`
+const key = `documents/${sha256('resources/Note.md')}.md`
 const mapping = () => ({
   schema: 'ki/kb-search/v1',
   registry_id: 'alpha',
@@ -31,10 +31,10 @@ const mapping = () => ({
   collections: ['ki-kb-alpha'],
   purpose: { title: 'Alpha', description: 'Explicit scope' },
   zones: {
-    Calendar: 'Calendar',
-    Pillars: 'Pillars',
-    Resources: 'Resources',
-    Admin: 'Admin',
+    journal: 'journal',
+    pillars: 'pillars',
+    resources: 'resources',
+    admin: 'admin',
     inbound: '+',
     outbound: '-'
   },
@@ -46,7 +46,7 @@ const mapping = () => ({
   daemon_url: null,
   source_store_declared: false,
   source_store_binding_declared: false,
-  documents: { [key]: { path: 'Resources/Note.md', sha256: sha256(text) } }
+  documents: { [key]: { path: 'resources/Note.md', sha256: sha256(text) } }
 })
 
 test('published mapping rejects unknown and contradictory authority fields', () => {
@@ -72,9 +72,9 @@ test('published mapping rejects unknown and contradictory authority fields', () 
     { purpose: { title: 'Alpha', description: 'x'.repeat(4097) } },
     { zones: null },
     { zones: { ...mapping().zones, Secret: 'Secret' } },
-    { zones: { ...mapping().zones, Resources: '../private' } },
-    { zones: { ...mapping().zones, Pillars: 'Resources/sub' } },
-    { zones: { ...mapping().zones, Pillars: 'Resources' } },
+    { zones: { ...mapping().zones, resources: '../private' } },
+    { zones: { ...mapping().zones, pillars: 'resources/sub' } },
+    { zones: { ...mapping().zones, pillars: 'resources' } },
     { projection: '/unmanaged' },
     { config: '/unmanaged' },
     { database: '/unmanaged' },
@@ -87,10 +87,10 @@ test('published mapping rejects unknown and contradictory authority fields', () 
     { documents: Object.fromEntries(Array.from({ length: 10001 }, (_, i) => [String(i), null])) },
     { documents: { [key]: null } },
     { documents: { [key]: { ...mapping().documents[key], extra: true } } },
-    { documents: { [key]: { path: 'Resources/.private.md', sha256: sha256(text) } } },
-    { documents: { [key]: { path: 'Resources/Other.md', sha256: sha256(text) } } },
-    { documents: { [key]: { path: 'Resources/Note.bin', sha256: sha256(text) } } },
-    { documents: { [key]: { path: 'Resources/Note.md', sha256: 'invalid' } } },
+    { documents: { [key]: { path: 'resources/.private.md', sha256: sha256(text) } } },
+    { documents: { [key]: { path: 'resources/Other.md', sha256: sha256(text) } } },
+    { documents: { [key]: { path: 'resources/Note.bin', sha256: sha256(text) } } },
+    { documents: { [key]: { path: 'resources/Note.md', sha256: 'invalid' } } },
     { documents: { [`documents/${sha256('Outside/Note.md')}.md`]: { path: 'Outside/Note.md', sha256: sha256(text) } } }
   ]
   for (const change of mutations)
@@ -156,7 +156,7 @@ test('published result bounds select canonical complete lines and conservative i
   const documents: Record<string, { path: string; sha256: string }> = {}
   const candidates: unknown[] = []
   for (let i = 0; i < 200; i++) {
-    const path = `Resources/Note${i}.md`
+    const path = `resources/Note${i}.md`
     const projected = `documents/${sha256(path)}.md`
     documents[projected] = { path, sha256: sha256(text) }
     sources.set(projected, text)
