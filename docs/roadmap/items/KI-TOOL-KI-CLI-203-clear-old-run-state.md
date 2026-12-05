@@ -6,12 +6,17 @@ ki-project: tools-burndown
 ki-priority: low
 ki-size: s
 ki-assignee: work/ki.tools
+ki-horizon: hold
+ki-hold:
+  reason: waiting-for
+  condition: 10 December 2026, when Kris answers whether the Keep list, its moves and the delete are approved
+  review: 2026-12-10
 ki-status: triage
 ki-blocks: []
 ki-blocked-by: []
 ki-baseline-ref: null
 ki-created-at: 2026-12-03T03:08:00Z
-ki-updated-at: 2026-12-03T07:19:08Z
+ki-updated-at: 2026-12-05T18:00:00Z
 ---
 
 # KI-TOOL-KI-CLI-203: Clear old run state
@@ -40,8 +45,6 @@ A read-only [inventory](https://github.com/krisb/ki-cairn-store/blob/248c66b3fe3
 - personal.summit: three Tower deliverables;
 - ki.tools: sol's five NordVPN and firewall reports, which fold into KI-TOOL-RIG-CORE-068's Context.
 
-ki.tools held this as Retired `ki agent` run state (12). It moved here when ki.tools was regrouped for delivery on 3 December 2026.
-
 ## Boundary
 
 - **In:** moving each Keep entry to its owner, then deleting the folder on each Mac.
@@ -51,7 +54,7 @@ ki.tools held this as Retired `ki agent` run state (12). It moved here when ki.t
 
 ## Discussion
 
-This open question moved here from ki.tools' Retired `ki agent` run state (12) when ki.tools was regrouped for delivery on 3 December 2026. It waits on this record until the work is picked up, and it is the owner's to answer.
+A dated roadmap checkpoint, set under DATED-WAITS a (5 December 2026): all remaining work waits on Kris's answer on 10 December 2026. On that date the review brings this back into play, and release chooses `now` or `next`. The question's pinned text is in [Retired `ki agent` run state at store `b5d84ddc31ef3a1a856f2377c556c62ebbba25bc`](https://github.com/krisb/ki-cairn-store/blob/b5d84ddc31ef3a1a856f2377c556c62ebbba25bc/work/ki/ki.tools/16-ki-agent-run-state.change.md#71-questions).
 
 **RUN-GROUPS: may the old `ki agent` run state be cleared?**
 
@@ -62,4 +65,4 @@ This open question moved here from ki.tools' Retired `ki agent` run state (12) w
   - b) Yes, but keep the folder on one Mac until each owner confirms receipt.
   - c) Not yet.
 
-Benefit: medium · Cascade: contained · Confidence: high · Waits on: none
+Benefit: medium · Cascade: contained · Confidence: high · Waits on: 10 December 2026
