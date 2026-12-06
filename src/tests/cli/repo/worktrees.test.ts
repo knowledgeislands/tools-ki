@@ -163,3 +163,24 @@ test.each(['file', 'symlink'])(
     expect(result.output).toContain('RUNTIMES-2')
   }
 )
+
+test('conforms a linked worktree of a registered repository without touching its registry entry', async () => {
+  const { box } = await fixture('tools-ki')
+  const before = await box.state.read('ki/registry.toml')
+  box.cd('../linked')
+  const linked = await box.run('ki repo conform --dry-run', { runner: 'default' })
+  expect(linked.output).not.toContain('already identifies')
+  const real = await box.run('ki repo conform', { runner: 'default' })
+  expect(real.output).not.toContain('already identifies')
+  expect(await box.state.read('ki/registry.toml')).toBe(before)
+})
+
+test('still refuses to conform an unrelated clone claiming a registered identity', async () => {
+  const { box, declaration } = await fixture('tools-ki')
+  await box.root.write('unrelated/.ki.toml', declaration)
+  await box.root.git(['init', '-q'], 'unrelated')
+  box.cd('../unrelated')
+  const unrelated = await box.run('ki repo conform --dry-run', { runner: 'default' })
+  expect(unrelated.exitCode).toBe(1)
+  expect(unrelated.output).toContain('already identifies')
+})

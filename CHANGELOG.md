@@ -2,6 +2,10 @@
 
 This is the consolidated Pre-1.0 baseline for KI's current command surface and notable changes. It is updated as the tool evolves rather than divided into 0.x release entries. Tags, GitHub releases, and commit history identify exact 0.x snapshots.
 
+## Unreleased
+
+- Conform in worktrees (KI-TOOL-KI-CLI-217): `ki repo conform` runs in a linked worktree of a registered repository, resolving it to the primary's registry entry by the Git common directory and the same declared identity, and no longer refuses with `key ... already identifies`. An unrelated clone claiming the same identity is still refused.
+
 ## Pre-1.0 baseline
 
 - Parked count retired (KI-TOOL-KI-CLI-212): the backpack dropped the parked count from the counts line under SETASIDE-NONE a (ab4a658d1), so `ki work banner`'s counts line reads `🤖 <n> do · <n> defer · 👤 <n> do · <n> defer · ⛔ <n> blocked`, with `· 📥 <n> to accept` last in Project work, and lists no parked line. A question still marked `(parked)` in a change document is read, never counted or shown, and `--item` with a `🅿️` lead is accepted and left out; `--ask` for such a tag is skipped as having no open question. `ki work status` never carried the count. Earlier entries record the history.
