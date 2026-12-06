@@ -10,7 +10,10 @@ const KEY = /^[a-z0-9](?:[a-z0-9._-]*[a-z0-9])?$/
 
 export interface LocalRegistryEntry {
   readonly key: string
+  /** The canonical GitHub identity; for a local-only repository the internal placeholder `local-only:<key>`, never written. */
   readonly repository: string
+  /** Marks a repository kept on this machine only: no remote is assumed, checked, added or published. */
+  readonly localOnly?: true
   readonly path: string
   readonly stores?: LocalRepositoryStores
   /** External store roles this host deliberately does without. */
@@ -115,10 +118,14 @@ export const inspectLocalRegistry = async (stateDirectory: string): Promise<Loca
         continue
       }
       for (const field of Object.keys(entry))
-        if (!['repository', 'path', 'stores', 'absent_stores', 'search_boundary'].includes(field))
+        if (!['repository', 'local_only', 'path', 'stores', 'absent_stores', 'search_boundary'].includes(field))
           errors.push(`repositories.${key} has unrecognised key ${field}`)
       if (!validKey(key)) errors.push(`repositories.${key} key must be a stable local repository name`)
-      if (!canonicalRepositoryIdentity(entry['repository']))
+      const localOnly = entry['local_only']
+      if (localOnly !== undefined && localOnly !== true) errors.push(`repositories.${key}.local_only must be true`)
+      if (localOnly === true && entry['repository'] !== undefined)
+        errors.push(`repositories.${key} is local_only and must not declare a repository`)
+      else if (localOnly !== true && !canonicalRepositoryIdentity(entry['repository']))
         errors.push(`repositories.${key} repository must be a canonical HTTPS GitHub repository`)
       if (typeof entry['path'] !== 'string' || !isAbsolute(entry['path']))
         errors.push(`repositories.${key} path must be an absolute path`)
@@ -142,7 +149,7 @@ export const inspectLocalRegistry = async (stateDirectory: string): Promise<Loca
       if (
         !absentErrors.length &&
         validKey(key) &&
-        canonicalRepositoryIdentity(entry['repository']) &&
+        (localOnly === true ? entry['repository'] === undefined : canonicalRepositoryIdentity(entry['repository'])) &&
         typeof entry['path'] === 'string' &&
         isAbsolute(entry['path']) &&
         (stores === undefined ||
@@ -157,7 +164,9 @@ export const inspectLocalRegistry = async (stateDirectory: string): Promise<Loca
       )
         repositories.push({
           key,
-          repository: entry['repository'],
+          ...(localOnly === true
+            ? { localOnly: true as const, repository: `${LOCAL_ONLY_PREFIX}${key}` }
+            : { repository: entry['repository'] as string }),
           path: entry['path'],
           ...(validBoundary(boundary) ? { searchBoundary: boundary } : {}),
           ...(Array.isArray(absent) ? { absentStores: absent as ExternalRegistryStoreRole[] } : {}),
@@ -175,7 +184,9 @@ export const inspectLocalRegistry = async (stateDirectory: string): Promise<Loca
   const boundaries = repositories.flatMap((entry) => (entry.searchBoundary ? [entry.searchBoundary] : []))
   if (new Set(boundaries).size !== boundaries.length) errors.push('repositories repeats a search_boundary')
   for (const field of ['repository', 'path'] as const) {
-    const values = repositories.map((repository) => repository[field])
+    const values = repositories
+      .filter((repository) => !repository.localOnly || field === 'path')
+      .map((repository) => repository[field])
     if (new Set(values).size !== values.length) errors.push(`repositories repeats a ${field}`)
   }
   return errors.length
@@ -188,16 +199,31 @@ export const inspectLocalRegistry = async (stateDirectory: string): Promise<Loca
       }
 }
 
-export const requiredLocalRegistry = async (stateDirectory: string): Promise<readonly LocalRegistryEntry[]> => {
+/** Every registered repository, local-only ones included: for path inventory only. */
+export const requiredLocalRegistryWithLocalOnly = async (
+  stateDirectory: string
+): Promise<readonly LocalRegistryEntry[]> => {
   const inspection = await inspectLocalRegistry(stateDirectory)
   if (inspection.state === 'invalid') throw invalidRegistryError(stateDirectory, inspection.errors)
   return inspection.repositories
 }
 
-export const registryEntry = (repository: string, identity: string): LocalRegistryEntry => {
+/** The registered repositories that have a GitHub remote; local-only ones are skipped by every check that assumes one. */
+export const requiredLocalRegistry = async (stateDirectory: string): Promise<readonly LocalRegistryEntry[]> =>
+  remoteRegistryEntries(await requiredLocalRegistryWithLocalOnly(stateDirectory))
+
+const LOCAL_ONLY_PREFIX = 'local-only:'
+
+/** Registered repositories that have a GitHub remote; the local-only ones are skipped by every remote-assuming check. */
+export const remoteRegistryEntries = (entries: readonly LocalRegistryEntry[]): readonly LocalRegistryEntry[] =>
+  entries.filter((entry) => !entry.localOnly)
+
+export const registryEntry = (repository: string, identity: string | undefined): LocalRegistryEntry => {
   const key = basename(repository)
   if (!KEY.test(key)) throw new KiError(`repository root ${repository} has no valid local repository name`, 1)
-  return { key, repository: identity, path: repository }
+  return identity === undefined
+    ? { key, localOnly: true, repository: `${LOCAL_ONLY_PREFIX}${key}`, path: repository }
+    : { key, repository: identity, path: repository }
 }
 
 export const renderLocalRegistry = (repositories: readonly LocalRegistryEntry[]): string =>
@@ -210,7 +236,7 @@ export const renderLocalRegistry = (repositories: readonly LocalRegistryEntry[])
       .flatMap((repository) => [
         '',
         `[repositories.${JSON.stringify(repository.key)}]`,
-        `repository = ${JSON.stringify(repository.repository)}`,
+        ...(repository.localOnly ? ['local_only = true'] : [`repository = ${JSON.stringify(repository.repository)}`]),
         `path = ${JSON.stringify(repository.path)}`,
         ...(repository.searchBoundary ? [`search_boundary = ${JSON.stringify(repository.searchBoundary)}`] : []),
         ...(repository.absentStores?.length
@@ -277,17 +303,25 @@ export const localRegistryWriteMany = async (
   if (inspection.state === 'invalid') throw invalidRegistryError(stateDirectory, inspection.errors)
   let repositories = inspection.repositories
   for (const entry of additions) {
-    const byIdentity = repositories.find((candidate) => candidate.repository === entry.repository)
+    const sameIdentity = (candidate: LocalRegistryEntry): boolean =>
+      entry.localOnly ? candidate.path === entry.path : candidate.repository === entry.repository
+    const byIdentity = repositories.find(sameIdentity)
     if (byIdentity && (byIdentity.key !== entry.key || byIdentity.path !== entry.path))
       throw new KiError(`local KI repository registry key ${byIdentity.key} already identifies ${entry.repository}`, 1)
     const byKey = repositories.find((candidate) => candidate.key === entry.key)
-    if (byKey && byKey.repository !== entry.repository)
-      throw new KiError(`local KI repository registry key ${entry.key} already identifies ${byKey.repository}`, 1)
+    if (byKey && !sameIdentity(byKey))
+      throw new KiError(
+        `local KI repository registry key ${entry.key} already identifies ${byKey.localOnly ? 'a local-only repository' : byKey.repository}`,
+        1
+      )
     const byPath = repositories.find((candidate) => candidate.path === entry.path)
-    if (byPath && byPath.repository !== entry.repository)
-      throw new KiError(`local KI repository registry path ${entry.path} already identifies ${byPath.repository}`, 1)
+    if (byPath && !sameIdentity(byPath))
+      throw new KiError(
+        `local KI repository registry path ${entry.path} already identifies ${byPath.localOnly ? 'a local-only repository' : byPath.repository}`,
+        1
+      )
     repositories = byIdentity
-      ? repositories.map((candidate) => (candidate.repository === entry.repository ? entry : candidate))
+      ? repositories.map((candidate) => (candidate === byIdentity ? entry : candidate))
       : [...repositories, entry]
   }
   const boundaries = repositories.flatMap((entry) => (entry.searchBoundary ? [entry.searchBoundary] : []))

@@ -67,9 +67,11 @@ export const localRepositoryRegistryWrites = async (
   if (configuration.state === 'invalid')
     throw new KiError(`ki configuration is invalid: ${configuration.errors.join('; ')}`, 1)
   const declaration = await readRepositoryDeclaration(repository.declaration)
-  const identity = declaredRepositoryIdentity(declaration)
   const registry = await inspectLocalRegistry(context.stateDirectory)
   if (registry.state === 'invalid') throw invalidRegistryError(context.stateDirectory, registry.errors)
+  // A local-only repository has no GitHub identity and its registration is written by `ki registry add --local-only`.
+  if (registry.repositories.some((entry) => entry.localOnly && entry.path === repository.root)) return []
+  const identity = declaredRepositoryIdentity(declaration)
   // A linked worktree of a registered primary checkout shares its entry: files are read and
   // written in the worktree, but the registry keeps the one record for the primary path.
   const inherited = await registeredCheckout(context, repository.root, registry.repositories)

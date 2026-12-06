@@ -77,10 +77,13 @@ export const createRepairCommand = (
               `${warnMark} Declaration: rename [repo] harnesses to backpacks in ${repository.declaration} by hand`
             )
           const declaration = await readRepositoryDeclaration(repository.declaration)
-          const identity = declaredRepositoryIdentity(declaration)
-          const roles = externalStoreRoles(declaredStoreRoles(declaration))
           // An invalid registry lists no entries; writing the proposal then reports it as invalid.
           const registry = await inspectLocalRegistry(context.paths.state)
+          const localOnly = registry.repositories.find(
+            (candidate) => candidate.localOnly && candidate.path === repository.root
+          )
+          const identity = localOnly ? undefined : declaredRepositoryIdentity(declaration)
+          const roles = externalStoreRoles(declaredStoreRoles(declaration))
           const entry = registryEntryForRepository(repository.root, identity, registry.repositories)
           const registryWrite = await localRegistryWrite(context.paths.state, entry)
           if (registryWrite) {

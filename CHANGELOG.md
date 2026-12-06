@@ -4,6 +4,7 @@ This is the consolidated Pre-1.0 baseline for KI's current command surface and n
 
 ## Unreleased
 
+- Local-only repositories (KI-TOOL-KI-CLI-219): `ki registry add --local-only` registers one repository that has no GitHub remote on purpose, as `local_only = true` in the machine-local registry. It is refused if the repository has a remote; `ki registry list` shows its path, and every check that assumes a remote (territory, estate, work links, Knowledge Base authority, doctor stores, the JSON report) skips it.
 - Conform in worktrees (KI-TOOL-KI-CLI-217): `ki repo conform` runs in a linked worktree of a registered repository, resolving it to the primary's registry entry by the Git common directory and the same declared identity, and no longer refuses with `key ... already identifies`. An unrelated clone claiming the same identity is still refused.
 
 ## Pre-1.0 baseline

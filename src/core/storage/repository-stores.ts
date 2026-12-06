@@ -111,11 +111,13 @@ export const conventionalStoreCandidates = async (
 
 export const registryEntryForRepository = (
   root: string,
-  identity: string,
+  identity: string | undefined,
   entries: readonly LocalRegistryEntry[]
 ): LocalRegistryEntry =>
-  entries.find((candidate) => candidate.repository === identity && candidate.path === root) ??
-  registryEntry(root, identity)
+  entries.find(
+    (candidate) =>
+      (identity === undefined ? candidate.localOnly : candidate.repository === identity) && candidate.path === root
+  ) ?? registryEntry(root, identity)
 
 export const bindRepositoryStore = (
   root: string,

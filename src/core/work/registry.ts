@@ -61,7 +61,12 @@ export const capitalRoot = async (
   const registry = await inspectLocalRegistry(stateDirectory)
   if (registry.state !== 'valid') return { unavailable: `the local ki registry ${registry.path} is ${registry.state}` }
   for (const entry of registry.repositories)
-    if (entry.repository === capital && (await declaredIdentity(entry.path))?.repository === capital) return entry.path
+    if (
+      !entry.localOnly &&
+      entry.repository === capital &&
+      (await declaredIdentity(entry.path))?.repository === capital
+    )
+      return entry.path
   return { unavailable: `no local checkout of the capital ${capital} is registered` }
 }
 
