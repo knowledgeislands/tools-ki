@@ -70,6 +70,10 @@ export const localRepositoryRegistryWrites = async (
   const identity = declaredRepositoryIdentity(declaration)
   const registry = await inspectLocalRegistry(context.stateDirectory)
   if (registry.state === 'invalid') throw invalidRegistryError(context.stateDirectory, registry.errors)
+  // A linked worktree of a registered primary checkout shares its entry: files are read and
+  // written in the worktree, but the registry keeps the one record for the primary path.
+  const inherited = await registeredCheckout(context, repository.root, registry.repositories)
+  if (inherited && inherited !== repository.root) return []
   const registryWrite = await localRegistryWrite(
     context.stateDirectory,
     registryEntryForRepository(repository.root, identity, registry.repositories)
