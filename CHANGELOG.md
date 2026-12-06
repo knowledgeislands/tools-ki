@@ -284,6 +284,7 @@ This baseline describes the `v0.19.0` release. Domain imports and extracted type
 - `ki dev local set` remembers each backpack checkout in the host-local `$XDG_STATE_HOME/ki/locals.toml` instead of the portable `config.toml`. `config.toml` `[locals]` entries are moved there once by `ki dev local set` or `ki bootstrap`, then left untouched and ignored with a warning; `ki dev local on` refuses a remembered checkout that is missing on this host.
 - `ki` writes `config.toml` only when a value it owns changes, editing just that statement in place, so `ki bootstrap`, the `[locals]` move, `ki dev local`, skill and agent changes and `ki backpack install|uninstall` leave a chezmoi-managed file's comments, blank lines and array layout byte-identical; a file a text edit cannot safely change is laid out afresh, keeping every table `ki` does not own.
 - Configured `[[backpacks.releases]]` entries, including their `auth` setting, survive every rewrite of the user configuration by bootstrap, refresh, local-development and skill-selection commands; diagnostics recognise the `auth` key.
+- `ki repo conform` withholds a repair only for a failure in another skill that shares its group, by a declared skill dependency or a shared write target (KI-TOOL-KI-CLI-216). A failing item of the same skill that has no conform action, such as a licence check, is reported as remaining while that skill's other repairs land; the exit code stays 1 while any failure remains.
 
 ### Documentation
 

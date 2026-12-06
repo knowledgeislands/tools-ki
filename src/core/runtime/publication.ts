@@ -42,6 +42,8 @@ const unite = (parents: number[], left: number, right: number): void => {
 const proposalTargets = (entry: ConformedSkill): readonly string[] =>
   entry.conform.writes.map(({ path }) => `${entry.conform.scope.kind}:${path}`)
 
+const hasProposal = (entry: ConformedSkill): boolean => entry.conform.writes.length + entry.conform.commands.length > 0
+
 const firstFailure = (entry: ConformedSkill): Finding | undefined =>
   entry.conform.findings.find(({ level }) => level === 'fail')
 
@@ -75,16 +77,22 @@ export const groupConformPublication = (entries: readonly ConformedSkill[]): rea
     else grouped.set(root, [entry])
   })
   return [...grouped.values()].map((group) => {
+    // A skill's own failing item never blocks that skill's repairs: an item conform repairs is
+    // reported as fixable, not as a finding, so a remaining failure has no repair to leave
+    // failing. Only a failure in another skill of the group blocks, because that skill is
+    // joined by a declared dependency or a shared target.
     const failed = group
-      .map((entry) => ({ skill: entry.prepared.skill.identity, finding: firstFailure(entry) }))
-      .find(({ finding }) => finding !== undefined)
+      .map((entry) => ({ skill: entry.prepared.skill.identity, entry, finding: firstFailure(entry) }))
+      .find(
+        ({ entry, finding }) => finding !== undefined && group.some((other) => other !== entry && hasProposal(other))
+      )
     return failed?.finding
       ? { entries: group, blockingFinding: { skill: failed.skill, finding: failed.finding } }
       : { entries: group }
   })
 }
 
-/** Publishes only groups that remain safe after unrelated initial audit failures. */
+/** Publishes every group no other skill's failure blocks, leaving a skill's own unrepairable failures reported. */
 export const publishIndependentConformGroups = async (
   entries: readonly ConformedSkill[],
   { repository, userHome, dryRun, allowCommands, write }: IndependentPublicationOptions

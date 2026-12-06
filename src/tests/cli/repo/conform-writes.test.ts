@@ -304,16 +304,16 @@ describe('[ki repo conform writes]', () => {
     )
   })
 
-  test('withholds a proposal that shares a skill with its blocking audit', async () => {
+  test('publishes a repair beside an unrepairable failure of the same skill', async () => {
     const box = await sandbox()
     await box.project.write('.ki.toml', '[repo]\nbackpacks = ["example/backpack"]\n\n[skills.ki-example]\n')
     await box.project.write('safe.txt', 'before\n')
     await box.setupExampleBackpack({
       rubric: rubric(`[{ code: 'F', title: 'Family', items: [
         { kind: 'mechanical', code: 'EXAMPLE-1', title: 'Safe proposal', level: 'FAIL', phase: 'PRIMARY',
-          audit: async () => [{ status: 'VIOLATION', message: 'safe write is needed' }],
+          audit: async ({ repository }) => (await (await import('node:fs/promises')).readFile(repository + '/safe.txt', 'utf8')) === 'after\\n' ? [{ status: 'PASS', message: 'conformed' }] : [{ status: 'VIOLATION', message: 'safe write is needed' }],
           conform: async () => ({ writes: [{ path: 'safe.txt', content: 'after\\n' }] }) },
-        { kind: 'mechanical', code: 'EXAMPLE-2', title: 'Blocking audit', level: 'FAIL', phase: 'PRIMARY',
+        { kind: 'mechanical', code: 'EXAMPLE-2', title: 'Unrepairable audit', level: 'FAIL', phase: 'PRIMARY',
           audit: async () => [{ status: 'VIOLATION', message: 'unrelated license failure' }] }
       ] }]`)
     })
@@ -321,23 +321,18 @@ describe('[ki repo conform writes]', () => {
     const dryRun = await box.run('ki repo conform --dry-run')
 
     expect(dryRun.exitCode).toBe(1)
-    expect(dryRun.output).toContain('proposed write safe.txt')
-    expect(dryRun.output).toContain(
-      'withheld example/backpack:ki-example: blocking example/backpack:ki-example [Blocking audit (EXAMPLE-2)] — unrelated license failure'
-    )
-    expect(dryRun.output).not.toContain('would apply write safe.txt')
+    expect(dryRun.output).toContain('would apply write safe.txt')
+    expect(dryRun.output).not.toContain('withheld')
     expect(await box.project.read('safe.txt')).toBe('before\n')
 
     const result = await box.run('ki repo conform')
 
     expect(result.exitCode).toBe(1)
-    expect(result.output).toContain('proposed write safe.txt')
-    expect(result.output).toContain('× fail [Blocking audit (EXAMPLE-2)] — unrelated license failure')
-    expect(result.output).toContain(
-      'repository conform completed independent publication with unresolved groups; blocking failure: repository conform found failures'
-    )
-    expect(result.output).not.toContain('applied write safe.txt')
-    expect(await box.project.read('safe.txt')).toBe('before\n')
+    expect(result.output).toContain('applied write safe.txt')
+    expect(result.output).toContain('↺ fixed [Safe proposal (EXAMPLE-1)] — conformed')
+    expect(result.output).toContain('× fail [Unrepairable audit (EXAMPLE-2)] — unrelated license failure')
+    expect(result.output).not.toContain('withheld')
+    expect(await box.project.read('safe.txt')).toBe('after\n')
   })
 
   test('publishes an independent repository repair while reporting a blocking failure', async () => {
