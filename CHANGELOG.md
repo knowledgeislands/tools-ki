@@ -9,6 +9,10 @@ This is the consolidated Pre-1.0 baseline for KI's current command surface and n
 - Local-only repositories (KI-TOOL-KI-CLI-219): `ki registry add --local-only` registers one repository that has no GitHub remote on purpose, as `local_only = true` in the machine-local registry. It is refused if the repository has a remote; `ki registry list` shows its path, and every check that assumes a remote (territory, estate, work links, Knowledge Base authority, doctor stores, the JSON report) skips it.
 - Conform in worktrees (KI-TOOL-KI-CLI-217): `ki repo conform` runs in a linked worktree of a registered repository, resolving it to the primary's registry entry by the Git common directory and the same declared identity, and no longer refuses with `key ... already identifies`. An unrelated clone claiming the same identity is still refused.
 
+## 0.20.1 (7 December 2026)
+
+- Release repair: `0.20.0` was tagged but never published, because its release build failed on two `ki work banner` tests that looked for the owner's Do clause line beyond the owner pile's cap of three. `0.20.1` carries the same code with the tests fixed, and is the first release of what `0.20.0` was to ship.
+
 ## Pre-1.0 baseline
 
 - Parked count retired (KI-TOOL-KI-CLI-212): the backpack dropped the parked count from the counts line under SETASIDE-NONE a (ab4a658d1), so `ki work banner`'s counts line reads `🤖 <n> do · <n> defer · 👤 <n> do · <n> defer · ⛔ <n> blocked`, with `· 📥 <n> to accept` last in Project work, and lists no parked line. A question still marked `(parked)` in a change document is read, never counted or shown, and `--item` with a `🅿️` lead is accepted and left out; `--ask` for such a tag is skipped as having no open question. `ki work status` never carried the count. Earlier entries record the history.
@@ -56,7 +60,7 @@ This is the consolidated Pre-1.0 baseline for KI's current command surface and n
 - Agent report homing: `status`, `watch` and `wait` copy a finished agent's report into its work folder once, when its attempt first ends, and never write one Git holds with the same contents under the folder's present or any earlier name, so a renamed work folder no longer gets retired reports redelivered or newer committed versions overwritten.
 - Acquisition removed: `ki acquire` and its `list`, `import`, `images` and `mark` actions, the ChatGPT and Granola adapters and the backpack `ki-acquire-*` adapter metadata parsing have left `ki`. Acquisition now lives in the assistant's `ki-muninn` (krisb/assistant). Running `ki acquire` prints one line saying so and exits 1, until the `ki-<name>` extension mechanism lets `ki muninn` run it. The ACQUIRE specification area is retired, and the ChatGPT capture and Granola acquisition guides are removed.
 
-This baseline describes the `v0.20.0` release. Domain imports and extracted type leaves keep the dependency graph acyclic, enforced by a resolved-graph boundary gate with a supported isolated compiler and deliberate failure fixtures.
+This baseline describes the `v0.20.1` release. Domain imports and extracted type leaves keep the dependency graph acyclic, enforced by a resolved-graph boundary gate with a supported isolated compiler and deliberate failure fixtures.
 
 ### Compatibility and migration
 
