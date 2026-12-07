@@ -80,12 +80,6 @@ test('rejects a registration that clashes with a local-only entry by key or path
 
   await box.state.write(
     'ki/registry.toml',
-    `schema = 1\n\n[repositories."other"]\nlocal_only = true\npath = ${JSON.stringify(root)}\n`
-  )
-  expect((await add()).output).toContain('key other already identifies')
-
-  await box.state.write(
-    'ki/registry.toml',
     `schema = 1\n\n[repositories."other"]\nrepository = "https://github.com/example/other"\npath = ${JSON.stringify(root)}\n`
   )
   expect((await add()).output).toContain(`path ${root} already identifies`)

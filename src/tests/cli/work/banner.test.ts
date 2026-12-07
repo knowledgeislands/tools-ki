@@ -1036,6 +1036,8 @@ describe('ki work banner', () => {
 
   test('homes a package folder in the registered repository with the longest matching path', async () => {
     const box = await setup({ 'ki-repositories': undefined, 'ki-workers': undefined })
+    await box.project.write('store/.ki.toml', declaration(false))
+    await box.project.write('store/work/.ki.toml', declaration(false))
     await box.state.write(
       'ki/registry.toml',
       [
@@ -1043,15 +1045,17 @@ describe('ki work banner', () => {
         '',
         '[repositories."outer"]',
         'repository = "https://github.com/example/outer"',
-        `path = ${JSON.stringify(box.project.path)}`,
+        `path = ${JSON.stringify(`${box.project.path}/store`)}`,
         '',
         '[repositories."inner"]',
         'repository = "https://github.com/example/inner"',
-        `path = ${JSON.stringify(`${box.project.path}/store`)}`,
+        `path = ${JSON.stringify(`${box.project.path}/store/work`)}`,
         ''
       ].join('\n')
     )
-    expect((await banner(box, 'ex.summit --no-art')).stdout).toContain('🗺️ roadmap')
+    const result = await banner(box, 'ex.summit --no-art')
+    expect(result.stderr).toBe('')
+    expect(result.stdout).toContain('🗺️ roadmap')
   })
 
   test('writes 🗺️ roadmap · none where no package repository has a roadmap', async () => {
