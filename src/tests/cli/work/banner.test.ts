@@ -713,6 +713,9 @@ describe('ki work banner', () => {
 
   test('counts an unticked step ending in a Do owner clause as the owner’s do, and one with no clause as the worker’s', async () => {
     const box = await setup()
+    // The fixture's other owner questions would fill the owner's pile, capped at three, ahead of a step.
+    await box.project.write('store/work/ex/ex.summit/10-alpha.change.md', change(undefined, [], false))
+    await box.project.write('store/work/ex/ex.summit/sub/10-sub.change.md', change(undefined, [], false))
     await box.project.write(
       'store/work/ex/ex.summit/20-beta.change.md',
       markdown(
@@ -730,7 +733,7 @@ describe('ki work banner', () => {
     )
     const result = await banner(box, 'ex.summit --short')
     expect(result.stderr).toBe('')
-    expect(result.stdout).toContain('\n🤖 1 do · 0 defer · 👤 5 do · 0 defer · ⛔ 0 blocked\n')
+    expect(result.stdout).toContain('\n🤖 1 do · 0 defer · 👤 1 do · 0 defer · ⛔ 0 blocked\n')
     expect(result.stdout).toContain('\n- 👤 do · Upload the banner image · owner · at ')
     expect(result.stdout).toContain('\n- 🤖 do · Write the copy · Ward · at ')
     expect(result.stdout).not.toContain('🤖 do · Upload the banner image')
@@ -738,6 +741,9 @@ describe('ki work banner', () => {
 
   test('reads a Do owner clause at the end of an item whole, over its continuation lines', async () => {
     const box = await setup()
+    // The fixture's other owner questions would fill the owner's pile, capped at three, ahead of a step.
+    await box.project.write('store/work/ex/ex.summit/10-alpha.change.md', change(undefined, [], false))
+    await box.project.write('store/work/ex/ex.summit/sub/10-sub.change.md', change(undefined, [], false))
     await box.project.write(
       'store/work/ex/ex.summit/20-beta.change.md',
       markdown(
@@ -755,7 +761,7 @@ describe('ki work banner', () => {
     )
     const result = await banner(box, 'ex.summit --short')
     expect(result.stderr).toBe('')
-    expect(result.stdout).toContain('\n🤖 0 do · 0 defer · 👤 5 do · 0 defer · ⛔ 0 blocked\n')
+    expect(result.stdout).toContain('\n🤖 0 do · 0 defer · 👤 1 do · 0 defer · ⛔ 0 blocked\n')
     expect(result.stdout).toContain('\n- 👤 do · Upload the banner image · owner · at ')
   })
 
