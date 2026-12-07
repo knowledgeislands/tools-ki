@@ -234,13 +234,17 @@ const roadmapLine = (banner: WorkPackageBanner): string => {
 const packageLine = (banner: WorkPackageBanner): string =>
   `📦 package · changes ${banner.changes} · open ${banner.queries.length} · held ${banner.held} · meetings ${banner.meetings}`
 
-/** A deferred item's release in local time: `until 4 December`, `until 4 December 16:30`, or `after <change> (<n>)`. */
+/**
+ * A deferred item's release in local time: `until 4 December`, `until 4 December 16:30`, `after <change> (<n>)`, or
+ * `after <plain text>` for a wait outside the store.
+ */
 const releaseText = (release: WorkPackageRelease, options: BannerOptions): string => {
   if ('until' in release) {
     const moment = localTime(new Date(release.until), release.time ? options.timeZone : 'UTC')
     const day = moment.date.replace(/ \d+$/, '')
     return `${WORDS.until} ${release.time ? `${day} ${moment.time}` : day}`
   }
+  if ('text' in release) return `${WORDS.after} ${release.text}`
   const change = release.package === null ? release.after : `${release.package} ${release.after}`
   return `${WORDS.after} ${change}${release.step === null ? '' : ` ${WORDS.step} ${release.step}`}`
 }

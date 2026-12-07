@@ -685,6 +685,32 @@ describe('ki work banner', () => {
     expect((await banner(box, 'ex.summit --short')).stdout).toContain('\n- 🤖 do · Build it · worker · at 00:30\n')
   })
 
+  test('counts a plain after release as defer, never blocked, with the holder’s glyph and the wait as written', async () => {
+    const box = await setup()
+    await box.project.write(
+      'store/work/ex/ex.summit/20-beta.change.md',
+      markdown(
+        { 'ki-document-type': 'change@e11cee07f', 'ki-revised': '2026-11-19T00:30:00Z' },
+        [
+          '# Beta',
+          '',
+          '## 4. Steps',
+          '',
+          '1. [ ] **Ship it.** **Defer:** Moss · after the HnR team merges the release pull request',
+          '2. [ ] **Send the file.** **Defer:** owner · after a person   sends it',
+          ''
+        ].join('\n')
+      )
+    )
+    const result = await banner(box, 'ex.summit --short')
+    expect(result.stderr).toBe('')
+    expect(result.stdout).toContain('\n🤖 0 do · 1 defer · 👤 4 do · 1 defer · ⛔ 0 blocked\n')
+    expect(result.stdout).toContain(
+      '\n- 🤖 defer · Ship it · Moss · after the HnR team merges the release pull request\n'
+    )
+    expect(result.stdout).toContain('\n- 👤 defer · Send the file · owner · after a person sends it\n')
+  })
+
   test.each([
     [
       'a link in no package',
@@ -695,6 +721,16 @@ describe('ki work banner', () => {
       'a link out of the store',
       'after [Away (1)](/nowhere/1-away.change.md)',
       'Defer links to /nowhere/1-away.change.md, which is in no work package'
+    ],
+    [
+      'a plain after that ends in a change number',
+      'after Beta (20)',
+      'Defer after ends in a number, which reads as a change: link its change document, or drop the number from the wait: Beta (20)'
+    ],
+    [
+      'a plain after holding a link',
+      'after the work in [Alpha (10)](10-alpha.change.md)',
+      'Defer holds a link that is not the whole of its after, or not to a change document: the work in [Alpha (10)](10-alpha.change.md)'
     ],
     ['a day the month lacks', 'until 2026-02-30', 'Defer is not a date: 2026-02-30'],
     ['an hour the day lacks', 'until 2026-12-02 25:00 UTC', 'Defer is not a date: 2026-12-02 25:00 UTC']

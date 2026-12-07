@@ -113,11 +113,12 @@ export const locatePackagePath = async (roots: readonly string[], given: string)
 /**
  * What a deferred item waits for, from its Defer clause: `until` a date, as the file writes it, an ISO date alone or
  * with a UTC time; or `after` a change, by its link text, the package holding it where that is not the banner's own,
- * and a step of it.
+ * and a step of it; or `after` plain text, a wait on something outside the store, as the file writes it.
  */
 export type WorkPackageRelease =
   | { readonly until: string; readonly time: boolean }
   | { readonly after: string; readonly package: string | null; readonly step: number | null }
+  | { readonly text: string }
 
 /**
  * What holds a blocked item, from its Blocked clause's `on`: plain text, as the file writes it; or a change, by its
@@ -238,10 +239,11 @@ const settledItem = (text: string): boolean => {
 
 /**
  * A Defer clause, matched once at the end of an item: its holder, then `until` an ISO date with or without a UTC time,
- * or `after` a linked change document and, optionally, a step of it.
+ * or `after` a linked change document and, optionally, a step of it, or `after` plain text, a wait outside the store
+ * that opens with no link.
  */
 const DEFER_CLAUSE =
-  /\*\*Defer:\*\* (owner|run\/[a-z0-9-]+|[A-Z][A-Za-z-]*) · (?:until (\d{4}-\d{2}-\d{2})(?: (\d{2}:\d{2}) UTC)?|after \[([^\]]+)\]\(([^)]+\.change\.md)\)(?: step (\d+))?)\s*$/
+  /\*\*Defer:\*\* (owner|run\/[a-z0-9-]+|[A-Z][A-Za-z-]*) · (?:until (\d{4}-\d{2}-\d{2})(?: (\d{2}:\d{2}) UTC)?|after \[([^\]]+)\]\(([^)]+\.change\.md)\)(?: step (\d+))?|after (?!\[)(\S.*?))\s*$/
 /** The section's closing link, which is not part of the item above it. */
 const BACK_TO_CONTENTS = /^\[Back to contents\]/
 
@@ -269,7 +271,7 @@ interface ClauseLink {
 /** A Defer clause where it stands, its link not yet resolved to a package. */
 interface Deferral {
   readonly holder: string
-  readonly release: { readonly until: string; readonly time: boolean } | ClauseLink
+  readonly release: { readonly until: string; readonly time: boolean } | { readonly text: string } | ClauseLink
 }
 
 /** A Blocked clause where it stands, its link not yet resolved to a package. */
@@ -291,13 +293,31 @@ const clauseTime = (clause: string, date: string, time: string | undefined): str
   return moment
 }
 
+/** A plain-text release that ends in a change's number, `(<n>)`, which is how a change release reads. */
+const TRAILING_NUMBER = /\(\d+\)$/
+
+/**
+ * A plain-text `after` release, faulting a link in it, which belongs to a change release as the whole of the clause,
+ * and a trailing `(<n>)`, which marks a change and so is no external wait.
+ */
+const externalWait = (text: string): { readonly text: string } => {
+  if (MARKDOWN_LINK.test(text.replace(INLINE_CODE, '')))
+    throw new ClauseFault(`Defer holds a link that is not the whole of its after, or not to a change document: ${text}`)
+  if (TRAILING_NUMBER.test(text))
+    throw new ClauseFault(
+      `Defer after ends in a number, which reads as a change: link its change document, or drop the number from the wait: ${text}`
+    )
+  return { text }
+}
+
 /** The Defer clause ending an item's text, if any, faulting a date that is no date. */
 const deferral = (text: string): Deferral | undefined => {
   const match = DEFER_CLAUSE.exec(text.trimEnd())
   if (!match) return undefined
-  const [, holder, date, time, after, link, step] = match as unknown as readonly (string | undefined)[]
+  const [, holder, date, time, after, link, step, wait] = match as unknown as readonly (string | undefined)[]
   if (date !== undefined)
     return { holder: holder as string, release: { until: clauseTime('Defer', date, time), time: time !== undefined } }
+  if (wait !== undefined) return { holder: holder as string, release: externalWait(wait.replace(/\s+/g, ' ')) }
   return {
     holder: holder as string,
     release: { after: after as string, link: link as string, step: step === undefined ? null : Number(step) }
@@ -530,7 +550,9 @@ const resolveItem = async (item: OpenItem, own: string, worker: string): Promise
   }
   if (deferred === undefined) return asDo(item.fault)
   const release =
-    'until' in deferred.release ? deferred.release : await resolveLink(item, 'Defer', deferred.release, own)
+    'until' in deferred.release || 'text' in deferred.release
+      ? deferred.release
+      : await resolveLink(item, 'Defer', deferred.release, own)
   if (typeof release === 'string') return asDo(release)
   return { item: { ...base, holder: deferred.holder, release, blocked: null }, warning: undefined }
 }

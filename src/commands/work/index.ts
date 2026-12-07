@@ -217,7 +217,7 @@ const DEFERRED_ITEM = /^\S.*? · (?:owner|run\/[a-z0-9-]+|[A-Z][A-Za-z-]*) · (?
 const collectDeferred = (value: string, previous: readonly string[] = []): readonly string[] => {
   if (!DEFERRED_ITEM.test(value))
     throw grammarError(
-      `--defer takes <what> · <holder> · <release>, as "review · Ferris · until 4 December" or "LATER · owner · after Beta (20)", not ${value}`
+      `--defer takes <what> · <holder> · <release>, as "review · Ferris · until 4 December", "LATER · owner · after Beta (20)" or "merge · Moss · after the HnR team merges the release pull request", not ${value}`
     )
   return [...previous, value]
 }
