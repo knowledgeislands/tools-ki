@@ -1,0 +1,34 @@
+---
+ki-id: KI-TOOL-KI-CLI-221
+ki-area: CLI
+title: Resolve links across renames
+ki-project: tools-burndown
+ki-priority: medium
+ki-size: m
+ki-assignee: work/ki.tools
+ki-status: triage
+ki-blocks: [KI-TOOL-KI-CLI-225]
+ki-blocked-by: []
+ki-baseline-ref: null
+ki-created-at: 2026-12-07T15:10:00Z
+ki-updated-at: 2026-12-07T15:10:00Z
+---
+
+# KI-TOOL-KI-CLI-221: Resolve links across renames
+
+## Goal
+
+The link check and every command that follows a link treat the old title, the old path and the kebab-case name as one target while exactly one such file exists, and an old link whose kebab-case form exists is a warning with its fix, not a break.
+
+## Context
+
+Kris, 7 December 2026: file names should move gradually to lowercase kebab-case, not all at once. The rule is [repository standard 4.1.4, File names](https://github.com/knowledgeislands/ki-agent-backpack/blob/main/skills/keystone/ki-repo/references/standard-repository.md#414-file-names); the plan is ki.apex change 70, Lowercase file names (`work/ki/ki.apex/70-lowercase-file-names.change.md`), step 3. Phase 2 of that plan is the tooling that reads both forms while names move, which is this record's part of it. For a note once titled `Working note`, `[[Working note]]`, `working-note.md` and the old path name the same file while exactly one of them exists on disk. A link to a path that no longer exists but whose kebab-case form does is a warning carrying the corrected link, never a broken link. Relative links, `[[wiki-links]]`, `ki-inputs` and `ki-outputs` paths and `main` blob links are the forms a rename breaks; commit-pinned links stay valid.
+
+## Boundary
+
+- **In:** one target resolution shared by the link check and the commands that follow links; the warning with its fix; both-forms-present reported as ambiguous, as in [KI-TOOL-KI-CLI-220](KI-TOOL-KI-CLI-220-resolve-files-by-both-names.md); tests.
+- **Out:** rewriting any link, which the migration command does ([KI-TOOL-KI-CLI-224](KI-TOOL-KI-CLI-224-file-name-migration-command.md)); links into another repository that `ki` cannot read.
+
+## Discussion
+
+None.
