@@ -45,6 +45,20 @@ const knowledgeBaseRegistry = (root: string, sources?: string) =>
   `schema = 1\n\n[repositories."project"]\nrepository = "https://github.com/example/project"\npath = ${JSON.stringify(root)}\n${sources ? `\n[repositories."project".stores]\nsources = ${JSON.stringify(sources)}\n` : ''}`
 
 describe('[ki repo repair]', () => {
+  test('repairs a local-only repository without a GitHub identity', async () => {
+    const box = await preparedRepository()
+    const root = await realpath(box.project.path)
+    await box.state.write(
+      'ki/registry.toml',
+      `schema = 1\n\n[repositories."project"]\nlocal_only = true\npath = ${JSON.stringify(root)}\n`
+    )
+
+    const repair = await box.run('ki repo repair')
+
+    expect(repair.exitCode).toBe(0)
+    expect(repair.output).toContain('Registry: already registered')
+  })
+
   test('registers the selected physical root before repairing a missing compatible projection', async () => {
     const box = await preparedRepository()
     const projection = `${box.project.path}/.agents/skills/ki-example`
