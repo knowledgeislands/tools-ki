@@ -711,6 +711,82 @@ describe('ki work banner', () => {
     expect(result.stdout).toContain('\n- 👤 defer · Send the file · owner · after a person sends it\n')
   })
 
+  test('counts an unticked step ending in a Do owner clause as the owner’s do, and one with no clause as the worker’s', async () => {
+    const box = await setup()
+    await box.project.write(
+      'store/work/ex/ex.summit/20-beta.change.md',
+      markdown(
+        { 'ki-document-type': 'change@e11cee07f', 'ki-revised': '2026-11-01T00:30:00Z' },
+        [
+          '# Beta',
+          '',
+          '## 4. Steps',
+          '',
+          '1. [ ] **Upload the banner image.** **Do:** owner',
+          '2. [ ] **Write the copy.**',
+          ''
+        ].join('\n')
+      )
+    )
+    const result = await banner(box, 'ex.summit --short')
+    expect(result.stderr).toBe('')
+    expect(result.stdout).toContain('\n🤖 1 do · 0 defer · 👤 5 do · 0 defer · ⛔ 0 blocked\n')
+    expect(result.stdout).toContain('\n- 👤 do · Upload the banner image · owner · at ')
+    expect(result.stdout).toContain('\n- 🤖 do · Write the copy · Ward · at ')
+    expect(result.stdout).not.toContain('🤖 do · Upload the banner image')
+  })
+
+  test('reads a Do owner clause at the end of an item whole, over its continuation lines', async () => {
+    const box = await setup()
+    await box.project.write(
+      'store/work/ex/ex.summit/20-beta.change.md',
+      markdown(
+        { 'ki-document-type': 'change@e11cee07f', 'ki-revised': '2026-11-01T00:30:00Z' },
+        [
+          '# Beta',
+          '',
+          '## 4. Steps',
+          '',
+          '1. [ ] **Upload the banner image.** It is the owner’s account,',
+          '   so only the owner can sign in. **Do:** owner',
+          ''
+        ].join('\n')
+      )
+    )
+    const result = await banner(box, 'ex.summit --short')
+    expect(result.stderr).toBe('')
+    expect(result.stdout).toContain('\n🤖 0 do · 0 defer · 👤 5 do · 0 defer · ⛔ 0 blocked\n')
+    expect(result.stdout).toContain('\n- 👤 do · Upload the banner image · owner · at ')
+  })
+
+  test.each([
+    [
+      'a Defer clause beside it',
+      '**Do:** owner **Defer:** owner · until 2026-12-04',
+      'Do stands beside a Defer or a Blocked clause; an item carries one of the three, never two'
+    ],
+    ['a second Do clause', '**Do:** owner **Do:** owner', 'Do is given twice on one item: **Do:** owner **Do:** owner'],
+    [
+      'text after it',
+      '**Do:** owner then wait',
+      'Do is not in its machine form, `**Do:** owner`, ending its item: **Do:** owner then wait'
+    ]
+  ])('warns of a Do clause with %s, and reads the item as the worker’s do', async (_case, clause, message) => {
+    const box = await setup()
+    await box.project.write(
+      'store/work/ex/ex.summit/20-beta.change.md',
+      markdown(
+        { 'ki-document-type': 'change@e11cee07f', 'ki-revised': '2026-11-19T00:30:00Z' },
+        `# Beta\n\n## 4. Steps\n\n1. [ ] **Build it.** ${clause}\n`
+      )
+    )
+    const result = await banner(box, 'ex.summit --short')
+    expect(result.exitCode).toBe(0)
+    expectOneClauseWarning(result.stderr, '20-beta.change.md: Build it', message)
+    expect(result.stdout).toContain('\n🤖 1 do · 0 defer · 👤 4 do · 0 defer · ⛔ 0 blocked\n')
+    expect(result.stdout).toContain('\n- 🤖 do · Build it · Ward · at 00:30\n')
+  })
+
   test.each([
     [
       'a link in no package',

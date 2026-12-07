@@ -244,6 +244,10 @@ const settledItem = (text: string): boolean => {
  */
 const DEFER_CLAUSE =
   /\*\*Defer:\*\* (owner|run\/[a-z0-9-]+|[A-Z][A-Za-z-]*) · (?:until (\d{4}-\d{2}-\d{2})(?: (\d{2}:\d{2}) UTC)?|after \[([^\]]+)\]\(([^)]+\.change\.md)\)(?: step (\d+))?|after (?!\[)(\S.*?))\s*$/
+/** An owner Do clause, matched once at the end of an item: the holder is fixed as `owner`. */
+const DO_CLAUSE = /\*\*Do:\*\* owner\s*$/
+/** A Do clause's opening, wherever it stands. */
+const DO_OPENING = '**Do:**'
 /** The section's closing link, which is not part of the item above it. */
 const BACK_TO_CONTENTS = /^\[Back to contents\]/
 
@@ -358,22 +362,40 @@ const blocking = (text: string): Blocking | undefined => {
 }
 
 /**
- * An item's one clause, a Blocked clause or a Defer clause, where it carries either; or, where its clause is
- * malformed, neither, and why, so the item reads as do with a warning.
+ * Whether an item ends in an owner Do clause, faulting a second Do clause, one not in its machine form at the item's
+ * end, and a Do clause beside a Defer or a Blocked clause, since an item carries one of the three, never two.
+ */
+const ownerDoing = (text: string): boolean => {
+  const count = text.split(DO_OPENING).length - 1
+  if (count === 0) return false
+  const written = text.slice(text.indexOf(DO_OPENING)).trim()
+  if (count > 1) throw new ClauseFault(`Do is given twice on one item: ${written}`)
+  if (text.includes('**Defer:**') || text.includes('**Blocked:**'))
+    throw new ClauseFault('Do stands beside a Defer or a Blocked clause; an item carries one of the three, never two')
+  if (!DO_CLAUSE.test(text.trimEnd()))
+    throw new ClauseFault(`Do is not in its machine form, \`**Do:** owner\`, ending its item: ${written}`)
+  return true
+}
+
+/**
+ * An item's one clause, an owner Do clause, a Blocked clause or a Defer clause, where it carries one; or, where its
+ * clause is malformed, none, and why, so the item reads as do with a warning.
  */
 const clauses = (
   text: string
 ): {
+  readonly owner: boolean
   readonly deferral: Deferral | undefined
   readonly blocking: Blocking | undefined
   readonly fault: string | undefined
 } => {
   try {
+    if (ownerDoing(text)) return { owner: true, blocking: undefined, deferral: undefined, fault: undefined }
     const blocked = blocking(text)
-    return { blocking: blocked, deferral: blocked ? undefined : deferral(text), fault: undefined }
+    return { owner: false, blocking: blocked, deferral: blocked ? undefined : deferral(text), fault: undefined }
   } catch (error) {
     // The clause readers above throw only a ClauseFault.
-    return { blocking: undefined, deferral: undefined, fault: (error as ClauseFault).message }
+    return { owner: false, blocking: undefined, deferral: undefined, fault: (error as ClauseFault).message }
   }
 }
 
@@ -446,6 +468,8 @@ interface OpenItem {
   readonly what: string
   readonly revised: string
   readonly holder: string | null
+  /** True where the item ends in an owner Do clause. */
+  readonly owner: boolean
   readonly deferral: Deferral | undefined
   readonly blocking: Blocking | undefined
   /** Why the item's clause is malformed, where it is, the item read as do. */
@@ -541,6 +565,7 @@ const resolveItem = async (item: OpenItem, own: string, worker: string): Promise
     item: { ...base, holder: item.holder ?? worker, release: null, blocked: null },
     warning: fault === undefined ? undefined : `${item.file.path}: ${item.what}: ${fault}, so it is read as do`
   })
+  if (item.owner) return { item: { ...base, holder: 'owner', release: null, blocked: null }, warning: undefined }
   const { deferral: deferred, blocking: blocked } = item
   if (blocked !== undefined) {
     const on = 'text' in blocked.on ? blocked.on : await resolveLink(item, 'Blocked', blocked.on, own)

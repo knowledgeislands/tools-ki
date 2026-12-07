@@ -4,6 +4,7 @@ This is the consolidated Pre-1.0 baseline for KI's current command surface and n
 
 ## Unreleased
 
+- Owner Do clause in banner (TOOL-GAP a, KI-TOOL-KI-CLI-202): an unticked step ending `**Do:** owner`, read whole with its continuation lines, counts and lists as the owner's do, `👤 do · <what> · owner`, not the worker's `🤖 do`, Kris decided on 7 December 2026; a step with no clause stays the worker's do. An item carries at most one of Do, Defer and Blocked: a second Do clause, a Do clause beside a Defer or Blocked clause, or text after it gets one warning naming the file, item and why, and is read as do, as for any malformed clause. An open question with the clause is the owner's do, with no warning. The Defer clause's plain-text `after` form agrees with backpack's FOLDER-10 pattern.
 - Local-only repositories (KI-TOOL-KI-CLI-219): `ki registry add --local-only` registers one repository that has no GitHub remote on purpose, as `local_only = true` in the machine-local registry. It is refused if the repository has a remote; `ki registry list` shows its path, and every check that assumes a remote (territory, estate, work links, Knowledge Base authority, doctor stores, the JSON report) skips it.
 - Conform in worktrees (KI-TOOL-KI-CLI-217): `ki repo conform` runs in a linked worktree of a registered repository, resolving it to the primary's registry entry by the Git common directory and the same declared identity, and no longer refuses with `key ... already identifies`. An unrelated clone claiming the same identity is still refused.
 
