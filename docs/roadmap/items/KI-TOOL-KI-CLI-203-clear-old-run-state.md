@@ -6,11 +6,6 @@ ki-project: tools-burndown
 ki-priority: low
 ki-size: s
 ki-assignee: work/ki.tools
-ki-horizon: hold
-ki-hold:
-  reason: waiting-for
-  condition: 10 December 2026, when Kris answers whether the Keep list, its moves and the delete are approved
-  review: 2026-12-10
 ki-status: triage
 ki-blocks: []
 ki-blocked-by: []
@@ -26,6 +21,8 @@ ki-updated-at: 2026-12-05T18:00:00Z
 `~/.local/state/ki/agents/` is gone from sol and terra. Before that happens, every entry on the inventory's Keep list is with its owner.
 
 ## Context
+
+Revisit on the date named here: 10 December 2026, when Kris answers whether the Keep list, its moves and the delete are approved.
 
 `ki agent` was retired in `ki` 0.15.0, but the run state it wrote is still on both Macs:
 

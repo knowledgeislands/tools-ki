@@ -2,11 +2,6 @@
 ki-id: KI-TOOL-KI-CLI-213
 ki-area: CLI
 title: Stage 2 adoption checkpoint
-ki-horizon: hold
-ki-hold:
-  reason: waiting-for
-  condition: 7 December 2026, when Kris answers whether to adopt KI-TOOL-KI-CLI-186, -187 and -188 as stage 2 of the switch
-  review: 2026-12-07
 ki-project: tools-burndown
 ki-priority: medium
 ki-size: s
@@ -26,6 +21,8 @@ ki-updated-at: 2026-12-05T18:00:00Z
 Kris decides whether stage 2 of the switch starts, and the three records it holds are adopted and built one at a time.
 
 ## Context
+
+Revisit on the date named here: 7 December 2026, when Kris answers whether to adopt KI-TOOL-KI-CLI-186, -187 and -188 as stage 2 of the switch.
 
 A dated roadmap checkpoint, set under DATED-WAITS a (5 December 2026). The `ki` tools are back on in local mode, so stage 2, the held tool updates one repository at a time, waits only on Kris's adoption of [KI-TOOL-KI-CLI-186](KI-TOOL-KI-CLI-186-tolerate-one-bad-member.md), [KI-TOOL-KI-CLI-187](KI-TOOL-KI-CLI-187-audit-lists-judgement-items.md) and [KI-TOOL-KI-CLI-188](KI-TOOL-KI-CLI-188-tolerate-newer-retired-names.md), all drafts. KI-TOOL-KI-CLI-186's planning settles the exit status when some territories fail and others succeed.
 
