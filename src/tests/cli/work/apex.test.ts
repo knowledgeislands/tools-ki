@@ -122,7 +122,7 @@ describe('ki work reads old top ids as their new ones', () => {
     const top = await run(box, 'ki work banner ex.summit --no-art')
     expect(top.exitCode).toBe(0)
     expect(top.stderr).toBe('ki: note: ex.summit is read as ex.apex\n')
-    expect(top.stdout).toContain('📦 package · changes 2 · open 0 · held 0 · meetings 2')
+    expect(top.stdout).toContain('📦 package · changes 2 · open 0 · held none · meetings 2')
     expect(top.stdout).toContain('- 👤 defer · Wait on True North · owner · after tn.apex Renames (88) step 2')
     expect(top.stdout).toContain('- 👤 defer · Wait on itself · owner · after Alpha (10)')
     expect(top.stdout).toContain('Ward (🏛️ 🔑 ex.apex)')

@@ -156,6 +156,8 @@ export interface WorkPackageItem {
 }
 
 export interface WorkPackageRoadmap {
+  /** The bracket: the one repository counted, or the package's territory folder where several are counted. */
+  readonly label: string
   readonly records: number
   /** Every record neither done nor cancelled, `triage` included. */
   readonly open: number
@@ -163,6 +165,12 @@ export interface WorkPackageRoadmap {
   readonly done: number
   /** The idea notes waiting in the territory's ideation, the Capital's `+/_HARBOUR/`, never records. */
   readonly ideas: number
+}
+
+/** One kind of Held item and how many there are: `record`, `step`, `change` or, for anything else, `item`. */
+export interface WorkPackageHeldKind {
+  readonly kind: 'record' | 'step' | 'change' | 'item'
+  readonly count: number
 }
 
 export interface WorkPackageBanner {
@@ -185,7 +193,8 @@ export interface WorkPackageBanner {
   /** In Project work, the package's records awaiting the owner's acceptance; elsewhere 0. */
   readonly toAccept: number
   readonly changes: number
-  readonly held: number
+  /** The items under `## Held`, counted by what each is, records first; empty where nothing is held. */
+  readonly held: readonly WorkPackageHeldKind[]
   readonly meetings: number
   /** The package repositories' roadmap counts, or null where none of them has a roadmap. */
   readonly roadmap: WorkPackageRoadmap | null
@@ -800,10 +809,56 @@ const territoryIdeas = async (repositories: readonly LocalRegistryEntry[], state
  * The roadmap line's counts: every record, the done and cancelled ones awaiting prune, every other record open,
  * `triage` included, and the territory's waiting ideas.
  */
-const roadmapCounts = (items: readonly WorkItem[] | null, ideas: number): WorkPackageRoadmap | null => {
+const roadmapCounts = (items: readonly WorkItem[] | null, ideas: number, label: string): WorkPackageRoadmap | null => {
   if (items === null) return null
   const done = items.filter((item) => ['done', 'cancelled'].includes(workItemLane(item))).length
-  return { records: items.length, open: items.length - done, done, ideas }
+  return { label, records: items.length, open: items.length - done, done, ideas }
+}
+
+/**
+ * The repositories the roadmap line counts and its bracket. Those the package's `ki-repositories` names, or, where it
+ * names none, the registered repository whose checkout holds the package folder. One repository is labelled by its
+ * name, the repository part of its `<territory folder>/<repository>` entry; several by the package's territory folder.
+ */
+const countedRepositories = (
+  entry: MarkdownFile,
+  folder: string,
+  registry: readonly LocalRegistryEntry[]
+): { readonly repositories: readonly LocalRegistryEntry[]; readonly label: string } => {
+  const named = packageRepositories(entry, registry)
+  if (named.length > 1) return { repositories: named, label: basename(dirname(resolve(folder))) }
+  if (named.length === 1) return { repositories: named, label: (named[0] as LocalRegistryEntry).key }
+  const root = resolve(folder)
+  const homing = registry
+    .filter((candidate) => root === candidate.path || root.startsWith(`${candidate.path}${sep}`))
+    .sort((left, right) => right.path.length - left.path.length)[0]
+  return homing ? { repositories: [homing], label: homing.key } : { repositories: [], label: '' }
+}
+
+/** Held bullets that name a roadmap record by id, as `FO-PRINCIPAL-GOV-005`: the area code, then its number. */
+const RECORD_ID = /\b[A-Z][A-Z0-9]*(?:-[A-Z][A-Z0-9]*)*-\d{3,}\b/
+/** A Held bullet read as a step: it leads with `Step`, or names `step <n>` of a change. */
+const STEP_MENTION = /^(?:\*\*)?step\b|\bstep \d/i
+
+/**
+ * What one Held item is: a roadmap record where it names a record id, else a step where it leads with `Step` or names
+ * `step <n>`, else a change where it links a change document, else an item, a standing instruction or decision.
+ */
+const heldKind = (item: string): WorkPackageHeldKind['kind'] => {
+  if (RECORD_ID.test(item)) return 'record'
+  if (STEP_MENTION.test(item)) return 'step'
+  if (/\.change\.md\b/.test(item)) return 'change'
+  return 'item'
+}
+
+/** The Held section's items counted by kind, records first, then steps, changes and items. */
+const heldKinds = (body: string): readonly WorkPackageHeldKind[] => {
+  const items = section(body, /^## Held\s*$/, 2).filter((line) => line.startsWith('- '))
+  const counts = (['record', 'step', 'change', 'item'] as const).map((kind) => ({
+    kind,
+    count: items.filter((item) => heldKind(item) === kind).length
+  }))
+  return counts.filter((held) => held.count > 0)
 }
 
 /**
@@ -855,9 +910,9 @@ export const readWorkPackageBanner = async (
       resolved.warning === undefined ? [] : [resolved.warning]
     )
   ]
-  const repositories = packageRepositories(entry, registry)
+  const { repositories, label: roadmapLabel } = countedRepositories(entry, folder, registry)
   const records = await roadmapRecords(repositories)
-  const held = section(entry.body, /^## Held\s*$/, 2).filter((line) => line.startsWith('- ')).length
+  const held = heldKinds(entry.body)
   const label = entry.fields['ki-label']
   return {
     id,
@@ -872,7 +927,7 @@ export const readWorkPackageBanner = async (
     changes: documents.length,
     held,
     meetings: await openMeetings(store, id, actorIds(entry.fields['ki-workers'])),
-    roadmap: roadmapCounts(records, await territoryIdeas(repositories, stateDirectory)),
+    roadmap: roadmapCounts(records, await territoryIdeas(repositories, stateDirectory), roadmapLabel),
     toAccept: recordsToAccept(entry, records),
     warnings
   }

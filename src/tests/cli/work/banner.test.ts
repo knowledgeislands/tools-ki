@@ -265,9 +265,9 @@ describe('ki work banner', () => {
         '',
         '🤖 0 do · 0 defer · 👤 4 do · 0 defer · ⛔ 0 blocked',
         '',
-        '🗺️ roadmap · 3 records · 2 open · 1 done awaiting prune · 2 ideas',
+        '🗺️ roadmap (principal) · 3 records · 2 open · 1 done awaiting prune · 2 ideas',
         '',
-        '📦 package · changes 3 · open 4 · held 2 · meetings 2',
+        '📦 package · changes 3 · open 4 · held 2 items · meetings 2',
         '',
         '- 👤 do · SUB-Q · owner · at Tuesday 17 November 10:00',
         '- 👤 do · ALPHA-ONE · owner · at yesterday 22:00',
@@ -299,9 +299,9 @@ describe('ki work banner', () => {
         '',
         '🤖 0 do · 0 defer · 👤 0 do · 0 defer · ⛔ 0 blocked',
         '',
-        '🗺️ roadmap · 3 records · 2 open · 1 done awaiting prune · 2 ideas',
+        '🗺️ roadmap (principal) · 3 records · 2 open · 1 done awaiting prune · 2 ideas',
         '',
-        '📦 package · changes 3 · open 0 · held 2 · meetings 2',
+        '📦 package · changes 3 · open 0 · held 2 items · meetings 2',
         '',
         'Ward (🏛️ 🔑 ex.summit)',
         ''
@@ -492,9 +492,9 @@ describe('ki work banner', () => {
         '',
         '🤖 3 do · 5 defer · 👤 6 do · 3 defer · ⛔ 0 blocked',
         '',
-        '🗺️ roadmap · 3 records · 2 open · 1 done awaiting prune · 2 ideas',
+        '🗺️ roadmap (principal) · 3 records · 2 open · 1 done awaiting prune · 2 ideas',
         '',
-        '📦 package · changes 5 · open 8 · held 2 · meetings 2',
+        '📦 package · changes 5 · open 8 · held 2 items · meetings 2',
         '',
         '- 🤖 do · Land the reader · Ward · at 02:00',
         '- 🤖 do · 30-gamma step 3 · Ward · at 02:00',
@@ -569,9 +569,9 @@ describe('ki work banner', () => {
         '',
         '🤖 1 do · 0 defer · 👤 4 do · 0 defer · ⛔ 5 blocked',
         '',
-        '🗺️ roadmap · 3 records · 2 open · 1 done awaiting prune · 2 ideas',
+        '🗺️ roadmap (principal) · 3 records · 2 open · 1 done awaiting prune · 2 ideas',
         '',
-        '📦 package · changes 4 · open 5 · held 2 · meetings 2',
+        '📦 package · changes 4 · open 5 · held 2 items · meetings 2',
         '',
         '- 🤖 do · Not blocked · Ward · at 02:00',
         '- 👤 do · SUB-Q · owner · at Tuesday 17 November 10:00',
@@ -1002,7 +1002,7 @@ describe('ki work banner', () => {
       '',
       '### 🏁 Finished · Example summit closed at 01:00 GMT',
       '',
-      '🗺️ roadmap · 3 records · 2 open · 1 done awaiting prune · 2 ideas',
+      '🗺️ roadmap (principal) · 3 records · 2 open · 1 done awaiting prune · 2 ideas',
       ''
     ])
     const unlabelled = await setup({ 'ki-state': 'finished', 'ki-label': "''" })
@@ -1031,7 +1031,7 @@ describe('ki work banner', () => {
   test('writes 🗺️ roadmap · none where no package repository has a roadmap', async () => {
     const box = await setup({ 'ki-repositories': '[]', 'ki-workers': undefined })
     expect((await banner(box, 'ex.summit --no-art')).stdout).toContain(
-      '🗺️ roadmap · none\n\n📦 package · changes 3 · open 4 · held 2 · meetings 1'
+      '🗺️ roadmap · none\n\n📦 package · changes 3 · open 4 · held 2 items · meetings 1'
     )
     await box.project.write('plain/.ki.toml', declaration(false))
     await box.project.write('bare/.ki.toml', declaration(true))
@@ -1054,7 +1054,7 @@ describe('ki work banner', () => {
       record(3, ['ki-horizon: next', 'ki-status: ready'])
     )
     expect((await banner(box, 'ex.summit --no-art')).stdout).toContain(
-      '🗺️ roadmap · 3 records · 3 open · 0 done awaiting prune · 2 ideas\n'
+      '🗺️ roadmap (ex) · 3 records · 3 open · 0 done awaiting prune · 2 ideas\n'
     )
     await box.project.write('store/work/ex/ex.summit/_index.md', entry({ 'ki-repositories': undefined }))
     expect((await banner(box, 'ex.summit --no-art')).stdout).toContain('🗺️ roadmap · none\n')
@@ -1069,26 +1069,79 @@ describe('ki work banner', () => {
     await registry(box, ['principal', 'tmx-principal', 'tmx-agent-backpack'])
     const line = async () =>
       (await banner(box, 'ex.summit --no-art')).stdout.split('\n').find((text) => text.startsWith('🗺️'))
-    expect(await line()).toBe('🗺️ roadmap · 0 records · 0 open · 0 done awaiting prune · 6 ideas')
+    expect(await line()).toBe('🗺️ roadmap (ex) · 0 records · 0 open · 0 done awaiting prune · 6 ideas')
     await box.project.write('tmx-agent-backpack/docs/roadmap/items/EX-001-triage.md', record(1, ['ki-status: triage']))
     await box.project.write(
       'store/work/ex/ex.summit/_index.md',
       entry({ 'ki-repositories': '\n  - tmx/tmx-agent-backpack' })
     )
-    expect(await line()).toBe('🗺️ roadmap · 1 record · 1 open · 0 done awaiting prune · 6 ideas')
+    expect(await line()).toBe('🗺️ roadmap (tmx-agent-backpack) · 1 record · 1 open · 0 done awaiting prune · 6 ideas')
     await registry(box, ['principal', 'tmx-agent-backpack'])
-    expect(await line()).toBe('🗺️ roadmap · 1 record · 1 open · 0 done awaiting prune · 0 ideas')
+    expect(await line()).toBe('🗺️ roadmap (tmx-agent-backpack) · 1 record · 1 open · 0 done awaiting prune · 0 ideas')
     await harbour(box, 'tmx-principal', [])
     await box.project.write('tmx-principal/+/_HARBOUR/only.md', '# Only\n')
     await registry(box, ['principal', 'tmx-principal', 'tmx-agent-backpack'])
-    expect(await line()).toBe('🗺️ roadmap · 1 record · 1 open · 0 done awaiting prune · 7 ideas')
+    expect(await line()).toBe('🗺️ roadmap (tmx-agent-backpack) · 1 record · 1 open · 0 done awaiting prune · 7 ideas')
     await box.project.write('tmx-agent-backpack/.ki.toml', declaration(true, 'tmx-agent-backpack', 'other-capital'))
-    expect(await line()).toBe('🗺️ roadmap · 1 record · 1 open · 0 done awaiting prune · 0 ideas')
+    expect(await line()).toBe('🗺️ roadmap (tmx-agent-backpack) · 1 record · 1 open · 0 done awaiting prune · 0 ideas')
     await box.project.write(
       'tmx-agent-backpack/.ki.toml',
       declaration(true, 'tmx-agent-backpack', 'tmx-agent-backpack')
     )
-    expect(await line()).toBe('🗺️ roadmap · 1 record · 1 open · 0 done awaiting prune · 0 ideas')
+    expect(await line()).toBe('🗺️ roadmap (tmx-agent-backpack) · 1 record · 1 open · 0 done awaiting prune · 0 ideas')
+  })
+
+  test('labels the roadmap line by the one repository counted, or by the territory folder where it sums several', async () => {
+    const box = await setup()
+    const line = async (prefix: string) =>
+      (await banner(box, 'ex.summit --no-art')).stdout.split('\n').find((text) => text.startsWith(prefix))
+    expect(await line('🗺️')).toBe('🗺️ roadmap (principal) · 3 records · 2 open · 1 done awaiting prune · 2 ideas')
+    await box.project.write('other/.ki.toml', declaration(true, 'other', 'principal'))
+    await box.project.write(
+      'other/docs/roadmap/items/EX-004-other.md',
+      record(4, ['ki-horizon: next', 'ki-status: ready'])
+    )
+    await registry(box, ['principal', 'other'])
+    await box.project.write(
+      'store/work/ex/ex.summit/_index.md',
+      entry({ 'ki-repositories': '\n  - ex/principal\n  - ex/other' })
+    )
+    expect(await line('🗺️')).toBe('🗺️ roadmap (ex) · 4 records · 3 open · 1 done awaiting prune · 2 ideas')
+  })
+
+  test('counts the repository homing the package, labelled by it, where ki-repositories lists none', async () => {
+    const box = await setup({ 'ki-repositories': undefined })
+    await box.project.write('store/.ki.toml', declaration(true))
+    await box.project.write(
+      'store/docs/roadmap/items/EX-001-home.md',
+      record(1, ['ki-horizon: next', 'ki-status: ready'])
+    )
+    await registry(box, ['principal', 'store'])
+    expect((await banner(box, 'ex.summit --no-art')).stdout).toContain(
+      '🗺️ roadmap (store) · 1 record · 1 open · 0 done awaiting prune · 0 ideas\n'
+    )
+  })
+
+  test('names what the package holds on the package line: records, steps, changes and other items, or none', async () => {
+    const box = await setup()
+    const line = async (held: readonly string[]) => {
+      await box.project.write('store/work/ex/ex.summit/_index.md', entry({}, held))
+      return (await banner(box, 'ex.summit --no-art')).stdout.split('\n').find((text) => text.startsWith('📦'))
+    }
+    expect(await line([])).toBe('📦 package · changes 3 · open 4 · held none · meetings 2')
+    expect(await line(['**SIERRA-ACCESS,** held as EX-PRINCIPAL-GOV-005 on the roadmap.'])).toBe(
+      '📦 package · changes 3 · open 4 · held 1 record · meetings 2'
+    )
+    expect(
+      await line([
+        '**One:** EX-PRINCIPAL-GOV-005, in principal.',
+        '**Two:** EX-PRINCIPAL-GOV-006, in principal.',
+        'Step 23 Estate stocktake (24), held until the migration is done.'
+      ])
+    ).toBe('📦 package · changes 3 · open 4 · held 2 records, 1 step · meetings 2')
+    expect(await line(['[Two (10)](10-two.change.md) waits.', '**STANDING-HOLD:** nothing moves.'])).toBe(
+      '📦 package · changes 3 · open 4 · held 1 change, 1 item · meetings 2'
+    )
   })
 
   test('finds the package and its store from the working directory when none is named', async () => {
@@ -1309,9 +1362,9 @@ describe('ki work banner', () => {
       [
         '🤖 3 do · 0 defer · 👤 5 do · 1 defer · ⛔ 2 blocked',
         '',
-        '🗺️ roadmap · 3 records · 2 open · 1 done awaiting prune · 2 ideas',
+        '🗺️ roadmap (principal) · 3 records · 2 open · 1 done awaiting prune · 2 ideas',
         '',
-        '📦 package · changes 4 · open 4 · held 2 · meetings 2',
+        '📦 package · changes 4 · open 4 · held 2 items · meetings 2',
         '',
         '- 🤖 do · Land the readers · run/near · at 03:02',
         '- 🤖 do · Land the reader · Ward · at 02:00',
@@ -1420,9 +1473,9 @@ describe('ki work banner', () => {
         '',
         '🤖 7 do · 1 defer · 👤 1 do · 1 defer · ⛔ 1 blocked',
         '',
-        '🗺️ roadmap · 5 records · 4 open · 1 done awaiting prune · 1 idea',
+        '🗺️ roadmap (ways) · 5 records · 4 open · 1 done awaiting prune · 1 idea',
         '',
-        '📦 package · changes 3 · open 2 · held 0 · meetings 0',
+        '📦 package · changes 3 · open 2 · held none · meetings 0',
         '',
         '- 🤖 do · work-model · run/work-model · at 23:20',
         '- 🤖 do · tools-burndown fix · run/tools-burndown · at 23:05',
@@ -1442,9 +1495,9 @@ describe('ki work banner', () => {
       [
         '🤖 6 do · 1 defer · 👤 1 do · 1 defer · ⛔ 2 blocked',
         '',
-        '🗺️ roadmap · 5 records · 4 open · 1 done awaiting prune · 1 idea',
+        '🗺️ roadmap (ways) · 5 records · 4 open · 1 done awaiting prune · 1 idea',
         '',
-        '📦 package · changes 3 · open 2 · held 0 · meetings 0',
+        '📦 package · changes 3 · open 2 · held none · meetings 0',
         '',
         '- 🤖 do · tools-burndown fix · run/tools-burndown · at 23:05',
         '- 🤖 do · Name the work routes · Kitteth · at 21:30',

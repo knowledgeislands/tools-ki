@@ -223,7 +223,7 @@ const roadmapLine = (banner: WorkPackageBanner): string => {
   const roadmap = banner.roadmap
   if (!roadmap) return '🗺️ roadmap · none'
   return [
-    '🗺️ roadmap',
+    `🗺️ roadmap (${roadmap.label})`,
     plural(roadmap.records, 'record', 'records'),
     `${roadmap.open} open`,
     `${roadmap.done} done awaiting prune`,
@@ -231,8 +231,14 @@ const roadmapLine = (banner: WorkPackageBanner): string => {
   ].join(' · ')
 }
 
+/** What Held lists, `none`, or each kind counted, records first, joined by a comma: `2 records, 1 step`. */
+const heldText = (banner: WorkPackageBanner): string =>
+  banner.held.length === 0
+    ? 'none'
+    : banner.held.map((held) => plural(held.count, held.kind, `${held.kind}s`)).join(', ')
+
 const packageLine = (banner: WorkPackageBanner): string =>
-  `📦 package · changes ${banner.changes} · open ${banner.queries.length} · held ${banner.held} · meetings ${banner.meetings}`
+  `📦 package · changes ${banner.changes} · open ${banner.queries.length} · held ${heldText(banner)} · meetings ${banner.meetings}`
 
 /**
  * A deferred item's release in local time: `until 4 December`, `until 4 December 16:30`, `after <change> (<n>)`, or
