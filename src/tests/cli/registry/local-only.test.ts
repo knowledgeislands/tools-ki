@@ -128,3 +128,12 @@ test('rejects malformed local-only registry records and repeated local-only path
     'repositories repeats a path'
   )
 })
+
+test('treats a remote listing without standard output as no remote', async () => {
+  const box = await sandbox()
+  box.setRunner(async () => ({ exitCode: 0, output: '' }))
+  await box.project.write('.ki.toml', declaration)
+  const root = await realpath(box.project.path)
+
+  expect((await box.run(['ki', 'registry', '--repo', root, 'add', '--local-only'])).exitCode).toBe(0)
+})
