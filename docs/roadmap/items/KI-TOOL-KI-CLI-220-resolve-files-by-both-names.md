@@ -1,7 +1,7 @@
 ---
 ki-id: KI-TOOL-KI-CLI-220
 ki-area: CLI
-title: Resolve files by both names
+title: Resolve both file names
 ki-project: tools-burndown
 ki-priority: medium
 ki-size: m
@@ -14,7 +14,7 @@ ki-created-at: 2026-12-07T15:10:00Z
 ki-updated-at: 2026-12-07T15:10:00Z
 ---
 
-# KI-TOOL-KI-CLI-220: Resolve files by both names
+# KI-TOOL-KI-CLI-220: Resolve both file names
 
 ## Goal
 

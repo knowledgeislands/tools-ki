@@ -2,7 +2,6 @@
 ki-id: KI-TOOL-KI-CLI-218
 ki-area: CLI
 title: Area-coded resolution targets
-ki-horizon: next
 ki-project: tools-burndown
 ki-priority: low
 ki-size: s

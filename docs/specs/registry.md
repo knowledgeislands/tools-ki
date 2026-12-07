@@ -68,7 +68,7 @@ _Evidence:_ The named registry contract tests are part of the passing `bun run t
 
 `ki registry add --local-only` MUST register exactly one repository that has no Git remote, recording `local_only = true` with no GitHub identity in the machine-local registry only, and MUST refuse a repository that has a remote. Checks that assume a remote MUST skip a local-only entry, and `ki` MUST NOT add a remote to it or publish it.
 
-_Conformance:_ partial
+_Conformance:_ pending
 
 _Verify:_ manual check in a scratch state directory; no automated test while test-suite runs are stopped (KI-TOOL-KI-CLI-219).
 
