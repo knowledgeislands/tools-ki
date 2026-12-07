@@ -59,6 +59,17 @@ describe('[ki repo repair]', () => {
     expect(repair.output).toContain('Registry: already registered')
   })
 
+  test('conforms a local-only repository without writing a GitHub identity into the registry', async () => {
+    const box = await preparedRepository()
+    const root = await realpath(box.project.path)
+    const registry = `schema = 1\n\n[repositories."project"]\nlocal_only = true\npath = ${JSON.stringify(root)}\n`
+    await box.state.write('ki/registry.toml', registry)
+
+    await box.run('ki repo conform')
+
+    expect(await box.state.read('ki/registry.toml')).toBe(registry)
+  })
+
   test('registers the selected physical root before repairing a missing compatible projection', async () => {
     const box = await preparedRepository()
     const projection = `${box.project.path}/.agents/skills/ki-example`
