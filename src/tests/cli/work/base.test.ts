@@ -356,6 +356,40 @@ describe('ki work base', () => {
     })
   })
 
+  test('finds a store input by its kebab-case name, then its old name with a warning, and by neither when both exist', async () => {
+    const box = await sandbox()
+    await register(box)
+    await store(box)
+    await packages(box)
+    await box.root.write(`${SUMMIT}/Old Doc.md`, change('draft', []))
+    await box.root.write(`${SUMMIT}/both-doc.md`, change('draft', []))
+    await box.root.write(`${SUMMIT}/Both Doc.md`, change('draft', []))
+    await box.root.write(`${SUMMIT}/Cased-Doc.md`, change('draft', []))
+    await box.root.write(
+      `${SUMMIT}/10-names.change.md`,
+      change('draft', [
+        'Old Doc.md@2026-11-21',
+        'both-doc.md@2026-11-21',
+        'Both Doc.md@2026-11-21',
+        'cased-doc.md@2026-11-21'
+      ])
+    )
+    const { result, json } = await report(box)
+    const names = inputsOf(json, '10-names.change.md')
+    expect(names['Old Doc.md@2026-11-21']).toMatchObject({ verdict: 'current' })
+    expect(names['both-doc.md@2026-11-21']).toMatchObject({ verdict: 'current' })
+    expect(names['Both Doc.md@2026-11-21']).toMatchObject({
+      verdict: 'unknown',
+      reason: expect.stringContaining('both-doc.md and ') as string
+    })
+    // A name differing only in case is not the file, whatever the file system matches.
+    expect(names['cased-doc.md@2026-11-21']).toMatchObject({
+      verdict: 'unknown',
+      reason: 'cased-doc.md is not in the store'
+    })
+    expect(result.stderr).toContain('Old Doc.md is the old form of old-doc.md; rename it to lowercase kebab-case')
+  })
+
   test('renders the text report, exiting 1 when any document is moved or unknown and 0 when all are current', async () => {
     const box = await sandbox()
     const { base } = await backpack(box)

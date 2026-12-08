@@ -342,7 +342,8 @@ export const createWorkCommand = (context: KiContext): Command => {
               .sort((left, right) => (left.path < right.path ? -1 : 1)),
             checkouts: registry,
             runner: context.runner,
-            environment: context.environment
+            environment: context.environment,
+            warn: (message) => context.stderr.write(`ki: warning: ${message}\n`)
           })
           if (options.format === 'json') context.stdout.write(`${JSON.stringify(report, null, 2)}\n`)
           else context.stdout.write(`${renderBaseCheck(report)}\n`)

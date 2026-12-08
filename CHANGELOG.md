@@ -2,6 +2,10 @@
 
 This is the consolidated Pre-1.0 baseline for KI's current command surface and notable changes. It is updated as the tool evolves rather than divided into 0.x release entries. Tags, GitHub releases, and commit history identify exact 0.x snapshots.
 
+## Unreleased
+
+- File names read in both forms (KI-TOOL-KI-CLI-220, ki.apex change 70, step 3): `ki work base` finds a store file a change document's `ki-inputs` names by its lowercase kebab-case name first and its old name second, with one warning on standard error for the old form and, where both exist, an `unknown` verdict naming both paths. The lookup is one shared resolver, `resolveByName`, and compares every folder and file name byte for byte, so a name differing only in case is not found on macOS either. It never renames a file, and drops no old form: that waits for each territory to be clean.
+
 ## 0.20.2 (8 December 2026)
 
 - Backpack pin moved (SITE-PIN, KI-TOOL-KI-CLI-202): the canonical backpack pin is now `ki-agent-backpack` `e82814af0`, up from `a61a9bcc`, so it carries the `ki-repo-packages` filter (8498c9f5c) that reads a consumer's own vendored copy with a root lock as declared, not as an undeclared package; the Knowledge Islands site's CONFIG-1 failed on its vendored `packages/stoa/tooling/lock.js` until now. The archive digest is `9d6d17a68392`, checked by hand against a fresh download. This is a pin move only.

@@ -1,0 +1,140 @@
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { describe, expect, test } from 'vitest'
+import { KiError } from '../errors.ts'
+import { exemptName, fileNameFor, kebabName, listsPath, resolveByName, resolveRelative, slugTitle } from './names.ts'
+
+const folder = async (files: readonly string[]): Promise<string> => {
+  const root = await mkdtemp(join(tmpdir(), 'ki-names-'))
+  for (const file of files) {
+    await mkdir(join(root, file, '..'), { recursive: true })
+    await writeFile(join(root, file), 'x\n')
+  }
+  return root
+}
+
+describe('slugging a title', () => {
+  test.each([
+    ['Working note', 'working-note'],
+    ['  Spaces   and__underscores ', 'spaces-and-underscores'],
+    ['Capitals AND Punctuation!?', 'capitals-and-punctuation'],
+    ['repeated---hyphens', 'repeated-hyphens'],
+    ['Café déjà vu', 'cafe-deja-vu'],
+    ['v2.0 release', 'v2-0-release'],
+    ['!!!', '']
+  ])('%s becomes %s', (title, slug) => {
+    expect(slugTitle(title)).toBe(slug)
+  })
+
+  test('names a file from a title, refusing one with nothing to name it by', () => {
+    expect(fileNameFor('Harbour Delivery: Q4')).toBe('harbour-delivery-q4.md')
+    expect(fileNameFor('Change title', '.change.md')).toBe('change-title.change.md')
+    expect(() => fileNameFor('???')).toThrow(KiError)
+  })
+})
+
+describe('kebab-case names', () => {
+  test.each([
+    ['Working Note.md', 'working-note.md'],
+    ['working_note.MD', 'working-note.md'],
+    ['10-Moved Doc.change.md', '10-moved-doc.change.md'],
+    ['already-kebab.md', 'already-kebab.md'],
+    ['no extension Name', 'no-extension-name']
+  ])('%s becomes %s', (name, kebab) => {
+    expect(kebabName(name)).toBe(kebab)
+  })
+
+  test.each([
+    'README.md',
+    'AGENTS.md',
+    'Dockerfile',
+    '_Index.md',
+    '.Hidden',
+    'KI-TOOL-KI-CLI-215-kb-lowercase-zone-keys.md',
+    'ADR-KI-HARNESS-001-repository-structure.md',
+    '20261204T101500Z-Note.md'
+  ])('leaves the exempt name %s alone', (name) => {
+    expect(exemptName(name)).toBe(true)
+    expect(kebabName(name)).toBe(name)
+  })
+
+  test('leaves a name with no letter or digit in its stem', () => {
+    expect(kebabName('!!!.md')).toBe('!!!.md')
+  })
+})
+
+describe('resolving a file by both names', () => {
+  test('finds the kebab-case name', async () => {
+    const root = await folder(['working-note.md'])
+    const warnings: string[] = []
+    expect(await resolveByName(root, 'working-note.md', (message) => warnings.push(message))).toBe('working-note.md')
+    expect(warnings).toEqual([])
+    await rm(root, { recursive: true })
+  })
+
+  test('finds the old name by its kebab-case name first, warning once', async () => {
+    const root = await folder(['Working Note.md'])
+    const warnings: string[] = []
+    expect(await resolveByName(root, 'Working Note.md', (message) => warnings.push(message))).toBe('Working Note.md')
+    expect(warnings).toEqual([
+      `${join(root, 'Working Note.md')} is the old form of working-note.md; rename it to lowercase kebab-case`
+    ])
+    await rm(root, { recursive: true })
+  })
+
+  test('prefers the kebab-case name, and fails naming both when both exist', async () => {
+    const root = await folder(['Working Note.md', 'working-note.md'])
+    await expect(resolveByName(root, 'Working Note.md')).rejects.toThrow(
+      `${join(root, 'working-note.md')} and ${join(root, 'Working Note.md')} both exist`
+    )
+    expect(await resolveByName(root, 'working-note.md')).toBe('working-note.md')
+    await rm(root, { recursive: true })
+  })
+
+  test('finds nothing, and tolerates a missing folder and a missing warning callback', async () => {
+    const root = await folder(['Old Name.md'])
+    expect(await resolveByName(root, 'absent.md')).toBeUndefined()
+    expect(await resolveByName(join(root, 'nowhere'), 'a.md')).toBeUndefined()
+    expect(await resolveByName(root, 'Old Name.md')).toBe('Old Name.md')
+    await rm(root, { recursive: true })
+  })
+
+  test('compares case exactly, so a name differing only in case is not found on any file system', async () => {
+    const root = await folder(['Working-Note.md', 'Docs/Page.md'])
+    expect(await resolveByName(root, 'working-note.md')).toBeUndefined()
+    expect(await resolveRelative(root, 'docs/Page.md')).toBeUndefined()
+    expect(await resolveRelative(root, 'Docs/page.md')).toBeUndefined()
+    expect(await resolveRelative(root, 'Docs/Page.md')).toBe('Docs/Page.md')
+    await rm(root, { recursive: true })
+  })
+
+  test('resolves a path under its folders, and a bare file name', async () => {
+    const root = await folder(['work/ex/Old Doc.md', 'top.md'])
+    const warnings: string[] = []
+    expect(await resolveRelative(root, 'work/ex/Old Doc.md', (message) => warnings.push(message))).toBe(
+      'work/ex/Old Doc.md'
+    )
+    expect(warnings).toHaveLength(1)
+    expect(await resolveRelative(root, 'top.md')).toBe('top.md')
+    expect(await resolveRelative(root, 'work/missing/x.md')).toBeUndefined()
+    await rm(root, { recursive: true })
+  })
+})
+
+describe('matching a path in a Git listing', () => {
+  const listing = ['.husky/pre-commit', 'Docs/Page.md', 'src/a.ts'].join('\0')
+
+  test('matches the path or anything under it', () => {
+    expect(listsPath(listing, 'Docs/Page.md')).toBe(true)
+    expect(listsPath(listing, '.husky/')).toBe(true)
+    expect(listsPath(listing, 'src')).toBe(true)
+  })
+
+  test('compares case exactly', () => {
+    expect(listsPath(listing, 'docs/page.md')).toBe(false)
+    expect(listsPath(listing, 'Docs/page.md')).toBe(false)
+    expect(listsPath(listing, '.HUSKY')).toBe(false)
+    expect(listsPath(listing, 'sr')).toBe(false)
+  })
+})

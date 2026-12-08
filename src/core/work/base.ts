@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { join, posix } from 'node:path'
+import { resolveRelative } from '../filesystem/names.ts'
 import type { Runner } from '../runtime/runner.ts'
 import { aliasForms } from './aliases.ts'
 import { frontMatter } from './store.ts'
@@ -84,6 +85,8 @@ export interface BaseCheckRequest {
   readonly checkouts: readonly BaseCheckout[]
   readonly runner: Runner
   readonly environment: NodeJS.ProcessEnv
+  /** Told once of each input found only under its old, not lowercase kebab-case, file name. */
+  readonly warn?: (message: string) => void
 }
 
 /** A Git checkout a ref is resolved in: a registered repository, or the store itself. */
@@ -207,11 +210,15 @@ const refTime = (ref: string): number =>
 const findStoreFile = async (
   file: string,
   document: BaseDocumentSource,
-  store: string
+  store: string,
+  warn?: (message: string) => void
 ): Promise<{ readonly path: string; readonly text: string } | undefined> => {
   for (const written of [posix.normalize(posix.join(posix.dirname(document.path), file)), posix.normalize(file)])
-    for (const path of aliasForms(written)) {
-      if (path.startsWith('../')) continue
+    for (const form of aliasForms(written)) {
+      if (form.startsWith('../')) continue
+      // The file's lowercase kebab-case name first, its old name second, each folder and name compared byte for byte.
+      const path = await resolveRelative(store, form, warn)
+      if (path === undefined) continue
       const text = await readFile(join(store, path), 'utf8').catch(() => undefined)
       if (text !== undefined) return { path, text }
     }
@@ -260,7 +267,12 @@ const checkInput = async (
     .split(/\s/)[0] as string
   if (URL_INPUT.test(ref)) return input(written, 'unchecked', 'versioned by its URL, outside Git and the store')
   const repository = REPOSITORY_INPUT.exec(head)
-  const found = repository?.[2] === undefined ? await findStoreFile(head, document, request.store) : undefined
+  const found =
+    repository?.[2] === undefined
+      ? await findStoreFile(head, document, request.store, request.warn).catch((error: Error) => error)
+      : undefined
+  // A name held in both forms stops its own input, not the check.
+  if (found instanceof Error) return input(written, 'unknown', found.message)
   if (found !== undefined) return storeInput(written, found, ref, request, git)
   if (repository === null) {
     if (/\s/.test(head) && DATE_REF.test(ref)) return input(written, 'unchecked', 'dated, outside Git and the store')
