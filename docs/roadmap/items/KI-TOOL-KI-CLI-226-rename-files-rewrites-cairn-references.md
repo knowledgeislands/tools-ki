@@ -3,15 +3,18 @@ ki-id: KI-TOOL-KI-CLI-226
 ki-area: CLI
 title: Rename-files rewrites Cairn references
 ki-project: tools-burndown
+ki-kind: deliver
+ki-purpose: capability
 ki-priority: medium
+ki-horizon: now
 ki-size: m
 ki-assignee: work/ki.tools
-ki-status: triage
+ki-status: in-progress
 ki-blocks: []
 ki-blocked-by: []
-ki-baseline-ref: null
+ki-baseline-ref: 00d8c27c6cbcceb2ef72f3f79fc7c318695322f4
 ki-created-at: 2026-12-08T04:08:00Z
-ki-updated-at: 2026-12-08T04:08:00Z
+ki-updated-at: 2026-12-08T04:16:00Z
 ---
 
 # KI-TOOL-KI-CLI-226: Rename-files rewrites Cairn references
