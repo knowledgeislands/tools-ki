@@ -1,4 +1,4 @@
-import { realpath, writeFile } from 'node:fs/promises'
+import { realpath, rm, writeFile } from 'node:fs/promises'
 import { describe, expect, test } from 'vitest'
 import { runCommand, type Sandbox, sandbox } from '../_cli_helper.ts'
 
@@ -28,6 +28,8 @@ const fixture = async (): Promise<{ box: Sandbox; root: string }> => {
   await area.write('docs/Plan.md', '# Plan\n')
   await area.write('docs/KI-TOOL-CLI-101-Keep.md', '# Record\n')
   await area.write('data/Sheet_One.CSV', 'a,b\n')
+  await area.write('docs/Gone.md', '# Gone\n')
+  await area.write('docs/Empty.md', '---\nki-inputs: []\nki-outputs:\nother:\n  - docs/Plan.md\n---\n')
   await area.write('sources-x/Big File.md', 'untouched [x](../docs/My%20Notes.md)\n')
   await area.write(
     'docs/index.md',
@@ -43,9 +45,13 @@ const fixture = async (): Promise<{ box: Sandbox; root: string }> => {
       '[blob](https://github.com/example/names/blob/main/docs/My%20Notes.md#x) ',
       '[other](https://github.com/example/other/blob/main/docs/My%20Notes.md)',
       '[record](KI-TOOL-CLI-101-Keep.md) [up](../../outside/Thing.md)',
+      '[angle](<My Notes.md>) [anchor](#top) [bad](Bad%ZZ.md) [[#Head]] [[plan]] [[Gone]] [[Plan.md]]',
+      '[ref][r]',
+      '',
+      '[r]: Plan.md',
       '',
       '```',
-      '[code](My Notes.md)',
+      '[code](My Notes.md) [[Plan]]',
       '```',
       ''
     ].join('\n')
@@ -119,7 +125,7 @@ describe('[ki repo rename-files]', () => {
     expect(index).toContain('[code](My Notes.md)')
     expect(await box.project.read('sources-x/Big File.md')).toContain('../docs/My%20Notes.md')
     const message = await box.project.git(['log', '-1', '--format=%s'])
-    expect(message).toBe('chore(files): rename 3 files to kebab-case')
+    expect(message).toBe('chore(files): rename 5 files to kebab-case')
     const changed = await box.project.git(['show', '--stat', '--format=', '--name-status', 'HEAD'])
     expect(changed).not.toContain('sources-x')
   })
@@ -140,12 +146,21 @@ describe('[ki repo rename-files]', () => {
   test('refuses on a dirty tree', async () => {
     const { box, root } = await fixture()
     await writeFile(`${root}/docs/Plan.md`, '# Plan changed\n')
+    await rm(`${root}/docs/Gone.md`)
     const dry = await run(box, root)
     expect(dry.stdout).toContain('--apply would refuse')
     const result = await run(box, root, true)
     expect(result.exitCode).not.toBe(0)
     expect(result.output).toContain('uncommitted changes')
+    expect(result.output).not.toContain(', ...')
     expect(await box.project.git(['rev-list', '--count', 'HEAD'])).toBe('1')
+  })
+
+  test('names only the first of many uncommitted paths', async () => {
+    const { box, root } = await fixture()
+    for (const name of ['a', 'b', 'c', 'd', 'e', 'f']) await writeFile(`${root}/${name}.txt`, name)
+    const result = await run(box, root, true)
+    expect(result.output).toContain('a.txt, b.txt, c.txt, d.txt, e.txt, ...')
   })
 
   test('refuses a rename whose target exists and changes nothing', async () => {
@@ -198,5 +213,59 @@ describe('[ki repo rename-files]', () => {
     expect(result.exitCode).toBe(0)
     expect(result.stdout).toContain('nothing to rename')
     expect(await box.project.git(['rev-list', '--count', 'HEAD'])).toBe('1')
+  })
+
+  test('names a single file in the commit subject', async () => {
+    const box = await sandbox()
+    box.setRunner(runCommand)
+    await box.project.write('.ki.toml', '[repo]\nbackpacks = ["knowledgeislands/ki-agent-backpack"]\n')
+    await box.project.write('One File.md', '# one\n')
+    await box.project.git(['init', '-q', '-b', 'main'])
+    await box.project.git(['config', 'user.name', 'ki sandbox'])
+    await box.project.git(['config', 'user.email', 'sandbox@ki.invalid'])
+    await box.project.git(['add', '--all'])
+    await box.project.git(['commit', '-q', '-m', 'x'])
+    const result = await run(box, await realpath(box.project.path), true)
+    expect(result.exitCode).toBe(0)
+    expect(await box.project.git(['log', '-1', '--format=%s'])).toBe('chore(files): rename 1 file to kebab-case')
+  })
+
+  test('does not read blob links where the repository declares no identity', async () => {
+    const box = await sandbox()
+    box.setRunner(runCommand)
+    await box.project.write('.ki.toml', '[repo]\nbackpacks = ["knowledgeislands/ki-agent-backpack"]\n')
+    await box.project.write('One File.md', '# one\n')
+    await box.project.write('index.md', 'https://github.com/example/names/blob/main/One%20File.md\n')
+    await box.project.git(['init', '-q', '-b', 'main'])
+    await box.project.git(['add', '--all'])
+    await box.project.git(['commit', '-q', '-m', 'x'])
+    const result = await run(box, await realpath(box.project.path))
+    expect(result.stdout).toContain('One File.md -> one-file.md')
+    expect(result.stdout).toContain('LINKS=0')
+  })
+
+  test('refuses a directory that is not the root of a Git working tree', async () => {
+    const { box, root } = await fixture()
+    await box.project.write('inner/.ki.toml', declaration)
+    const result = await run(box, `${root}/inner`)
+    expect(result.exitCode).not.toBe(0)
+    expect(result.output).toContain('not the root of a Git working tree')
+  })
+
+  test('reports a git failure outside any repository', async () => {
+    const box = await sandbox()
+    box.setRunner(runCommand)
+    await box.project.write('.ki.toml', declaration)
+    const result = await run(box, await realpath(box.project.path))
+    expect(result.exitCode).not.toBe(0)
+    expect(result.output).toContain('git rev-parse failed')
+  })
+
+  test('runs on exactly one repository', async () => {
+    const { box, root } = await fixture()
+    await box.project.write('inner/.ki.toml', declaration)
+    const result = await box.run(`ki repo --repo ${root} --repo ${root}/inner rename-files`)
+    expect(result.output).toContain('exactly one repository')
+    expect(result.exitCode).not.toBe(0)
   })
 })

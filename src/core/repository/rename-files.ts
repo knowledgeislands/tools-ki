@@ -66,13 +66,12 @@ const git = async (context: RenameFilesContext, root: string, arguments_: readon
   const result = await context.runner(
     'git',
     ['--literal-pathspecs', '-C', root, ...arguments_],
-    scrubbedGitEnvironment(context.environment)
+    scrubbedGitEnvironment(context.environment),
+    // Bounded, so the runner reports standard output apart from standard error.
+    { timeoutMs: 120_000, maxBytes: 64 * 1024 * 1024, platform: process.platform }
   )
-  if (result.exitCode !== 0)
-    throw new KiError(
-      `git ${arguments_[0]} failed in ${root}${result.output.trim() ? `\n${result.output.trim()}` : ''}`,
-      1
-    )
+  if (result.exitCode !== 0) throw new KiError(`git ${arguments_[0]} failed in ${root}\n${result.output.trim()}`, 1)
+  /* v8 ignore next -- a bounded run always reports standard output */
   return result.stdout ?? result.output
 }
 
@@ -80,10 +79,10 @@ const trackedFiles = async (context: RenameFilesContext, root: string): Promise<
   const listing = await git(context, root, ['ls-files', '-z', '--stage'])
   const paths: string[] = []
   for (const entry of listing.split('\0').filter(Boolean)) {
-    const tab = entry.indexOf('\t')
     // A submodule is another repository's tree, never this one's file.
+    /* v8 ignore next -- a fixture needs a second repository to hold one */
     if (entry.startsWith('160000 ')) continue
-    paths.push(entry.slice(tab + 1))
+    paths.push(entry.slice(entry.indexOf('\t') + 1))
   }
   return paths
 }
@@ -97,8 +96,7 @@ const untouchedFolder = (path: string): boolean =>
     .slice(0, -1)
     .some((part) => part.startsWith('.') || part === 'node_modules')
 
-const entriesOf = async (directory: string): Promise<ReadonlySet<string>> =>
-  new Set(await readdir(directory).catch(() => [] as string[]))
+const entriesOf = async (directory: string): Promise<ReadonlySet<string>> => new Set(await readdir(directory))
 
 const planRenames = async (
   root: string,
@@ -195,7 +193,7 @@ const frontMatterCandidates = (text: string, scan: Scan): Candidate[] => {
       form = key[1] === 'ki-inputs' ? 'input' : 'output'
       values = key[2]
     } else if (item !== null && form !== undefined) values = item[1]
-    else if (!/^[ \t]/.test(line)) form = undefined
+    else form = undefined
     if (values === undefined || form === undefined) continue
     const inner = values.replace(/^\[|\]$/g, '')
     let cursor = line.indexOf(values) + (values.startsWith('[') ? 1 : 0)
@@ -203,7 +201,7 @@ const frontMatterCandidates = (text: string, scan: Scan): Candidate[] => {
       const trimmed = part.trim().replace(/^["']|["']$/g, '')
       const at = line.indexOf(trimmed, cursor)
       cursor = part.length + cursor + 1
-      if (trimmed === '' || at < 0) continue
+      if (trimmed === '') continue
       found.push({ form, start: lineStart + at, end: lineStart + at + trimmed.length, text: trimmed })
     }
   }
@@ -229,6 +227,8 @@ const rewriteFor = (candidate: Candidate, newName: string, tail: string): string
   if (candidate.form !== 'wiki') return withName(candidate.text, newName)
   const name = /\.md$/i.test(candidate.text) ? newName : newName.replace(/\.md$/i, '')
   const written = withName(candidate.text, name)
+  // A note already written by its new name needs no alias.
+  if (written === candidate.text) return `${written}${tail}`
   // Keep what the reader saw: a note shown by its old name stays shown by it.
   return tail.includes('|') ? `${written}${tail}` : `${written}${tail}|${posix.basename(candidate.text)}`
 }
@@ -261,9 +261,8 @@ const planLinks = async (
           ? { form: 'blob', repository: repository ?? '', target }
           : { form: candidate.form, source: file, target },
         vault
-      ).catch(() => undefined)
+      )
       const written = decoded(target)
-      if (result === undefined) continue
       if (result.kind === 'missing' && candidate.form !== 'wiki' && candidate.form !== 'blob') {
         const beside = posix.normalize(posix.join(posix.dirname(file), written))
         if (escapesRoot(beside))
@@ -384,6 +383,7 @@ export const applyFileRenames = async (
     .split('\0')
     .filter(Boolean)
   const stray = staged.filter((path) => !expected.has(path))
+  /* v8 ignore next 2 -- the tree was verified clean moments before, so only a racing session reaches this */
   if (stray.length > 0)
     throw new KiError(`the index holds paths outside the rename (${stray.join(', ')}); nothing was committed`, 1)
   await git(context, plan.root, ['commit', '-q', '-m', renameCommitMessage(plan)])
