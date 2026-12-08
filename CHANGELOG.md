@@ -5,6 +5,7 @@ This is the consolidated Pre-1.0 baseline for KI's current command surface and n
 ## Unreleased
 
 - File names read in both forms (KI-TOOL-KI-CLI-220, ki.apex change 70, step 3): `ki work base` finds a store file a change document's `ki-inputs` names by its lowercase kebab-case name first and its old name second, with one warning on standard error for the old form and, where both exist, an `unknown` verdict naming both paths. The lookup is one shared resolver, `resolveByName`, and compares every folder and file name byte for byte, so a name differing only in case is not found on macOS either. It never renames a file, and drops no old form: that waits for each territory to be clean.
+- Paths compared byte for byte (KI-TOOL-KI-CLI-222, ki.apex change 70, step 3): the estate checks that ask Git whether a file is tracked, a symlink's and the pre-commit hook's and `.husky`'s, list with `git ls-files -z` and compare the listing exactly, because Git's pathspec matching folds case where `core.ignorecase` is set, as on macOS. A path differing only in case is no longer taken as tracked, so a check that passes on a Mac passes on Linux CI.
 
 ## 0.20.2 (8 December 2026)
 

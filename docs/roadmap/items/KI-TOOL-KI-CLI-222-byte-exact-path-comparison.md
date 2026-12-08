@@ -4,14 +4,15 @@ ki-area: CLI
 title: Byte-exact path comparison
 ki-project: tools-burndown
 ki-priority: medium
+ki-horizon: now
 ki-size: s
 ki-assignee: work/ki.tools
-ki-status: triage
+ki-status: in-progress
 ki-blocks: [KI-TOOL-KI-CLI-225]
 ki-blocked-by: []
-ki-baseline-ref: null
+ki-baseline-ref: 82d72d23b26fd8a518e103e3e11b11a2b0607830
 ki-created-at: 2026-12-07T15:10:00Z
-ki-updated-at: 2026-12-07T15:10:00Z
+ki-updated-at: 2026-12-08T02:59:00Z
 ---
 
 # KI-TOOL-KI-CLI-222: Byte-exact path comparison
@@ -28,6 +29,34 @@ Kris, 7 December 2026: file names should move gradually to lowercase kebab-case,
 
 - **In:** every path comparison in the link check, `ki-inputs` and `ki-outputs` checks and Git file-list matching; a test that fails on a case-only mismatch whatever the host's file system; the check runs the same on both hosts in CI.
 - **Out:** changing how Git or the host file system stores names.
+
+## Pull
+
+### Approach
+
+Path matches compare case exactly. `git ls-files --error-unmatch` matches a pathspec case-insensitively where Git's `core.ignorecase` is set, as on macOS, so the tracked-file checks in `src/core/estate/host.ts` (a symlink's tracked state) and `src/core/estate/hooks.ts` (the pre-commit hook and the `.husky` folder) now list with `ls-files -z` and compare the listing byte for byte through `listsPath` in `src/core/filesystem/names.ts`. Store inputs are found through `resolveRelative`, which lists each folder rather than asking the file system (KI-TOOL-KI-CLI-220). Left as they stand: `src/core/work/prune-commit.ts`, which already compares a `git ls-files -z` listing exactly in a `Set`, and the wikilink resolver in `src/core/markdown/vault.ts`, which is case-insensitive on purpose as Obsidian is, reports the on-disk spelling, and is KI-TOOL-KI-CLI-221's.
+
+### Acceptance
+
+- A path differing from a tracked or stored one only in case is not matched, on macOS and on Linux alike.
+- Tests use names that differ only in case and pass on either file system.
+- Coverage stays at 100% and full gate clean.
+
+### Dependencies
+
+None; adopted from triage under ki.apex change 70 (`work/ki/ki.apex/70-lowercase-file-names.change.md`), step 3, which Loreward unblocked under FREE-REIN a on 8 December 2026.
+
+### Open questions
+
+None; RECORD-IDS a (record identifiers keep their capitals and stay exempt) is decided in change 70, 7.1.
+
+### Repositories
+
+tools-ki only.
+
+### Package
+
+ki.tools.
 
 ## Discussion
 

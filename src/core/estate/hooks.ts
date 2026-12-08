@@ -1,6 +1,7 @@
 import { lstat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { REPOSITORY_DECLARATION_FILE } from '../configuration/index.ts'
+import { listsPath } from '../filesystem/names.ts'
 import { currentBinding, HOOK_DIRECTORY } from '../repository/hooks.ts'
 import { scrubbedGitEnvironment } from '../runtime/git.ts'
 import { localRegistryPath, requiredLocalRegistry } from '../storage/local-registry.ts'
@@ -64,7 +65,9 @@ export const planHookSweep = async (ports: EstatePorts): Promise<HookSweepPlan> 
       continue
     }
     if ((await kind(join(root, REPOSITORY_DECLARATION_FILE))) !== 'file') continue
-    if ((await git(ports, root, ['ls-files', '--error-unmatch', '--', PRE_COMMIT])).exitCode !== 0) continue
+    // Tracked by its exact spelling, as Git's pathspec matching folds case on a case-insensitive file system.
+    const preCommit = await git(ports, root, ['ls-files', '-z', '--', PRE_COMMIT])
+    if (preCommit.exitCode !== 0 || !listsPath(preCommit.output, PRE_COMMIT)) continue
     const binding = await currentBinding(root, ports.runner, scrubbedGitEnvironment(ports.environment))
     const notes = [...(await worktreeOverrides(ports, root))]
     if (binding?.kind === 'keep') {
@@ -76,7 +79,10 @@ export const planHookSweep = async (ports: EstatePorts): Promise<HookSweepPlan> 
       ? [{ kind: 'hooks-path', path: root, ...(binding.from ? { from: binding.from } : {}), to: HOOK_DIRECTORY }]
       : []
     const husky = join(root, '.husky')
-    if ((await kind(husky)) === 'directory' && !(await git(ports, root, ['ls-files', '--', '.husky'])).output.trim())
+    if (
+      (await kind(husky)) === 'directory' &&
+      !listsPath((await git(ports, root, ['ls-files', '-z', '--', '.husky'])).output, '.husky')
+    )
       actions.push({
         kind: 'set-aside',
         from: husky,

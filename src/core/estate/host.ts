@@ -1,6 +1,7 @@
 import { lstat, open, readdir, readFile, readlink } from 'node:fs/promises'
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import { KiError } from '../errors.ts'
+import { listsPath } from '../filesystem/names.ts'
 import { accessDenialError, accessDenied } from '../storage/local-stores.ts'
 import { git } from './git.ts'
 import type { EstatePorts, WorktreeMove } from './model.ts'
@@ -137,10 +138,11 @@ const symlinkRoots = async (
 const isTracked = async (ports: EstatePorts, path: string): Promise<boolean> => {
   let directory = dirname(path)
   while (directory !== dirname(directory)) {
-    if (await exists(join(directory, '.git')))
-      return (
-        (await git(ports, directory, ['ls-files', '--error-unmatch', '--', relative(directory, path)])).exitCode === 0
-      )
+    if (await exists(join(directory, '.git'))) {
+      // The listing is compared byte for byte: Git's pathspec matching folds case where the file system does.
+      const listed = await git(ports, directory, ['ls-files', '-z', '--', relative(directory, path)])
+      return listed.exitCode === 0 && listsPath(listed.output, relative(directory, path))
+    }
     directory = dirname(directory)
   }
   return false
