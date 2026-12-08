@@ -3,15 +3,18 @@ ki-id: KI-TOOL-KI-CLI-221
 ki-area: CLI
 title: Resolve links across renames
 ki-project: tools-burndown
+ki-kind: deliver
+ki-purpose: capability
 ki-priority: medium
+ki-horizon: now
 ki-size: m
 ki-assignee: work/ki.tools
 ki-status: in-progress
 ki-blocks: [KI-TOOL-KI-CLI-225]
 ki-blocked-by: []
-ki-baseline-ref: null
+ki-baseline-ref: 3c1ac899914aafad58ff86fda982f9bd446d1126
 ki-created-at: 2026-12-07T15:10:00Z
-ki-updated-at: 2026-12-08T03:16:13Z
+ki-updated-at: 2026-12-08T03:20:27Z
 ---
 
 # KI-TOOL-KI-CLI-221: Resolve links across renames
