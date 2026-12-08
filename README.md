@@ -128,7 +128,7 @@ ki work status --all --view tree
 ki work status --format json
 ```
 
-`ki work base` reads the store's change documents and checks each `ki-inputs` entry against its version ref: a repository or a path in one, `<org>/<repo>[:<path>]@<ref>`, through its registered checkout's `origin/main`, or a store file, `<file>@<ref>`, against its `ki-revised` date or the store's Git history. Each document is moved, with its files, current, or unknown, with the reason, never a pass; documents `done` or `replaced` are not checked. It fetches nothing, so fetch first. It exits 1 when any document is moved or unknown; `--format json` writes the versioned `ki/work-base/v2` report and `--repo <dir>` reads only the packages naming that repository.
+`ki work base` reads the store's change documents and checks each `ki-inputs` entry against its version ref: a repository or a path in one, `<org>/<repo>[:<path>]@<ref>`, through its registered checkout's `origin/main`, or a store file, `<file>@<ref>`, against its `ki-revised` date or the store's Git history. Each document is moved, with its files, current, or unknown, with the reason, never a pass; documents `done` or `replaced` are not checked. A store file is found by its lowercase kebab-case name first and its old name second, with a warning for the old one; a name held in both forms is unknown, naming both, and names are compared exactly, never as a case-insensitive file system would. It fetches nothing, so fetch first. It exits 1 when any document is moved or unknown; `--format json` writes the versioned `ki/work-base/v2` report and `--repo <dir>` reads only the packages naming that repository.
 
 ```sh
 ki work base
