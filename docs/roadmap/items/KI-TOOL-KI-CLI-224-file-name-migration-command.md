@@ -3,15 +3,18 @@ ki-id: KI-TOOL-KI-CLI-224
 ki-area: CLI
 title: File name migration command
 ki-project: tools-burndown
+ki-kind: deliver
+ki-purpose: capability
 ki-priority: medium
+ki-horizon: now
 ki-size: l
 ki-assignee: work/ki.tools
-ki-status: triage
+ki-status: in-progress
 ki-blocks: [KI-TOOL-KI-CLI-225]
 ki-blocked-by: []
-ki-baseline-ref: null
+ki-baseline-ref: 57dac76f15b77a3a25789a7fd1c1da93cd9363ce
 ki-created-at: 2026-12-07T15:10:00Z
-ki-updated-at: 2026-12-07T15:10:00Z
+ki-updated-at: 2026-12-08T03:31:00Z
 ---
 
 # KI-TOOL-KI-CLI-224: File name migration command

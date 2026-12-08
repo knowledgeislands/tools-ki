@@ -152,6 +152,10 @@ Run registered native repository audits.
 Record the selected physical KI repository roots locally, then apply
 registered native repository repairs.
 .TP
+.B ki repo [repo-options] rename-files [--apply]
+Plan, or with \fB--apply\fR perform, the rename of non-kebab-case
+file names in one repository.
+.TP
 .B ki repo [repo-options] diag
 Report declared repository skills and compatible projection health without
 changing repository or registry state.
@@ -839,6 +843,18 @@ A whole-repository audit, with no \fB--skill\fR, \fB--staged\fR or
 \fB$XDG_STATE_HOME/ki/audit-health/\fR: its FAIL and WARN counts, or that it
 could not complete. \fBki territory show\fR reads that record as the island's
 health; a narrowed audit records nothing.
+.TP
+.B ki repo [repo-options] rename-files [--apply]
+Migrate one repository's tracked file names to lowercase kebab-case (ki.apex
+change 70). The default is a dry run that lists each rename, each link it
+would rewrite (relative links, wiki-links, \fBki-inputs\fR and \fBki-outputs\fR
+paths and \fBmain\fR blob links within the repository) and each reference
+outside the repository, which is left alone. Fixed names, dot and underscore
+names, record identifiers and timestamps are exempt. With \fB--apply\fR it
+renames with \fBgit mv\fR (a case-only rename through a temporary name),
+rewrites the links and lands one commit. It refuses a rename whose target
+exists, a dirty tree, and a repository under an OneDrive \fBsources-*\fR folder,
+and never touches files there.
 .TP
 .B ki repo [repo-options] conform [--skill <skill>] [--dry-run] [--progress <auto|always|never>] [--progress-style <single|multi>] [--reporter-levels <levels|all>]
 Stage the same capabilities' safe writes, then apply them and re-audit. All
