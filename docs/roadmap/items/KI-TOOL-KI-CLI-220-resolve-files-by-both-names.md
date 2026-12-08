@@ -3,6 +3,8 @@ ki-id: KI-TOOL-KI-CLI-220
 ki-area: CLI
 title: Resolve both file names
 ki-project: tools-burndown
+ki-kind: deliver
+ki-purpose: capability
 ki-priority: medium
 ki-horizon: now
 ki-size: m

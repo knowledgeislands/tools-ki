@@ -219,8 +219,7 @@ const findStoreFile = async (
       // The file's lowercase kebab-case name first, its old name second, each folder and name compared byte for byte.
       const path = await resolveRelative(store, form, warn)
       if (path === undefined) continue
-      const text = await readFile(join(store, path), 'utf8').catch(() => undefined)
-      if (text !== undefined) return { path, text }
+      return { path, text: await readFile(join(store, path), 'utf8') }
     }
   return undefined
 }

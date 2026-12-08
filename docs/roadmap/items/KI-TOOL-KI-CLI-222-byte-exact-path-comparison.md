@@ -3,6 +3,8 @@ ki-id: KI-TOOL-KI-CLI-222
 ki-area: CLI
 title: Byte-exact path comparison
 ki-project: tools-burndown
+ki-kind: deliver
+ki-purpose: capability
 ki-priority: medium
 ki-horizon: now
 ki-size: s

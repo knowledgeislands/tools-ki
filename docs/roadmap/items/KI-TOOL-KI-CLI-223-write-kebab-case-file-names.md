@@ -3,6 +3,8 @@ ki-id: KI-TOOL-KI-CLI-223
 ki-area: CLI
 title: Write kebab-case file names
 ki-project: tools-burndown
+ki-kind: deliver
+ki-purpose: capability
 ki-priority: medium
 ki-horizon: now
 ki-size: s
