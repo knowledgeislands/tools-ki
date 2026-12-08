@@ -6,12 +6,12 @@ ki-project: tools-burndown
 ki-priority: medium
 ki-size: m
 ki-assignee: work/ki.tools
-ki-status: triage
+ki-status: in-progress
 ki-blocks: [KI-TOOL-KI-CLI-225]
 ki-blocked-by: []
 ki-baseline-ref: null
 ki-created-at: 2026-12-07T15:10:00Z
-ki-updated-at: 2026-12-07T15:10:00Z
+ki-updated-at: 2026-12-08T03:16:13Z
 ---
 
 # KI-TOOL-KI-CLI-221: Resolve links across renames

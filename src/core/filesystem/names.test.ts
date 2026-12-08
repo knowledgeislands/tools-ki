@@ -109,6 +109,14 @@ describe('resolving a file by both names', () => {
     await rm(root, { recursive: true })
   })
 
+  test('fails naming both forms when a path holds both', async () => {
+    const root = await folder(['d/Both One.md', 'd/both-one.md'])
+    await expect(resolveRelative(root, 'd/Both One.md')).rejects.toThrow(
+      `${join(root, 'd/both-one.md')} and ${join(root, 'd/Both One.md')} both exist`
+    )
+    await rm(root, { recursive: true })
+  })
+
   test('resolves a path under its folders, and a bare file name', async () => {
     const root = await folder(['work/ex/Old Doc.md', 'top.md'])
     const warnings: string[] = []

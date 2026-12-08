@@ -1,5 +1,6 @@
 import { readdir } from 'node:fs/promises'
 import { join, posix } from 'node:path'
+import { kebabName } from '../filesystem/names.ts'
 
 /**
  * The resolver's candidate universe: every regular file under the root, in its on-disk spelling,
@@ -48,17 +49,32 @@ const unique = (paths: readonly string[]): Resolution | undefined => {
 const folded = (vault: Vault, matches: (path: string) => boolean): Resolution | undefined =>
   unique(vault.entries.filter((entry) => matches(entry.folded)).map(({ path }) => path))
 
-/** A path step: the exact spelling decides it, then a unique case-insensitive match. */
+/** A path with its file name in lowercase kebab-case (ki.apex change 70), the folders as written. */
+const kebabPath = (path: string): string => {
+  const slash = path.lastIndexOf('/')
+  return `${path.slice(0, slash + 1)}${kebabName(path.slice(slash + 1))}`
+}
+
+/** A name and its lowercase kebab-case form: the one target while exactly one of them exists. */
+const forms = (name: string): readonly string[] => [...new Set([kebabPath(name), name])]
+
+/**
+ * A path step: the exact spelling decides it, each name by both its forms, and both forms present is ambiguous; then a
+ * unique case-insensitive match.
+ */
 const pathStep = (vault: Vault, names: readonly string[]): Resolution | undefined => {
-  const exact = names.find((name) => vault.files.has(name))
-  if (exact) return { kind: 'resolved', path: exact }
-  const keys = names.map(fold)
+  for (const name of names) {
+    const present = forms(name).filter((form) => vault.files.has(form))
+    if (present.length > 1) return { kind: 'ambiguous', candidates: [...present].sort() }
+    if (present[0] !== undefined) return { kind: 'resolved', path: present[0] }
+  }
+  const keys = names.flatMap(forms).map(fold)
   return folded(vault, (path) => keys.includes(path))
 }
 
 /** The leaf step: case-insensitive only, so two notes differing in case or folder stay ambiguous. */
 const leafStep = (vault: Vault, names: readonly string[]): Resolution | undefined => {
-  const keys = names.map(fold)
+  const keys = names.flatMap(forms).map(fold)
   return folded(vault, (path) => keys.some((name) => path === name || path.endsWith(`/${name}`)))
 }
 
