@@ -51,6 +51,9 @@ const fixture = async (): Promise<{ box: Sandbox; root: string }> => {
     ].join('\n')
   )
   await area.git(['init', '-q', '-b', 'main'])
+  // The command commits as the repository's own identity, and a clean CI host has none.
+  await area.git(['config', 'user.name', 'ki sandbox'])
+  await area.git(['config', 'user.email', 'sandbox@ki.invalid'])
   await area.git(['add', '--all'])
   await area.git(['commit', '-q', '-m', 'fixture'])
   return { box, root: await realpath(area.path) }
