@@ -1,6 +1,7 @@
-import { realpath, rm, writeFile } from 'node:fs/promises'
+import { chmod, readFile, realpath, rm, writeFile } from 'node:fs/promises'
+import { relative } from 'node:path'
 import { describe, expect, test } from 'vitest'
-import { runCommand, type Sandbox, sandbox } from '../_cli_helper.ts'
+import { type Runner, runCommand, type Sandbox, sandbox } from '../_cli_helper.ts'
 
 const declaration = `[repo]
 backpacks = ["knowledgeislands/ki-agent-backpack"]
@@ -30,6 +31,12 @@ const fixture = async (): Promise<{ box: Sandbox; root: string }> => {
   await area.write('data/Sheet_One.CSV', 'a,b\n')
   await area.write('docs/Gone.md', '# Gone\n')
   await area.write('docs/Empty.md', '---\nki-inputs: []\nki-outputs:\nother:\n  - docs/Plan.md\n---\n')
+  await area.write(
+    'config/app.toml',
+    'plan = "docs/Plan.md"\nurl = "https://example.com/docs/My%20Notes.md"\nkeep = "MyPlan.md Plan.mdx"\n'
+  )
+  await area.write('.github/workflows/ci.yaml', 'run: cat Plan.md\n')
+  await area.write('sources-x/Cfg.toml', 'plan = "Plan.md"\n')
   await area.write('sources-x/Big File.md', 'untouched [x](../docs/My%20Notes.md)\n')
   await area.write(
     'docs/index.md',
@@ -88,7 +95,7 @@ describe('[ki repo rename-files]', () => {
     expect(result.stdout).not.toContain('example/other')
     expect(result.stdout).toContain('out-of-repository references (left alone) (1)')
     expect(result.stdout).toContain('../../outside/Thing.md')
-    expect(result.stdout).toContain('1 tracked files under sources-* never touched')
+    expect(result.stdout).toContain('2 tracked files under sources-* never touched')
     expect(await box.project.git(['status', '--porcelain'])).toBe('')
     expect(await box.project.git(['rev-list', '--count', 'HEAD'])).toBe('1')
   })
@@ -267,5 +274,324 @@ describe('[ki repo rename-files]', () => {
     const result = await box.run(`ki repo --repo ${root} --repo ${root}/inner rename-files`)
     expect(result.output).toContain('exactly one repository')
     expect(result.exitCode).not.toBe(0)
+  })
+})
+
+const STORE_FILES = (base: string, repository: string): Record<string, string> => ({
+  'README.md': '# Store\n',
+  'STORE.md': [
+    '# Store',
+    '',
+    'The plan is `example/names:docs/Plan.md`, and see example/names:docs/Plan.md. Not moved: example/names:README.md@abc1234',
+    '[other](https://github.com/example/other/blob/main/docs/Plan.md)',
+    ''
+  ].join('\n'),
+  'roster/actors/ferris/_index.md': '[plan](https://github.com/example/names/blob/main/docs/Plan.md#top)\n',
+  'work/ki/t/01-a.change.md': [
+    '---',
+    'ki-inputs:',
+    '  - example/names:docs/Plan.md@abc1234',
+    '  - "example/names:docs/My Notes.md@abc1234"',
+    '  - example/names@abc1234',
+    '  - example/other:docs/Plan.md@abc1234',
+    'ki-outputs: [example/names:docs/My Notes.md]',
+    '---',
+    '',
+    `[notes](${relative(`${base}/store/work/ki/t`, `${repository}/docs/My Notes.md`).replaceAll(' ', '%20')})`,
+    `[repo](${relative(`${base}/store/work/ki/t`, repository)})`,
+    '[away](../../../../elsewhere/Thing.md) [[Plan|the plan]]',
+    '[pinned](https://github.com/example/names/blob/0123456789abcdef0123456789abcdef01234567/docs/Plan.md)',
+    '[latest](https://github.com/example/names/blob/main/docs/My%20Notes.md#x)',
+    ''
+  ].join('\n')
+})
+
+/** A store clone of its own, committed, with a bare remote it tracks. */
+const storeFixture = async (box: Sandbox, repository: string, given?: Record<string, string>) => {
+  const store = box.root
+  const files = given ?? STORE_FILES(await realpath(store.path), repository)
+  for (const [path, text] of Object.entries(files)) await store.write(`store/${path}`, text)
+  await store.git(['init', '-q', '-b', 'main'], 'store')
+  await store.git(['config', 'user.name', 'ki sandbox'], 'store')
+  await store.git(['config', 'user.email', 'sandbox@ki.invalid'], 'store')
+  await store.git(['add', '--all'], 'store')
+  await store.git(['commit', '-q', '-m', 'store'], 'store')
+  await store.git(['init', '-q', '--bare', '-b', 'main', 'remote.git'])
+  await store.git(['remote', 'add', 'origin', '../remote.git'], 'store')
+  await store.git(['push', '-q', '-u', 'origin', 'main'], 'store')
+  box.setEnv({ MCP_CAIRN_STORE: `${store.path}/store` })
+  return `${await realpath(store.path)}/store`
+}
+
+/** Another clone of the remote that pushes one more commit, so the store is behind. */
+const pushAhead = async (box: Sandbox, name: string): Promise<void> => {
+  const other = box.root
+  await other.git(['clone', '-q', 'remote.git', 'other'])
+  await other.git(['config', 'user.name', 'ki sandbox'], 'other')
+  await other.git(['config', 'user.email', 'sandbox@ki.invalid'], 'other')
+  await other.write(`other/${name}.txt`, name)
+  await other.git(['add', '--all'], 'other')
+  await other.git(['commit', '-q', '-m', name], 'other')
+  await other.git(['push', '-q'], 'other')
+}
+
+describe('[ki repo rename-files] with a Cairn store', () => {
+  test('a dry run lists the store references, the contract paths and the other files, and changes nothing', async () => {
+    const { box, root } = await fixture()
+    const store = await storeFixture(box, root)
+    const result = await run(box, root)
+    expect(result.exitCode).toBe(0)
+    expect(result.stdout).toContain(`Cairn store: ${store}`)
+    expect(result.stdout).toContain('would rewrite store references (')
+    expect(result.stdout).toContain('work/ki/t/01-a.change.md:3 [input] docs/Plan.md -> docs/plan.md')
+    expect(result.stdout).toContain('[input] docs/My Notes.md -> docs/my-notes.md')
+    expect(result.stdout).toContain('[output] docs/My Notes.md -> docs/my-notes.md')
+    expect(result.stdout).toContain('[relative] My%20Notes.md -> my-notes.md')
+    expect(result.stdout).toContain('[blob] https://github.com/example/names/blob/main/docs/My%20Notes.md')
+    expect(result.stdout).toContain('would rewrite STORE.md and roster paths (')
+    expect(result.stdout).toContain('STORE.md:3 [qualified] docs/Plan.md -> docs/plan.md')
+    expect(result.stdout).toContain('roster/actors/ferris/_index.md:1 [blob]')
+    expect(result.stdout).not.toContain('example/other')
+    expect(result.stdout).not.toContain('0123456789abcdef')
+    expect(result.stdout).toContain('references in files other than Markdown (listed, never rewritten) (')
+    expect(result.stdout).toContain('config/app.toml:1 Plan.md (docs/Plan.md)')
+    expect(result.stdout).toContain('config/app.toml:2 My%20Notes.md (docs/My Notes.md)')
+    expect(result.stdout).toContain('.github/workflows/ci.yaml:1 Plan.md')
+    expect(result.stdout).not.toContain('MyPlan.md')
+    expect(result.stdout).not.toContain('sources-x/Cfg.toml')
+    expect(result.stdout).toContain('--apply also fetches the store')
+    expect(result.stdout).toMatch(/STORE-LINKS=\d+ NON-MARKDOWN=\d+/)
+    expect(await box.root.git(['status', '--porcelain'], 'store')).toBe('')
+    expect(await box.project.git(['status', '--porcelain'])).toBe('')
+  })
+
+  test('apply rewrites the store as its own commit beside the repository commit, and pushes neither', async () => {
+    const { box, root } = await fixture()
+    const store = await storeFixture(box, root)
+    // A change in an unrelated store file stays uncommitted and untouched.
+    await box.root.write('store/README.md', '# Store, being edited\n')
+    const result = await run(box, root, true)
+    expect(result.output).not.toContain('error')
+    expect(result.exitCode).toBe(0)
+    expect(result.stdout).toContain('store references rewritten (')
+    expect(result.stdout).toContain('STORE.md and roster paths rewritten (')
+    expect(result.stdout).toMatch(/repository commit [0-9a-f]+ in /)
+    expect(result.stdout).toMatch(/store commit [0-9a-f]+ in /)
+    expect(result.stdout).toContain('nothing is pushed: the lead pushes the repository and the store')
+    expect(await box.project.git(['rev-list', '--count', 'HEAD'])).toBe('2')
+    expect(await box.root.git(['rev-list', '--count', 'HEAD'], 'store')).toBe('2')
+    expect(await box.root.git(['rev-list', '--count', '@{upstream}'], 'store')).toBe('1')
+    expect(await box.root.git(['status', '--porcelain'], 'store')).toBe('M README.md')
+    expect(await box.root.git(['show', '--name-only', '--format=%s', 'HEAD'], 'store')).toBe(
+      [
+        'docs(files): rewrite references to 5 renamed files in example/names',
+        '',
+        'STORE.md',
+        'roster/actors/ferris/_index.md',
+        'work/ki/t/01-a.change.md'
+      ].join('\n')
+    )
+    const change = await box.root.read('store/work/ki/t/01-a.change.md')
+    expect(change).toContain('  - example/names:docs/plan.md@abc1234')
+    expect(change).toContain('  - "example/names:docs/my-notes.md@abc1234"')
+    expect(change).toContain('  - example/names@abc1234')
+    expect(change).toContain('  - example/other:docs/Plan.md@abc1234')
+    expect(change).toContain('ki-outputs: [example/names:docs/my-notes.md]')
+    expect(change).toContain('my-notes.md)')
+    expect(change).toContain('[[Plan|the plan]]')
+    expect(change).toContain('[away](../../../../elsewhere/Thing.md)')
+    expect(change).toContain('0123456789abcdef0123456789abcdef01234567/docs/Plan.md')
+    expect(change).toContain('https://github.com/example/names/blob/main/docs/my-notes.md#x')
+    const contract = await box.root.read('store/STORE.md')
+    expect(contract).toContain(
+      '`example/names:docs/plan.md`, and see example/names:docs/plan.md. Not moved: example/names:README.md@abc1234'
+    )
+    expect(contract).toContain('https://github.com/example/other/blob/main/docs/Plan.md')
+    expect(await box.root.read('store/roster/actors/ferris/_index.md')).toContain('blob/main/docs/plan.md#top')
+    expect(await box.root.read('store/README.md')).toBe('# Store, being edited\n')
+    // The other files only ever listed are as they were.
+    expect(await box.project.read('config/app.toml')).toContain('plan = "docs/Plan.md"')
+    expect(await box.project.read('.github/workflows/ci.yaml')).toBe('run: cat Plan.md\n')
+    expect(store).toContain('/store')
+  })
+
+  test('refuses before changing anything where the store is dirty in a file it would rewrite', async () => {
+    const { box, root } = await fixture()
+    const files: Record<string, string> = { ...STORE_FILES(await realpath(box.root.path), root) }
+    for (const name of ['a', 'b', 'c', 'd', 'e']) files[`work/ki/${name}.md`] = 'example/names:docs/Plan.md\n'
+    await storeFixture(box, root, files)
+    for (const path of Object.keys(files).filter((path) => path.endsWith('.md') && path !== 'README.md'))
+      await writeFile(`${box.root.path}/store/${path}`, `${files[path]}\nedited\n`)
+    const dry = await run(box, root)
+    expect(dry.stdout).toContain('uncommitted changes in 8 files this run would rewrite; --apply would refuse')
+    const result = await run(box, root, true)
+    expect(result.exitCode).not.toBe(0)
+    expect(result.output).toContain('the Cairn store has uncommitted changes in files this run would rewrite')
+    expect(result.output).toContain(', ...')
+    expect(result.output).toContain('nothing was changed')
+    expect(await box.project.git(['rev-list', '--count', 'HEAD'])).toBe('1')
+    expect(await box.project.read('docs/Plan.md')).toBe('# Plan\n')
+    expect(await box.root.git(['rev-list', '--count', 'HEAD'], 'store')).toBe('1')
+  })
+
+  test('names a few dirty store files without an ellipsis', async () => {
+    const { box, root } = await fixture()
+    await storeFixture(box, root)
+    await writeFile(`${box.root.path}/store/STORE.md`, 'example/names:docs/Plan.md\nedited\n')
+    const result = await run(box, root, true)
+    expect(result.output).toContain('(STORE.md)')
+    expect(result.output).not.toContain(', ...')
+  })
+
+  test('refuses a store behind its remote, after fetching it', async () => {
+    const { box, root } = await fixture()
+    await storeFixture(box, root)
+    await pushAhead(box, 'one')
+    const first = await run(box, root, true)
+    expect(first.exitCode).not.toBe(0)
+    expect(first.output).toContain('the Cairn store is 1 commit behind origin/main')
+    await box.root.write('other/two.txt', 'two')
+    await box.root.git(['add', '--all'], 'other')
+    await box.root.git(['commit', '-q', '-m', 'two'], 'other')
+    await box.root.git(['push', '-q'], 'other')
+    const second = await run(box, root, true)
+    expect(second.output).toContain('the Cairn store is 2 commits behind origin/main')
+    expect(await box.project.git(['rev-list', '--count', 'HEAD'])).toBe('1')
+    expect(await box.root.git(['rev-list', '--count', 'HEAD'], 'store')).toBe('1')
+  })
+
+  test('refuses a store whose remote cannot be fetched', async () => {
+    const { box, root } = await fixture()
+    await storeFixture(box, root)
+    await box.root.git(['remote', 'set-url', 'origin', '../missing.git'], 'store')
+    const result = await run(box, root, true)
+    expect(result.exitCode).not.toBe(0)
+    expect(result.output).toContain("the Cairn store's remote could not be fetched")
+    expect(await box.project.git(['rev-list', '--count', 'HEAD'])).toBe('1')
+  })
+
+  test('takes a store with no upstream as level', async () => {
+    const { box, root } = await fixture()
+    await storeFixture(box, root)
+    await box.root.git(['branch', '--unset-upstream'], 'store')
+    const result = await run(box, root, true)
+    expect(result.exitCode).toBe(0)
+    expect(await box.root.git(['rev-list', '--count', 'HEAD'], 'store')).toBe('2')
+  })
+
+  test('reports exactly what to do when the store commit fails after the repository commit', async () => {
+    const { box, root } = await fixture()
+    await storeFixture(box, root)
+    const hook = `${box.root.path}/store/.git/hooks/pre-commit`
+    await writeFile(hook, '#!/bin/sh\necho refused by hook >&2\nexit 1\n')
+    await chmod(hook, 0o755)
+    const result = await run(box, root, true)
+    expect(result.exitCode).not.toBe(0)
+    expect(result.output).toMatch(/the repository commit [0-9a-f]+ landed in /)
+    expect(result.output).toContain("the Cairn store's commit failed")
+    expect(result.output).toContain('the store is unchanged; undo the repository commit with git -C')
+    expect(result.output).toMatch(/revert --no-edit [0-9a-f]+/)
+    expect(await box.project.git(['rev-list', '--count', 'HEAD'])).toBe('2')
+    expect(await box.root.git(['rev-list', '--count', 'HEAD'], 'store')).toBe('1')
+    expect(await box.root.git(['status', '--porcelain'], 'store')).toBe('')
+    expect(await readFile(`${box.root.path}/store/STORE.md`, 'utf8')).toContain('example/names:docs/Plan.md')
+  })
+
+  test('commits nothing in a store that holds no reference', async () => {
+    const { box, root } = await fixture()
+    await storeFixture(box, root, { 'README.md': '# Store\n', 'gone.md': 'x\n' })
+    await rm(`${box.root.path}/store/gone.md`)
+    const result = await run(box, root, true)
+    expect(result.exitCode).toBe(0)
+    expect(result.stdout).toContain('no store references to rewrite: the store has no commit')
+    expect(await box.root.git(['rev-list', '--count', 'HEAD'], 'store')).toBe('1')
+    expect(await box.project.git(['rev-list', '--count', 'HEAD'])).toBe('2')
+  })
+
+  test('leaves a store alone where nothing is renamed', async () => {
+    const box = await sandbox()
+    box.setRunner(runCommand)
+    await box.project.write('.ki.toml', declaration)
+    await box.project.write('docs/ok.md', '# ok\n')
+    await box.project.git(['init', '-q', '-b', 'main'])
+    await box.project.git(['add', '--all'])
+    await box.project.git(['commit', '-q', '-m', 'x'])
+    const root = await realpath(box.project.path)
+    await storeFixture(box, root, { 'README.md': '# Store\n' })
+    const result = await run(box, root, true)
+    expect(result.exitCode).toBe(0)
+    expect(result.stdout).toContain('nothing to rename')
+    expect(result.stdout).not.toContain('repository commit')
+  })
+
+  test('reads relative links but no named paths where the repository declares no identity', async () => {
+    const box = await sandbox()
+    box.setRunner(runCommand)
+    await box.project.write('.ki.toml', '[repo]\nbackpacks = ["knowledgeislands/ki-agent-backpack"]\n')
+    await box.project.write('One File.md', '# one\n')
+    await box.project.git(['init', '-q', '-b', 'main'])
+    await box.project.git(['config', 'user.name', 'ki sandbox'])
+    await box.project.git(['config', 'user.email', 'sandbox@ki.invalid'])
+    await box.project.git(['add', '--all'])
+    await box.project.git(['commit', '-q', '-m', 'x'])
+    const root = await realpath(box.project.path)
+    await storeFixture(box, root, {
+      'a.md': `[one](${relative(`${await realpath(box.root.path)}/store`, root)}/One%20File.md)\nexample/names:One File.md\nhttps://github.com/example/names/blob/main/One%20File.md\n`
+    })
+    const result = await run(box, root, true)
+    expect(result.exitCode).toBe(0)
+    expect(await box.root.read('store/a.md')).toContain(
+      '/one-file.md)\nexample/names:One File.md\nhttps://github.com/example/names/blob/main/One%20File.md'
+    )
+    expect(await box.root.git(['log', '-1', '--format=%s'], 'store')).toContain('in ' + root.split('/').pop())
+  })
+
+  test('renames the repository alone, and says so, where no store can be found', async () => {
+    const { box, root } = await fixture()
+    const dry = await run(box, root)
+    expect(dry.stdout).toContain('no Cairn store: no Cairn store found')
+    expect(dry.stdout).toContain('only the repository is renamed')
+    const result = await run(box, root, true)
+    expect(result.exitCode).toBe(0)
+    expect(result.stdout).toContain('only the repository is renamed')
+    expect(result.stdout).toMatch(/repository commit [0-9a-f]+ in /)
+    expect(result.stdout).not.toContain('store commit')
+    expect(await box.project.git(['rev-list', '--count', 'HEAD'])).toBe('2')
+  })
+
+  test('says why a configured store cannot be used', async () => {
+    const { box, root } = await fixture()
+    box.setEnv({ MCP_CAIRN_STORE: `${box.root.path}/absent` })
+    expect((await run(box, root)).stdout).toContain('absent does not exist')
+    await box.root.mkdir('plain')
+    box.setEnv({ MCP_CAIRN_STORE: `${box.root.path}/plain` })
+    expect((await run(box, root)).stdout).toContain('is not a Git working tree')
+    box.setEnv({ MCP_CAIRN_STORE: root })
+    expect((await run(box, root)).stdout).toContain('the Cairn store is the repository itself')
+    // A folder inside another working tree is not a store root.
+    await box.project.mkdir('docs/inner')
+    box.setEnv({ MCP_CAIRN_STORE: `${root}/docs/inner` })
+    expect((await run(box, root)).stdout).toContain('is not a Git working tree')
+  })
+
+  test('lists a name shared by four renamed files with an ellipsis', async () => {
+    const { box, root } = await fixture()
+    for (const folder of ['a', 'b', 'c']) await box.project.write(`${folder}/Plan.md`, '# Plan\n')
+    await box.project.git(['add', '--all'])
+    await box.project.git(['commit', '-q', '-m', 'more'])
+    const result = await run(box, root)
+    expect(result.stdout).toContain('config/app.toml:1 Plan.md (a/Plan.md, b/Plan.md, c/Plan.md, ...)')
+  })
+
+  test('reports a failed search of the other files', async () => {
+    const { box, root } = await fixture()
+    const failing: Runner = (command, arguments_, environment, limits) =>
+      arguments_.includes('grep')
+        ? Promise.resolve({ exitCode: 2, output: 'grep exploded', stdout: '' })
+        : runCommand(command, arguments_, environment, limits)
+    box.setRunner(failing)
+    const result = await run(box, root)
+    expect(result.exitCode).not.toBe(0)
+    expect(result.output).toContain('git grep failed')
   })
 })

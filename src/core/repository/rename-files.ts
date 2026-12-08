@@ -3,11 +3,32 @@ import { join, posix } from 'node:path'
 import { KiError } from '../errors.ts'
 import { exemptName, kebabName } from '../filesystem/names.ts'
 import { resolveLink } from '../markdown/links.ts'
-import { type Scan, scanMarkdown } from '../markdown/scan.ts'
+import { scanMarkdown } from '../markdown/scan.ts'
 import { indexVault, type Vault } from '../markdown/vault.ts'
-import type { Environment } from '../paths.ts'
-import { scrubbedGitEnvironment } from '../runtime/git.ts'
-import type { Runner } from '../runtime/runner.ts'
+import {
+  bodyCandidates,
+  decoded,
+  escapesRoot,
+  frontMatterCandidates,
+  git,
+  MARKDOWN,
+  type PlannedRewrite,
+  type RenameFilesContext,
+  rewriteFor,
+  SOURCES
+} from './rename-scan.ts'
+import {
+  checkStoreReady,
+  commitStore,
+  listNonMarkdownReferences,
+  type NonMarkdownReference,
+  planStoreReferences,
+  type StoreState,
+  storeTexts
+} from './rename-store.ts'
+
+export type { NonMarkdownReference, StoreState } from './rename-store.ts'
+export { contractPath } from './rename-store.ts'
 
 /**
  * File name migration (ki.apex change 70, step 3): one repository's tracked files whose names are not lowercase
@@ -15,24 +36,13 @@ import type { Runner } from '../runtime/runner.ts'
  * so a rename only ever changes the last segment of a path.
  */
 
-export type LinkForm = 'relative' | 'wiki' | 'input' | 'output' | 'blob'
+export type { PlannedRewrite, RenameFilesContext } from './rename-scan.ts'
 
 export interface PlannedRename {
   readonly from: string
   readonly to: string
   /** The two names differ only in case, so a case-insensitive file system sees one name. */
   readonly caseOnly: boolean
-}
-
-export interface PlannedRewrite {
-  /** The file holding the link, by its path before any rename. */
-  readonly file: string
-  readonly line: number
-  readonly form: LinkForm
-  readonly from: string
-  readonly to: string
-  readonly start: number
-  readonly end: number
 }
 
 export interface OutOfRepositoryReference {
@@ -52,27 +62,13 @@ export interface FileRenamePlan {
   readonly skippedSources: number
   /** Paths git reports as changed or untracked; apply refuses while any stands. */
   readonly dirty: readonly string[]
-}
-
-export interface RenameFilesContext {
-  readonly runner: Runner
-  readonly environment: Environment
-}
-
-const SOURCES = /^sources-/
-const MARKDOWN = /\.md$/i
-
-const git = async (context: RenameFilesContext, root: string, arguments_: readonly string[]): Promise<string> => {
-  const result = await context.runner(
-    'git',
-    ['--literal-pathspecs', '-C', root, ...arguments_],
-    scrubbedGitEnvironment(context.environment),
-    // Bounded, so the runner reports standard output apart from standard error.
-    { timeoutMs: 120_000, maxBytes: 64 * 1024 * 1024, platform: process.platform }
-  )
-  if (result.exitCode !== 0) throw new KiError(`git ${arguments_[0]} failed in ${root}\n${result.output.trim()}`, 1)
-  /* v8 ignore next -- a bounded run always reports standard output */
-  return result.stdout ?? result.output
+  /** The Cairn store's references to the renamed files, or why there is none. */
+  readonly store: StoreState
+  /** Names of renamed files found in tracked files other than Markdown; listed, never rewritten. */
+  readonly nonMarkdown: readonly NonMarkdownReference[]
+  /** Set by apply: the repository's commit, and the store's where it had references to rewrite. */
+  readonly commit?: string
+  readonly storeCommit?: string
 }
 
 const trackedFiles = async (context: RenameFilesContext, root: string): Promise<string[]> => {
@@ -129,111 +125,6 @@ const planRenames = async (
   }
   return { renames, refusals }
 }
-
-interface Candidate {
-  readonly form: LinkForm
-  /** Offsets of the text a rewrite replaces. */
-  readonly start: number
-  readonly end: number
-  readonly text: string
-}
-
-const INLINE = /\]\(\s*(<[^>\n]*>|(?:[^()\s]|\([^()\s]*\))+)/g
-const REFERENCE = /^[ \t]{0,3}\[[^\]\n]+\]:[ \t]*(<[^>\n]*>|\S+)/gm
-const WIKI = /!?\[\[([^\]|#\n]*)(#[^\]|\n]*)?(\|[^\]\n]*)?\]\]/g
-const BLOB = /https:\/\/github\.com\/[^/\s)>\]"']+\/[^/\s)>\]"']+\/blob\/(?:main|HEAD)\/[^\s)>\]"'#?]+/g
-
-const unwrap = (token: string, offset: number): { text: string; start: number } =>
-  token.startsWith('<') ? { text: token.slice(1, -1), start: offset + 1 } : { text: token, start: offset }
-
-/** Link texts outside protected regions, each with the offsets of its path. */
-const bodyCandidates = (text: string, scan: Scan): Candidate[] => {
-  const found: Candidate[] = []
-  const add = (form: LinkForm, start: number, value: string): void => {
-    if (scan.regionAt(start) !== undefined) return
-    found.push({ form, start, end: start + value.length, text: value })
-  }
-  for (const pattern of [INLINE, REFERENCE]) {
-    for (const match of text.matchAll(pattern)) {
-      const token = match[1] as string
-      const offset = (match.index as number) + match[0].length - token.length
-      const { text: value, start } = unwrap(token, offset)
-      // A link with a scheme is foreign unless it is a blob link, which the blob pattern reads whole.
-      if (/^[a-z][a-z0-9+.-]*:/i.test(value) || value.startsWith('#')) continue
-      add('relative', start, value.replace(/[#?].*$/, ''))
-    }
-  }
-  for (const match of text.matchAll(WIKI)) {
-    const target = match[1] as string
-    if (target === '') continue
-    const start = (match.index as number) + match[0].indexOf('[[') + 2
-    if (scan.regionAt(start) !== undefined) continue
-    // The span runs over the fragment and alias too, so a rewrite can add an alias after them.
-    const span = `${target}${match[2] ?? ''}${match[3] ?? ''}`
-    found.push({ form: 'wiki', start, end: start + span.length, text: target })
-  }
-  for (const match of text.matchAll(BLOB)) add('blob', match.index as number, match[0])
-  return found
-}
-
-/** The paths a front matter `ki-inputs` or `ki-outputs` key lists, inline or as a block. */
-const frontMatterCandidates = (text: string, scan: Scan): Candidate[] => {
-  const region = scan.regions.find((candidate) => candidate.kind === 'front-matter')
-  if (region === undefined) return []
-  const found: Candidate[] = []
-  let form: 'input' | 'output' | undefined
-  let position = region.start
-  for (const line of text.slice(region.start, region.end).split('\n')) {
-    const lineStart = position
-    position += line.length + 1
-    const key = /^(ki-inputs|ki-outputs):[ \t]*(.*?)\r?$/.exec(line)
-    const item = /^[ \t]+-[ \t]+(.*?)\r?$/.exec(line)
-    let values: string | undefined
-    if (key !== null) {
-      form = key[1] === 'ki-inputs' ? 'input' : 'output'
-      values = key[2]
-    } else if (item !== null && form !== undefined) values = item[1]
-    else form = undefined
-    if (values === undefined || form === undefined) continue
-    const inner = values.replace(/^\[|\]$/g, '')
-    let cursor = line.indexOf(values) + (values.startsWith('[') ? 1 : 0)
-    for (const part of inner.split(',')) {
-      const trimmed = part.trim().replace(/^["']|["']$/g, '')
-      const at = line.indexOf(trimmed, cursor)
-      cursor = part.length + cursor + 1
-      if (trimmed === '') continue
-      found.push({ form, start: lineStart + at, end: lineStart + at + trimmed.length, text: trimmed })
-    }
-  }
-  return found
-}
-
-const decoded = (text: string): string => {
-  try {
-    return decodeURIComponent(text)
-  } catch {
-    return text
-  }
-}
-
-/** The path text with its last segment swapped for a new name, kept percent-encoded where it was. */
-const withName = (written: string, name: string): string => {
-  const slash = written.lastIndexOf('/')
-  return `${written.slice(0, slash + 1)}${written.includes('%') ? encodeURIComponent(name) : name}`
-}
-
-/** The text that replaces what a candidate spans; `tail` is a wiki-link's fragment and alias as written. */
-const rewriteFor = (candidate: Candidate, newName: string, tail: string): string => {
-  if (candidate.form !== 'wiki') return withName(candidate.text, newName)
-  const name = /\.md$/i.test(candidate.text) ? newName : newName.replace(/\.md$/i, '')
-  const written = withName(candidate.text, name)
-  // A note already written by its new name needs no alias.
-  if (written === candidate.text) return `${written}${tail}`
-  // Keep what the reader saw: a note shown by its old name stays shown by it.
-  return tail.includes('|') ? `${written}${tail}` : `${written}${tail}|${posix.basename(candidate.text)}`
-}
-
-const escapesRoot = (path: string): boolean => path === '..' || path.startsWith('../') || posix.isAbsolute(path)
 
 const planLinks = async (
   root: string,
@@ -313,11 +204,15 @@ export const planFileRenames = async (
     .split('\0')
     .filter(Boolean)
     .map((entry) => entry.slice(3))
+  const store = await planStoreReferences(context, physical, repository, renames)
+  const nonMarkdown = await listNonMarkdownReferences(context, physical, renames)
   return {
     root: physical,
     renames,
     rewrites,
     outOfRepository,
+    store,
+    nonMarkdown,
     refusals,
     skippedSources: tracked.filter(inSources).length,
     dirty
@@ -330,6 +225,17 @@ const subjectOf = (plan: FileRenamePlan): string =>
 /** The commit message: counts only, as the paths are in the commit itself. */
 export const renameCommitMessage = (plan: FileRenamePlan): string =>
   `${subjectOf(plan)}\n\nLinks rewritten: ${plan.rewrites.length}.\nStandard: repository 4.1.4, File names.`
+
+/** The store's commit message: counts only, as the paths are in the commit itself. */
+export const storeCommitMessage = (
+  plan: FileRenamePlan,
+  repository: string | undefined,
+  references: number,
+  commit: string
+): string => {
+  const name = repository?.replace(/^https:\/\/github\.com\//, '') ?? posix.basename(plan.root)
+  return `docs(files): rewrite references to ${plan.renames.length} renamed file${plan.renames.length === 1 ? '' : 's'} in ${name}\n\nReferences rewritten: ${references}.\nRepository commit: ${commit}, by ki repo rename-files.`
+}
 
 /**
  * Applies a plan: `git mv` for each rename (a case-only one through a temporary name), the link rewrites, then one
@@ -351,6 +257,10 @@ export const applyFileRenames = async (
   if (plan.refusals.length > 0)
     throw new KiError(`refusing to rename: ${plan.refusals.join('; ')}`, 1, 'nothing was changed')
   if (plan.renames.length === 0) return plan
+  // The store is checked, and its texts read, before anything moves, so a refusal leaves both repositories as found.
+  const store = plan.store.kind === 'found' && plan.store.rewrites.length > 0 ? plan.store : undefined
+  if (plan.store.kind === 'found') await checkStoreReady(context, plan.store)
+  const storeEdits = store === undefined ? undefined : await storeTexts(store)
   const renamed = new Map(plan.renames.map((rename) => [rename.from, rename.to]))
   // Rewrites are computed against the old tree, so read each file's text before anything moves.
   const edits = new Map<string, PlannedRewrite[]>()
@@ -387,5 +297,21 @@ export const applyFileRenames = async (
   if (stray.length > 0)
     throw new KiError(`the index holds paths outside the rename (${stray.join(', ')}); nothing was committed`, 1)
   await git(context, plan.root, ['commit', '-q', '-m', renameCommitMessage(plan)])
-  return plan
+  const commit = (await git(context, plan.root, ['rev-parse', '--short', 'HEAD'])).trim()
+  if (store === undefined || storeEdits === undefined) return { ...plan, commit }
+  try {
+    const storeCommit = await commitStore(
+      context,
+      store,
+      storeEdits,
+      storeCommitMessage(plan, repository, store.rewrites.length, commit)
+    )
+    return { ...plan, commit, storeCommit }
+  } catch (error) {
+    throw new KiError(
+      `the repository commit ${commit} landed in ${plan.root}, but the Cairn store's commit failed: ${(error as Error).message}`,
+      1,
+      `the store is unchanged; undo the repository commit with git -C ${plan.root} revert --no-edit ${commit}, then run again once the store commits`
+    )
+  }
 }

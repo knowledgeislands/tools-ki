@@ -2,6 +2,10 @@
 
 This is the consolidated Pre-1.0 baseline for KI's current command surface and notable changes. It is updated as the tool evolves rather than divided into 0.x release entries. Tags, GitHub releases, and commit history identify exact 0.x snapshots.
 
+## Unreleased
+
+- Rename-files rewrites Cairn references (KI-TOOL-KI-CLI-226, ki.apex change 70, step 3a): `ki repo rename-files` reads Cairn store, found as `ki work banner` finds it. dry run also lists store's tracked Markdown references renamed file, `owner/name:path` entries in `ki-inputs` and `ki-outputs` and in running text, `main` blob links and relative links reach checkout, with `STORE.md` and roster paths apart, and lists names of renamed files found repository's tracked non-Markdown files, TOML, JSON, YAML and the rest, never rewritten. commit-pinned link stays. `--apply` fetches store, refuses before changing either repository store holds uncommitted changes in file it would rewrite or is behind its remote, rewrites store's references and commits them in store by literal paths as its own commit beside repository's; pushes neither, lead does. Store commit failing after repository commit leaves store unchanged and names `git revert` for repository commit. No store found: repository renamed alone, output says so. Folders and non-Markdown files stay out.
+
 ## 0.21.0 (8 December 2026)
 
 - Backpack pin moved (KI-TOOL-KI-CLI-225): the canonical backpack pin is now `ki-agent-backpack` `10b52cac5`, up from `e82814af0`, carrying FOLDER-2, the lowercase kebab-case file name standard. The archive digest is `e7695d1b54c5`, checked by hand against a fresh download.

@@ -855,6 +855,23 @@ renames with \fBgit mv\fR (a case-only rename through a temporary name),
 rewrites the links and lands one commit. It refuses a rename whose target
 exists, a dirty tree, and a repository under an OneDrive \fBsources-*\fR folder,
 and never touches files there.
+The Cairn store, found as \fBki work banner\fR finds it
+(\fBMCP_CAIRN_STORE\fR, then \fB[store] path\fR in the rig's
+\fBcairn/config.toml\fR), is read too. The dry run lists each reference in its
+tracked Markdown to a renamed file (\fBowner/name:path\fR entries in
+\fBki-inputs\fR and \fBki-outputs\fR and in running text, \fBmain\fR blob
+links and relative links that reach the checkout), with the paths in
+\fBSTORE.md\fR and the roster apart, and lists the names of renamed files found
+in the repository's tracked files other than Markdown, which are never
+rewritten. A link pinned to a commit stays as it is. With \fB--apply\fR it
+fetches the store and refuses, before changing either repository, if the store
+holds uncommitted changes in a file it would rewrite or is behind its remote;
+it then rewrites the store's references and commits them in the store by
+literal paths, as their own commit beside the repository's. It pushes neither
+repository. If the store commit fails after the repository commit, the store is
+left as it was and the error gives the \fBgit revert\fR that undoes the
+repository commit. Where no store can be found the repository is renamed alone,
+and the output says so.
 .TP
 .B ki repo [repo-options] conform [--skill <skill>] [--dry-run] [--progress <auto|always|never>] [--progress-style <single|multi>] [--reporter-levels <levels|all>]
 Stage the same capabilities' safe writes, then apply them and re-audit. All

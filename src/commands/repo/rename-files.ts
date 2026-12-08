@@ -4,6 +4,7 @@ import { declaredRepositoryIdentity, readRepositoryDeclaration } from '../../cor
 import { KiError } from '../../core/errors.ts'
 import {
   applyFileRenames,
+  contractPath,
   type FileRenamePlan,
   planFileRenames,
   resolveRepositoryTargets
@@ -15,7 +16,38 @@ import type { SelectRepositories } from './selection.ts'
 const section = (label: string, labels: readonly string[]): readonly TreeEntry[] =>
   labels.length ? [{ label: `${label} (${labels.length})`, children: labels.map((child) => ({ label: child })) }] : []
 
+const storeNotes = (plan: FileRenamePlan, apply: boolean): readonly string[] => {
+  const { store } = plan
+  if (store.kind === 'none') return [`no Cairn store: ${store.reason}; only the repository is renamed`]
+  const notes = [`Cairn store: ${store.root}`]
+  if (store.dirty.length && !apply)
+    notes.push(
+      `the store has uncommitted changes in ${store.dirty.length} files this run would rewrite; --apply would refuse`
+    )
+  if (!apply) notes.push('--apply also fetches the store and refuses if it is behind its remote')
+  return notes
+}
+
+const applied = (plan: FileRenamePlan): readonly string[] => {
+  if (plan.commit === undefined) return []
+  const { store } = plan
+  const storeLines =
+    store.kind !== 'found'
+      ? []
+      : plan.storeCommit === undefined
+        ? ['no store references to rewrite: the store has no commit']
+        : [`store commit ${plan.storeCommit} in ${store.root}`]
+  return [
+    `repository commit ${plan.commit} in ${plan.root}`,
+    ...storeLines,
+    'nothing is pushed: the lead pushes the repository and the store'
+  ]
+}
+
 const renderPlan = (plan: FileRenamePlan, apply: boolean): string => {
+  const references = plan.store.kind === 'found' ? plan.store.rewrites : []
+  const line = (rewrite: (typeof references)[number]): string =>
+    `${rewrite.file}:${rewrite.line} [${rewrite.form}] ${rewrite.from} -> ${rewrite.to}`
   const entries: TreeEntry[] = [
     ...section(
       apply ? 'renamed' : 'would rename',
@@ -30,12 +62,29 @@ const renderPlan = (plan: FileRenamePlan, apply: boolean): string => {
       )
     ),
     ...section(
+      apply ? 'store references rewritten' : 'would rewrite store references',
+      references.filter((rewrite) => !contractPath(rewrite.file)).map(line)
+    ),
+    ...section(
+      apply ? 'STORE.md and roster paths rewritten' : 'would rewrite STORE.md and roster paths',
+      references.filter((rewrite) => contractPath(rewrite.file)).map(line)
+    ),
+    ...section(
+      'references in files other than Markdown (listed, never rewritten)',
+      plan.nonMarkdown.map(
+        (reference) =>
+          `${reference.file}:${reference.line} ${reference.name} (${reference.candidates.slice(0, 3).join(', ')}${reference.candidates.length > 3 ? ', ...' : ''}): ${reference.text}`
+      )
+    ),
+    ...section(
       'out-of-repository references (left alone)',
       plan.outOfRepository.map((reference) => `${reference.file}:${reference.line} ${reference.target}`)
     ),
     ...section('refused', plan.refusals)
   ]
   const notes = [
+    ...storeNotes(plan, apply),
+    ...applied(plan),
     ...(plan.skippedSources ? [`${plan.skippedSources} tracked files under sources-* never touched`] : []),
     ...(!apply && plan.dirty.length ? [`working tree is dirty (${plan.dirty.length} paths); --apply would refuse`] : [])
   ]
@@ -45,7 +94,7 @@ const renderPlan = (plan: FileRenamePlan, apply: boolean): string => {
       { label: plan.root, children: entries.length ? entries : [{ label: 'nothing to rename' }] },
       ...notes.map((label) => ({ label })),
       {
-        label: `summary: RENAMES=${plan.renames.length} LINKS=${plan.rewrites.length} REFUSED=${plan.refusals.length} OUT-OF-REPOSITORY=${plan.outOfRepository.length}`
+        label: `summary: RENAMES=${plan.renames.length} LINKS=${plan.rewrites.length} STORE-LINKS=${references.length} NON-MARKDOWN=${plan.nonMarkdown.length} REFUSED=${plan.refusals.length} OUT-OF-REPOSITORY=${plan.outOfRepository.length}`
       }
     ]
   }).join('\n')}\n`
@@ -70,7 +119,11 @@ export const createRepoRenameFilesCommand = (context: KiContext, selectedReposit
       const identity = await readRepositoryDeclaration(repository.declaration)
         .then(declaredRepositoryIdentity)
         .catch(() => undefined)
-      const runContext = { runner: context.runner, environment: context.environment }
+      const runContext = {
+        runner: context.runner,
+        environment: context.environment,
+        store: await cairnStoreLocator(context)()
+      }
       const plan = options.apply
         ? await applyFileRenames(runContext, repository.root, identity)
         : await planFileRenames(runContext, repository.root, identity)
