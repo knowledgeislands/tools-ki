@@ -5,7 +5,7 @@ title: Structured question fields
 ki-project: tools-veneer
 ki-priority: medium
 ki-size: l
-ki-assignee: work/ki.summit
+ki-assignee: work/ki.tools
 ki-status: triage
 ki-blocks: []
 ki-blocked-by: []
