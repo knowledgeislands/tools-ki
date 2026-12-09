@@ -2,6 +2,10 @@
 
 This is the consolidated Pre-1.0 baseline for KI's current command surface and notable changes. It is updated as the tool evolves rather than divided into 0.x release entries. Tags, GitHub releases, and commit history identify exact 0.x snapshots.
 
+## 0.23.0 (9 December 2026)
+
+- Backpack pin moved: the canonical backpack pin is now `ki-agent-backpack` `679388982`, up from `10b52cac5`, so the `ki-work-package` audit accepts a Focus section on a territory apex and on `cairn.apex`, and `ki-repo` carries the HOUSE-1 and HOUSE-2 warnings (`3471dc7bb`). The archive digest is `b02b5a73aee4`, checked against two fresh downloads. This is a pin move only.
+
 ## 0.22.0 (8 December 2026)
 
 - Rename-files rewrites Cairn references (KI-TOOL-KI-CLI-226, ki.apex change 70, step 3a): `ki repo rename-files` reads Cairn store, found as `ki work banner` finds it. dry run also lists store's tracked Markdown references renamed file, `owner/name:path` entries in `ki-inputs` and `ki-outputs` and in running text, `main` blob links and relative links reach checkout, with `STORE.md` and roster paths apart, and lists names of renamed files found repository's tracked non-Markdown files, TOML, JSON, YAML and the rest, never rewritten. commit-pinned link stays. `--apply` fetches store, refuses before changing either repository store holds uncommitted changes in file it would rewrite or is behind its remote, rewrites store's references and commits them in store by literal paths as its own commit beside repository's; pushes neither, lead does. Store commit failing after repository commit leaves store unchanged and names `git revert` for repository commit. No store found: repository renamed alone, output says so. Folders and non-Markdown files stay out.
@@ -74,7 +78,7 @@ This is the consolidated Pre-1.0 baseline for KI's current command surface and n
 - Agent report homing: `status`, `watch` and `wait` copy a finished agent's report into its work folder once, when its attempt first ends, and never write one Git holds with the same contents under the folder's present or any earlier name, so a renamed work folder no longer gets retired reports redelivered or newer committed versions overwritten.
 - Acquisition removed: `ki acquire` and its `list`, `import`, `images` and `mark` actions, the ChatGPT and Granola adapters and the backpack `ki-acquire-*` adapter metadata parsing have left `ki`. Acquisition now lives in the assistant's `ki-muninn` (krisb/assistant). Running `ki acquire` prints one line saying so and exits 1, until the `ki-<name>` extension mechanism lets `ki muninn` run it. The ACQUIRE specification area is retired, and the ChatGPT capture and Granola acquisition guides are removed.
 
-This baseline describes the `v0.22.0` release. Domain imports and extracted type leaves keep the dependency graph acyclic, enforced by a resolved-graph boundary gate with a supported isolated compiler and deliberate failure fixtures.
+This baseline describes the `v0.23.0` release. Domain imports and extracted type leaves keep the dependency graph acyclic, enforced by a resolved-graph boundary gate with a supported isolated compiler and deliberate failure fixtures.
 
 ### Compatibility and migration
 
