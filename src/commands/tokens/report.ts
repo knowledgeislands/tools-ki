@@ -393,13 +393,13 @@ const runTotals = (data: TokenData): RunTotals => {
   return totals
 }
 
-/** The family a model name belongs to, weakest to strongest, which the standard leaves to the reader to rank by. */
-const TIERS = ['haiku', 'sonnet', 'opus'] as const
+/** The families of model, weakest to strongest, which the standard leaves to the reader to rank by. */
+const TIERS = ['haiku', 'sonnet', 'opus', 'fable'] as const
 const tier = (model: string): number => TIERS.findIndex((family) => model.includes(family))
 
 /**
- * The strongest model among those that ran background work: the highest family, `opus` over `sonnet` over `haiku`,
- * then the later name, so a newer version outranks an older one; a model of no known family ranks lowest.
+ * The strongest model among those that ran background work: the highest family, `fable` over `opus` over `sonnet`
+ * over `haiku`, then the later version within a family. A model of no known family ranks last, whatever its name.
  */
 const strongestModel = (...totals: readonly RunTotals[]): string | undefined =>
   totals

@@ -25,34 +25,67 @@ export type WakeKind = (typeof WAKE_KINDS)[number]
 export const RUN_JOBS = ['review', 'build', 'research', 'other'] as const
 export type RunJob = (typeof RUN_JOBS)[number]
 
-const JOB_KEYWORDS: Readonly<Record<Exclude<RunJob, 'other'>, readonly string[]>> = {
-  review: [
-    ...['review', 'reviews', 'reviewed', 'reviewing', 'reviewer'],
-    ...['verify', 'verifies', 'verified', 'verifying', 'verification'],
-    ...['audit', 'audits', 'audited', 'auditing', 'check', 'checks', 'checked', 'checking']
-  ],
-  build: [
-    ...['build', 'builds', 'built', 'building', 'fix', 'fixes', 'fixed', 'fixing'],
-    ...['implement', 'implements', 'implemented', 'implementing', 'implementation'],
-    ...['release', 'releases', 'released', 'releasing', 'add', 'adds', 'added', 'adding']
-  ],
-  research: [
-    ...['research', 'researching', 'find', 'finds', 'found', 'finding', 'survey', 'surveys', 'surveying'],
-    ...['read', 'reads', 'reading', 'explore', 'explores', 'exploring', 'exploration']
-  ]
+const JOB_BASES: Readonly<Record<Exclude<RunJob, 'other'>, string>> = {
+  review:
+    'review verify audit check accept assess inspect lint compare gate test triage proofread readability validate scrutinise critique',
+  build:
+    'build fix add make write update rebase release apply port wire land draft record tidy move remove refresh close finish revise fold prepare rewrite rename capture consolidate adopt drop deliver align reconcile retire resolve install repoint draw push implement create merge sweep design plan bring rebuild rework migrate cut relaunch publish stage strip split roll refactor extract restore reset fill trim carry regroup visualise visualize render outline revision convert replace extend expand wrap generate produce compose set open take run clear reorder simplify retrofit unify seed rehome fork restructure polish redesign mock prune delete conform settle put sort export show pull rollout swap reshape reflow retheme rebrand relabel reword reformat reorganise reorganize sharpen finalise finalize cleanup clean migrate slice step phase batch wave propose answer switch mockup',
+  research:
+    'research survey find read scan trace map explore look locate investigate track measure inventory gather compile examine analyse analyze summarise summarize list conduct'
 }
 
+/** The forms of a base word a description may use: its plural, past, `-ing` and doubled-letter forms, whether or not each is a word. */
+const forms = (base: string): string[] => [
+  base,
+  `${base}s`,
+  `${base}es`,
+  `${base}ed`,
+  `${base}d`,
+  `${base}ing`,
+  `${base}er`,
+  `${base.replace(/e$/, '')}ing`,
+  `${base}${base.slice(-1)}ing`,
+  `${base}${base.slice(-1)}ed`,
+  `${base.replace(/y$/, 'i')}es`,
+  `${base.replace(/y$/, 'i')}ed`,
+  `${base.replace(/y$/, 'i')}cation`,
+  `${base}ion`,
+  `${base}ation`,
+  `${base}ment`
+]
+
+const JOB_OF_WORD: Map<string, Exclude<RunJob, 'other'>> = new Map(
+  (Object.keys(JOB_BASES) as Exclude<RunJob, 'other'>[]).flatMap((job) =>
+    JOB_BASES[job].split(' ').flatMap((base) => forms(base).map((word): [string, typeof job] => [word, job]))
+  )
+)
+for (const [word, job] of [
+  ['built', 'build'],
+  ['found', 'research']
+] as const)
+  JOB_OF_WORD.set(word, job)
+
+/** Agent types that say what the run is for, whatever its description. */
+const JOB_OF_AGENT_TYPE: ReadonlyMap<string, RunJob> = new Map([
+  ['Explore', 'research'],
+  ['Plan', 'research'],
+  ['web-fetch', 'research'],
+  ['claude-code-guide', 'research']
+])
+
 /**
- * The job of a background run, §4.4, from its recorded agent type and description, and nothing of either is kept. The
- * agent type `Explore` is research. Otherwise the words of the agent type and description are matched against the
- * keyword lists, and the first keyword in reading order decides, so "Build review frame" is build; none is `other`.
+ * The job of a background run, §4.4, from its recorded agent type and description, and nothing of either is kept. An
+ * agent type that names its job, such as `Explore`, decides. Otherwise the words of the agent type and description are
+ * matched against the keyword lists, and the first keyword in reading order decides, so "Build review frame" is build;
+ * none is `other`.
  */
 export const classifyRunJob = (agentType: string | undefined, description: string | undefined): RunJob => {
-  if (agentType === 'Explore') return 'research'
-  const words = `${agentType ?? ''} ${description ?? ''}`.toLowerCase().split(/[^a-z]+/)
-  for (const word of words)
-    for (const job of Object.keys(JOB_KEYWORDS) as Exclude<RunJob, 'other'>[])
-      if (JOB_KEYWORDS[job].includes(word)) return job
+  const named = JOB_OF_AGENT_TYPE.get(agentType ?? '')
+  if (named) return named
+  for (const word of `${agentType ?? ''} ${description ?? ''}`.toLowerCase().split(/[^a-z]+/)) {
+    const job = JOB_OF_WORD.get(word)
+    if (job) return job
+  }
   return 'other'
 }
 

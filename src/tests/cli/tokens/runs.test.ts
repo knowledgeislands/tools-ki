@@ -16,6 +16,7 @@ import {
 
 const FOLDER = 'analysis/token-economics'
 const SONNET = 'claude-sonnet-5-5'
+const FABLE = 'claude-fable-5-2'
 const FERRIS = botProject('ferris')
 
 const CLASSES = [
@@ -37,7 +38,19 @@ const CLASSES = [
   ['general-purpose', 'Review then fix', 'review'],
   // A keyword is a whole word, not part of one.
   ['general-purpose', 'Address the additional readiness', 'other'],
-  ['general-purpose', 'Write the summary', 'other']
+  ['general-purpose', 'Greet the visitor', 'other'],
+  ['general-purpose', 'Assess the gate', 'review'],
+  ['general-purpose', 'Compare the two notes', 'review'],
+  ['general-purpose', 'Compass: tidy the records', 'build'],
+  ['general-purpose', 'Wire it up and land it', 'build'],
+  ['general-purpose', 'Draft the proposal', 'build'],
+  ['general-purpose', 'Trace the call path', 'research'],
+  ['general-purpose', 'Mapping the estate', 'research'],
+  ['Plan', 'Greet the visitor', 'research'],
+  ['web-fetch', 'Greet the visitor', 'research'],
+  ['claude-code-guide', 'Greet the visitor', 'research'],
+  ['workflow-subagent', 'Greet the visitor', 'other'],
+  ['constructor', 'Greet the visitor', 'other']
 ] as const
 
 describe('the job of a background run', () => {
@@ -58,7 +71,7 @@ describe('the job of a background run', () => {
     const { runs } = parsed(out).bots.ferris
     for (const [index, [agentType, description, job]] of CLASSES.entries())
       expect(Object.keys(runs[job]), `${agentType}: ${description}`).toContain(`model-${index}`)
-    expect(out).not.toMatch(/MARKER-META|Survey the options|Write the summary/)
+    expect(out).not.toMatch(/MARKER-META|Survey the options|Greet the visitor/)
   })
 })
 
@@ -119,11 +132,17 @@ const runsWeek = async (
       [unnamed(`d${scale}-1`, `${day}T06:05:00Z`, [8_000, 0, 0, 800])],
       meta('Explore', 'Read the standard', HAIKU)
     )
+  // The strongest model, on a review.
+  await sub(
+    'agent-h',
+    [answer(`h${scale}-1`, `${day}T06:09:00Z`, [10_000 * scale, 0, 0, 1_000], { model: FABLE })],
+    meta('general-purpose', 'Audit the release')
+  )
   // No model anywhere: the run's calls are kept under an unnamed model.
   await sub(
     'agent-g',
     [unnamed(`g${scale}-1`, `${day}T06:08:00Z`, [2_000, 0, 0, 200])],
-    meta('general-purpose', 'Write notes')
+    meta('general-purpose', 'Greet visitors')
   )
   // No meta file at all, then one that is not JSON: both are `other`.
   await sub('agent-e', [answer(`e${scale}-1`, `${day}T06:06:00Z`, [6_000, 0, 0, 600], { model: HAIKU })])
@@ -137,9 +156,10 @@ describe('ki tokens runs', () => {
     const data = parsed((await tokens(box, `collect --machine sol --end ${END}`)).stdout)
     const { runs } = data.bots.ferris
     expect(Object.keys(runs)).toEqual(['review', 'build', 'research', 'other'])
-    expect(Object.keys(runs.review)).toEqual([OPUS, HAIKU, SONNET])
+    expect(Object.keys(runs.review)).toEqual([OPUS, HAIKU, SONNET, FABLE])
     expect(runs.review[OPUS]).toEqual({ i: 150_000, cc: 0, cr: 0, o: 15_000, calls: 2, w: 225_000, n: 1 })
     expect(runs.review[HAIKU]).toEqual({ i: 20_000, cc: 0, cr: 0, o: 2_000, calls: 1, w: 30_000, n: 1 })
+    expect(runs.review[FABLE]).toEqual({ i: 10_000, cc: 0, cr: 0, o: 1_000, calls: 1, w: 15_000, n: 1 })
     expect(runs.review[SONNET]).toEqual({ i: 40_000, cc: 0, cr: 0, o: 4_000, calls: 2, w: 60_000, n: 1 })
     // The messages name Sonnet; the meta's Opus is not used.
     expect(runs.build).toEqual({ [SONNET]: { i: 40_000, cc: 0, cr: 0, o: 4_000, calls: 1, w: 60_000, n: 1 } })
@@ -172,14 +192,15 @@ describe('ki tokens runs', () => {
     expect(section).toMatchInlineSnapshot(`
       "
 
-      Runs are background subagent runs; a run that used more than one model counts once under each. The strongest model is claude-opus-5-5; the share column is each job's weighted tokens on it, with its change since the previous snapshot.
+      Runs are background subagent runs; a run that used more than one model counts once under each. The strongest model is claude-fable-5-2; the share column is each job's weighted tokens on it, with its change since the previous snapshot.
 
-      | Job | Model | Runs | Calls | Fresh in | Cache write | Cache read | Output | ~ Weighted | Share on claude-opus-5-5 | ~ Weighted change (M) |
+      | Job | Model | Runs | Calls | Fresh in | Cache write | Cache read | Output | ~ Weighted | Share on claude-fable-5-2 | ~ Weighted change (M) |
       | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
       | Review | claude-opus-5-5 | 1 | 2 | 0.3 | 0.0 | 0.0 | 0.0 | 0.3 |  | +0.1 |
       | Review | claude-sonnet-5-5 | 1 | 2 | 0.0 | 0.0 | 0.0 | 0.0 | 0.1 |  | 0.0 |
       | Review | claude-haiku-4-5 | 1 | 1 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 |  | 0.0 |
-      | **Review** | all | 3 | 5 | 0.3 | 0.0 | 0.0 | 0.0 | 0.4 | 78% (+6.9 points) | +0.1 |
+      | Review | claude-fable-5-2 | 1 | 1 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 |  | 0.0 |
+      | **Review** | all | 4 | 6 | 0.3 | 0.0 | 0.0 | 0.0 | 0.4 | 6% (+1.1 points) | +0.1 |
       | Build | claude-sonnet-5-5 | 1 | 1 | 0.0 | 0.0 | 0.0 | 0.0 | 0.1 |  | 0.0 |
       | **Build** | all | 1 | 1 | 0.0 | 0.0 | 0.0 | 0.0 | 0.1 | 0% (0.0 points) | 0.0 |
       | Research | claude-haiku-4-5 | 1 | 1 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 |  | 0.0 |
