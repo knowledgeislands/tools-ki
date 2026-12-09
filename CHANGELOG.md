@@ -2,6 +2,10 @@
 
 This is the consolidated Pre-1.0 baseline for KI's current command surface and notable changes. It is updated as the tool evolves rather than divided into 0.x release entries. Tags, GitHub releases, and commit history identify exact 0.x snapshots.
 
+## 0.24.0 (9 December 2026)
+
+- Token runs by job and model: `ki tokens` snapshots collect each Claude Code background run under `bots.<slug>.runs.<job>.<model>` with a run count, taking the model from the run's own messages and the job from its agent type and description keywords. Report table 8 shows runs by job and model, each job's share on the strongest model (fable, opus, sonnet, haiku, unknown last) and the change since the previous snapshot; a previous snapshot without runs shows a dash, not a change from zero. The caption states that the table covers background runs only and that the job is a keyword heuristic.
+
 ## 0.23.0 (9 December 2026)
 
 - Backpack pin moved: the canonical backpack pin is now `ki-agent-backpack` `679388982`, up from `10b52cac5`, so the `ki-work-package` audit accepts a Focus section on a territory apex and on `cairn.apex`, and `ki-repo` carries the HOUSE-1 and HOUSE-2 warnings (`3471dc7bb`). The archive digest is `b02b5a73aee4`, checked against two fresh downloads. This is a pin move only.
