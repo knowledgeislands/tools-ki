@@ -192,8 +192,13 @@ describe('ki tokens collect against the baseline collect.py', () => {
       terra: { files: script.files_scanned, api_calls: script.unique_api_calls, sessions: script.sessions_total }
     })
     expect(Object.keys(command.bots).sort()).toEqual(Object.keys(script.bots).sort())
+    // The baseline script has no background-run split, so `runs` is compared apart.
     for (const [slug, agent] of Object.entries(script.bots))
-      expect(command.bots[slug]).toEqual({ ...(agent as object), machine: 'terra' })
+      expect({ ...command.bots[slug], runs: undefined }).toEqual({
+        ...(agent as object),
+        machine: 'terra',
+        runs: undefined
+      })
     expect(command.top_sessions.map(commandSession)).toEqual(script.sessions.slice(0, 10).map(scriptSession))
     expect(command.codex).toEqual({ terra: script.codex })
 

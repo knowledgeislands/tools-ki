@@ -1,6 +1,9 @@
 import {
   type AgentTotals,
   type PreviousSnapshot,
+  RUN_JOBS,
+  type RunBlock,
+  type RunJob,
   type TokenBlock,
   type TokenData,
   WAKE_KINDS,
@@ -368,6 +371,93 @@ const otherRuntimes = (data: TokenData): string => {
     : "No other runtime's calls fall in the window."
 }
 
+const JOB_LABELS: Readonly<Record<RunJob, string>> = {
+  review: 'Review',
+  build: 'Build',
+  research: 'Research',
+  other: 'Other'
+}
+
+type RunTotals = Record<RunJob, Map<string, RunBlock>>
+
+/** A data file's background runs summed over its agents, by job then model. */
+const runTotals = (data: TokenData): RunTotals => {
+  const totals = Object.fromEntries(RUN_JOBS.map((job) => [job, new Map<string, RunBlock>()])) as RunTotals
+  for (const agent of Object.values(data.bots))
+    for (const job of RUN_JOBS)
+      for (const [model, tokens] of Object.entries(agent.runs?.[job] ?? {})) {
+        const found = totals[job].get(model) ?? { i: 0, cc: 0, cr: 0, o: 0, calls: 0, w: 0, n: 0 }
+        totals[job].set(model, found)
+        for (const key of ['i', 'cc', 'cr', 'o', 'calls', 'w', 'n'] as const) found[key] += tokens[key]
+      }
+  return totals
+}
+
+/** The family a model name belongs to, weakest to strongest, which the standard leaves to the reader to rank by. */
+const TIERS = ['haiku', 'sonnet', 'opus'] as const
+const tier = (model: string): number => TIERS.findIndex((family) => model.includes(family))
+
+/**
+ * The strongest model among those that ran background work: the highest family, `opus` over `sonnet` over `haiku`,
+ * then the later name, so a newer version outranks an older one; a model of no known family ranks lowest.
+ */
+const strongestModel = (...totals: readonly RunTotals[]): string | undefined =>
+  totals
+    .flatMap((total) => RUN_JOBS.flatMap((job) => [...total[job].keys()]))
+    .sort((left, right) => tier(right) - tier(left) || right.localeCompare(left, 'en', { numeric: true }))[0]
+
+const runsByJob = (data: TokenData, previous: PreviousState): string => {
+  const now = runTotals(data)
+  const before = previous.state === 'found' ? runTotals(previous.data) : undefined
+  const strongest = strongestModel(now, ...(before ? [before] : []))
+  if (strongest === undefined) return 'No background runs fall in the window.'
+  const onStrongest = (total: RunTotals | undefined, job: RunJob): number | undefined => {
+    if (!total) return undefined
+    const all = sum([...total[job].values()].map((tokens) => tokens.w))
+    return all ? (total[job].get(strongest)?.w ?? 0) / all : undefined
+  }
+  const shareChange = (job: RunJob): string => {
+    const then = onStrongest(before, job)
+    const current = onStrongest(now, job)
+    return then === undefined || current === undefined
+      ? '-'
+      : `${signedOneDecimal.format(100 * (current - then))} points`
+  }
+  const weightChange = (job: RunJob, model: string | undefined): string => {
+    if (!before) return '-'
+    const pick = (total: RunTotals): number =>
+      model === undefined ? sum([...total[job].values()].map((tokens) => tokens.w)) : (total[job].get(model)?.w ?? 0)
+    return MILLIONS.change(pick(now) - pick(before))
+  }
+  const rows = RUN_JOBS.flatMap((job) => {
+    const models = [...now[job]].sort(([, left], [, right]) => right.w - left.w)
+    if (!models.length) return []
+    const all = { i: 0, cc: 0, cr: 0, o: 0, calls: 0, w: 0, n: 0 }
+    for (const [, tokens] of models)
+      for (const key of ['i', 'cc', 'cr', 'o', 'calls', 'w', 'n'] as const) all[key] += tokens[key]
+    const line = (label: string, model: string, tokens: RunBlock, onStrong: string, change: string): string =>
+      row(label, model, whole(tokens.n), whole(tokens.calls), ...components(tokens), onStrong, change)
+    return [
+      ...models.map(([model, tokens]) => line(JOB_LABELS[job], model, tokens, '', weightChange(job, model))),
+      line(
+        `**${JOB_LABELS[job]}**`,
+        'all',
+        all,
+        `${share(now[job].get(strongest)?.w ?? 0, all.w)} (${shareChange(job)})`,
+        weightChange(job, undefined)
+      )
+    ]
+  })
+  return [
+    `Runs are background subagent runs; a run that used more than one model counts once under each. The strongest model is ${strongest}; the share column is each job's weighted tokens on it, with its change since the previous snapshot.`,
+    '',
+    table(
+      ['Job', 'Model', 'Runs', 'Calls', ...COMPONENT_HEADER, `Share on ${strongest}`, '~ Weighted change (M)'],
+      rows
+    )
+  ].join('\n')
+}
+
 const method = (data: TokenData, gaps: readonly string[]): string[] => {
   const weights = data.weights
   return [
@@ -438,6 +528,10 @@ export const renderTokenReport = (
     '### Other runtimes',
     '',
     otherRuntimes(data),
+    '',
+    '### Background runs by model and job',
+    '',
+    runsByJob(data, previous),
     '',
     '## Method',
     '',

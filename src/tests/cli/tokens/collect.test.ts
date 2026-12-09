@@ -281,6 +281,7 @@ describe('ki tokens collect', () => {
       total: { i: 0, cc: 0, cr: 0, o: 0, calls: 0, w: 0 },
       models: {},
       kinds: {},
+      runs: {},
       wakes: { owner: { n: 1, w: 0, tok: { i: 0, cc: 0, cr: 0, o: 0, calls: 0 }, noreply: 0, noreply_w: 0 } },
       first_call: { n: 0, cold: 0, cache_write_tokens: 0, ctx_median: null, weighted: 0 },
       ctx_median: null,

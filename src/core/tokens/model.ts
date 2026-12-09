@@ -21,6 +21,46 @@ export const TOP_SESSIONS = 10
 export const WAKE_KINDS = ['owner', 'mail', 'notification', 'automation', 'other_hook', 'other_title', 'other'] as const
 export type WakeKind = (typeof WAKE_KINDS)[number]
 
+/** The jobs a background run is classed under, §4.4. */
+export const RUN_JOBS = ['review', 'build', 'research', 'other'] as const
+export type RunJob = (typeof RUN_JOBS)[number]
+
+const JOB_KEYWORDS: Readonly<Record<Exclude<RunJob, 'other'>, readonly string[]>> = {
+  review: [
+    ...['review', 'reviews', 'reviewed', 'reviewing', 'reviewer'],
+    ...['verify', 'verifies', 'verified', 'verifying', 'verification'],
+    ...['audit', 'audits', 'audited', 'auditing', 'check', 'checks', 'checked', 'checking']
+  ],
+  build: [
+    ...['build', 'builds', 'built', 'building', 'fix', 'fixes', 'fixed', 'fixing'],
+    ...['implement', 'implements', 'implemented', 'implementing', 'implementation'],
+    ...['release', 'releases', 'released', 'releasing', 'add', 'adds', 'added', 'adding']
+  ],
+  research: [
+    ...['research', 'researching', 'find', 'finds', 'found', 'finding', 'survey', 'surveys', 'surveying'],
+    ...['read', 'reads', 'reading', 'explore', 'explores', 'exploring', 'exploration']
+  ]
+}
+
+/**
+ * The job of a background run, §4.4, from its recorded agent type and description, and nothing of either is kept. The
+ * agent type `Explore` is research. Otherwise the words of the agent type and description are matched against the
+ * keyword lists, and the first keyword in reading order decides, so "Build review frame" is build; none is `other`.
+ */
+export const classifyRunJob = (agentType: string | undefined, description: string | undefined): RunJob => {
+  if (agentType === 'Explore') return 'research'
+  const words = `${agentType ?? ''} ${description ?? ''}`.toLowerCase().split(/[^a-z]+/)
+  for (const word of words)
+    for (const job of Object.keys(JOB_KEYWORDS) as Exclude<RunJob, 'other'>[])
+      if (JOB_KEYWORDS[job].includes(word)) return job
+  return 'other'
+}
+
+/** A token block with the background runs it counts, §4.7's `runs.<job>.<model>`. */
+export interface RunBlock extends TokenBlock {
+  n: number
+}
+
 /** One call's four components: fresh input, cache write, cache read and output. */
 export interface Usage {
   i: number
@@ -69,6 +109,8 @@ export interface AgentTotals {
   first_turn_ctx_median: number | null
   first_turn_ctx_n: number
   daily: Record<string, number>
+  /** Background runs by job, then model; absent from a data file collected before the split. */
+  runs?: Partial<Record<RunJob, Record<string, RunBlock>>>
 }
 
 export interface SessionTotals {

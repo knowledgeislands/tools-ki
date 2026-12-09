@@ -1,15 +1,19 @@
+import { readFile as readText } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import { jsonLinesUnder, listing, modifiedSince, readEntries, type Unreadable } from './logs.ts'
 import {
   type AgentTotals,
   addCall,
   block,
+  classifyRunJob,
   context,
   count,
   emptyCount,
   inWindow,
   median,
   percentile90,
+  RUN_JOBS,
+  type RunJob,
   record,
   roundHalfEven,
   type SessionTotals,
@@ -70,6 +74,7 @@ interface AgentAccumulator {
   readonly contexts: number[]
   readonly contextsByKind: Record<ChatKind, number[]>
   readonly daily: Map<string, number>
+  readonly runs: Map<RunJob, Map<string, { readonly count: TokenCount; n: number }>>
 }
 
 export interface ClaudeTotals {
@@ -87,7 +92,8 @@ const accumulator = (): AgentAccumulator => ({
   firstTurn: [],
   contexts: [],
   contextsByKind: { main: [], sub: [] },
-  daily: new Map()
+  daily: new Map(),
+  runs: new Map()
 })
 
 const countFor = <Key>(map: Map<Key, TokenCount>, key: Key): TokenCount => {
@@ -102,6 +108,29 @@ const addCount = (target: TokenCount, source: TokenCount): void => {
   target.cr += source.cr
   target.o += source.o
   target.calls += source.calls
+}
+
+/**
+ * A background run's job and its fallback model from the `agent-<id>.meta.json` beside its log. Only the agent type and
+ * the description, to be classed, and the model name are read, and only the class and model stay. A missing or
+ * unreadable meta file leaves the job `other` and no fallback model.
+ */
+const runMeta = async (path: string): Promise<{ readonly job: RunJob; readonly model: string | undefined }> => {
+  const meta = record(
+    await readText(path.replace(/\.jsonl$/, '.meta.json'), 'utf8').then(
+      (text) => {
+        try {
+          return JSON.parse(text) as unknown
+        } catch {
+          return undefined
+        }
+      },
+      () => undefined
+    )
+  )
+  const named = (value: unknown): string | undefined => (typeof value === 'string' ? value : undefined)
+  const model = named(meta['model'])
+  return { job: classifyRunJob(named(meta['agentType']), named(meta['description'])), model: model || undefined }
 }
 
 /** The text blocks of an answer, joined and trimmed, or undefined where the entry carries none. */
@@ -227,6 +256,8 @@ const readFile = async (state: ReadState, file: LogFile): Promise<void> => {
   let firstTurnTaken = false
   let wake: Wake | undefined
   let answered = false
+  const run = file.kind === 'sub' ? await runMeta(file.path) : undefined
+  const runModels = new Set<string>()
   for (const [index, entry] of entries.entries()) {
     const at = timestamp(entry)
     if (
@@ -281,7 +312,20 @@ const readFile = async (state: ReadState, file: LogFile): Promise<void> => {
     agent.contextsByKind[file.kind].push(size)
     const day = utc(call.at).slice(0, 10)
     agent.daily.set(day, (agent.daily.get(day) ?? 0) + cost)
-    if (file.kind === 'sub') continue
+    if (run) {
+      // A call that names no model takes the run's meta model, if it names one; a call that names one keeps it.
+      const model = call.model === '?' ? (run.model ?? '?') : call.model
+      const byModel = agent.runs.get(run.job) ?? new Map()
+      agent.runs.set(run.job, byModel)
+      const found = byModel.get(model) ?? { count: emptyCount(), n: 0 }
+      byModel.set(model, found)
+      addCall(found.count, usage)
+      if (!runModels.has(model)) {
+        runModels.add(model)
+        found.n += 1
+      }
+      continue
+    }
     if (!firstTurnTaken) {
       firstTurnTaken = true
       // A session's first turn counts only when the file's first call falls in the window; a first call with no time
@@ -346,6 +390,14 @@ const agentTotals = (machine: string, agent: AgentAccumulator): AgentTotals => {
     ctx_p90: percentile90(agent.contexts),
     first_turn_ctx_median: median(agent.firstTurn),
     first_turn_ctx_n: agent.firstTurn.length,
+    runs: Object.fromEntries(
+      RUN_JOBS.flatMap((job) => {
+        const byModel = agent.runs.get(job)
+        return byModel
+          ? [[job, Object.fromEntries([...byModel].map(([model, { count, n }]) => [model, { ...block(count), n }]))]]
+          : []
+      })
+    ),
     daily: Object.fromEntries(
       [...agent.daily].sort(([left], [right]) => left.localeCompare(right)).map(([day, w]) => [day, roundHalfEven(w)])
     )

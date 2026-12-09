@@ -147,6 +147,15 @@ describe('ki tokens report', () => {
       | --- | --- | --- | --- | --- | --- | --- | --- | --- |
       | Codex | sol | gpt-5.6 | 1 | 1 | 0.0 | 0.1 | 0.0 | 0.1 |
 
+      ### Background runs by model and job
+
+      Runs are background subagent runs; a run that used more than one model counts once under each. The strongest model is claude-haiku-4-5; the share column is each job's weighted tokens on it, with its change since the previous snapshot.
+
+      | Job | Model | Runs | Calls | Fresh in | Cache write | Cache read | Output | ~ Weighted | Share on claude-haiku-4-5 | ~ Weighted change (M) |
+      | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+      | Other | claude-haiku-4-5 | 1 | 1 | 0.2 | 0.0 | 0.0 | 0.0 | 0.3 |  | 0.0 |
+      | **Other** | all | 1 | 1 | 0.2 | 0.0 | 0.0 | 0.0 | 0.3 | 100% (0.0 points) | 0.0 |
+
       ## Method
 
       Collected by ki tokens <version> under \`ki-env-tokenomics\`' snapshot standard, format \`token-economics/1\`, taken 2026-12-04T08:05:00Z.

@@ -97,7 +97,10 @@ const DATA_FILE = object({
       ctx_p90: median,
       first_turn_ctx_median: median,
       first_turn_ctx_n: number,
-      daily: each(number)
+      daily: each(number),
+      runs: optional(
+        each(each(object({ i: number, cc: number, cr: number, o: number, calls: number, w: number, n: number })))
+      )
     })
   ),
   top_sessions: list(

@@ -104,13 +104,13 @@ _Evidence:_ `collect.test.ts` — `counts calls and wakes inside the window only
 
 ### TOKENS-010 — Claude Code reader
 
-The Claude Code reader in `src/core/tokens/` MUST read main chats from `~/.claude/projects/<project>/<session>.jsonl` and subagent work from `~/.claude/projects/<project>/<session>/subagents/**/*.jsonl`, and MUST take each billed call once, by message identifier, with each component the largest that identifier's entries record, skipping `<synthetic>` calls and calls with no usage. It MUST take `i`, `cc`, `cr` and `o` from `input_tokens`, `cache_creation_input_tokens`, `cache_read_input_tokens` and `output_tokens`, and count a compaction for each `compact_boundary` system entry in the window.
+The Claude Code reader in `src/core/tokens/` MUST read main chats from `~/.claude/projects/<project>/<session>.jsonl` and subagent work from `~/.claude/projects/<project>/<session>/subagents/**/*.jsonl`, and MUST take each billed call once, by message identifier, with each component the largest that identifier's entries record, skipping `<synthetic>` calls and calls with no usage. It MUST take `i`, `cc`, `cr` and `o` from `input_tokens`, `cache_creation_input_tokens`, `cache_read_input_tokens` and `output_tokens`, and count a compaction for each `compact_boundary` system entry in the window. It MUST also count each subagent run's calls into `runs.<job>.<model>` (§4.4, §4.7), taking each call's model from its own message and from the run's `agent-<id>.meta.json` only where the message names none, setting the job from the meta's agent type and description by one keyword function, and keeping the class only, never the description.
 
 _Conformance:_ conforming
 
 _Verify:_ CLI tests over fixture logs with streamed duplicate entries, a synthetic call, a zero-usage call, nested subagent folders and compaction boundaries.
 
-_Evidence:_ `collect.test.ts` — `writes one machine's totals with the standard's fields and hand-computed figures` and `passes over lines that are not JSON objects, and warns of log files it cannot read or find`; `report.test.ts` — `reports a nested subagent folder under its session`; `parity.test.ts` — `agrees on every figure both produce over the same logs`. They pass in the `bun run test:coverage` gate, at 100% coverage.
+_Evidence:_ `collect.test.ts` — `writes one machine's totals with the standard's fields and hand-computed figures` and `passes over lines that are not JSON objects, and warns of log files it cannot read or find`; `report.test.ts` — `reports a nested subagent folder under its session`; `parity.test.ts` — `agrees on every figure both produce over the same logs`; `runs.test.ts` — the classifier and the per-model attribution. They pass in the `bun run test:coverage` gate, at 100% coverage.
 
 ### TOKENS-011 — Codex reader
 
@@ -158,13 +158,13 @@ _Evidence:_ `merge.test.ts` — `combines machines' files, keeping catch-all cla
 
 ### TOKENS-015 — Tables from the data file alone
 
-`ki tokens report <data file>` MUST draw §4.5's seven tables from the data file alone, working out the derived figures §4.7 lists rather than reading them from a file, and labelling weighted figures `~`.
+`ki tokens report <data file>` MUST draw §4.5's eight tables from the data file alone, working out the derived figures §4.7 lists rather than reading them from a file, and labelling weighted figures `~`.
 
 _Conformance:_ conforming
 
 _Verify:_ a CLI test renders a fixture data file and compares the Markdown tables with expected output.
 
-_Evidence:_ `report.test.ts` — `draws the standard's tables and the change since the previous snapshot, with no findings`, an inline snapshot of the whole report, and `counts a kind of wake it does not know under Other, so the wake tables agree, and shows no -0.0`. They pass in the `bun run test:coverage` gate, at 100% coverage.
+_Evidence:_ `report.test.ts` — `draws the standard's tables and the change since the previous snapshot, with no findings`, an inline snapshot of the whole report, `runs.test.ts` — table 8 with its change since the previous snapshot, and `counts a kind of wake it does not know under Other, so the wake tables agree, and shows no -0.0`. They pass in the `bun run test:coverage` gate, at 100% coverage.
 
 ### TOKENS-016 — Change since the last snapshot
 
