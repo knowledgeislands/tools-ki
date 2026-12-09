@@ -149,6 +149,8 @@ describe('ki tokens report', () => {
 
       ### Background runs by model and job
 
+      Claude Code background runs only; Codex runs are not included. The job of a run is a keyword heuristic on its agent type and description, not a recorded fact.
+
       Runs are background subagent runs; a run that used more than one model counts once under each. The strongest model is claude-haiku-4-5; the share column is each job's weighted tokens on it, with its change since the previous snapshot.
 
       | Job | Model | Runs | Calls | Fresh in | Cache write | Cache read | Output | ~ Weighted | Share on claude-haiku-4-5 | ~ Weighted change (M) |

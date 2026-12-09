@@ -408,7 +408,11 @@ const strongestModel = (...totals: readonly RunTotals[]): string | undefined =>
 
 const runsByJob = (data: TokenData, previous: PreviousState): string => {
   const now = runTotals(data)
-  const before = previous.state === 'found' ? runTotals(previous.data) : undefined
+  // A previous snapshot collected before the split has no `runs` to compare with: its change is unavailable, not zero.
+  const before =
+    previous.state === 'found' && Object.values(previous.data.bots).some((agent) => agent.runs !== undefined)
+      ? runTotals(previous.data)
+      : undefined
   const strongest = strongestModel(now, ...(before ? [before] : []))
   if (strongest === undefined) return 'No background runs fall in the window.'
   const onStrongest = (total: RunTotals | undefined, job: RunJob): number | undefined => {
@@ -449,6 +453,8 @@ const runsByJob = (data: TokenData, previous: PreviousState): string => {
     ]
   })
   return [
+    'Claude Code background runs only; Codex runs are not included. The job of a run is a keyword heuristic on its agent type and description, not a recorded fact.',
+    '',
     `Runs are background subagent runs; a run that used more than one model counts once under each. The strongest model is ${strongest}; the share column is each job's weighted tokens on it, with its change since the previous snapshot.`,
     '',
     table(

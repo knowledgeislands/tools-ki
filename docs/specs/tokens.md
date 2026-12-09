@@ -158,13 +158,13 @@ _Evidence:_ `merge.test.ts` — `combines machines' files, keeping catch-all cla
 
 ### TOKENS-015 — Tables from the data file alone
 
-`ki tokens report <data file>` MUST draw §4.5's eight tables from the data file alone, working out the derived figures §4.7 lists rather than reading them from a file, and labelling weighted figures `~`.
+`ki tokens report <data file>` MUST draw §4.5's eight tables from the data file alone, working out the derived figures §4.7 lists rather than reading them from a file, and labelling weighted figures `~`. Table 8 MUST carry a caption saying it covers Claude Code background runs only, with Codex runs not included, and that a run's job is a keyword heuristic; and where the previous snapshot has no `runs` field, it MUST show a dash, never a zero, for the change and share-change cells.
 
 _Conformance:_ conforming
 
 _Verify:_ a CLI test renders a fixture data file and compares the Markdown tables with expected output.
 
-_Evidence:_ `report.test.ts` — `draws the standard's tables and the change since the previous snapshot, with no findings`, an inline snapshot of the whole report, `runs.test.ts` — table 8 with its change since the previous snapshot, and `counts a kind of wake it does not know under Other, so the wake tables agree, and shows no -0.0`. They pass in the `bun run test:coverage` gate, at 100% coverage.
+_Evidence:_ `report.test.ts` — `draws the standard's tables and the change since the previous snapshot, with no findings`, an inline snapshot of the whole report, `runs.test.ts` — table 8 with its change since the previous snapshot, and its dashes where the previous snapshot has no `runs`, and `counts a kind of wake it does not know under Other, so the wake tables agree, and shows no -0.0`. They pass in the `bun run test:coverage` gate, at 100% coverage.
 
 ### TOKENS-016 — Change since the last snapshot
 

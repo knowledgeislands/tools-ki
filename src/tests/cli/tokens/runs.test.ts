@@ -192,6 +192,8 @@ describe('ki tokens runs', () => {
     expect(section).toMatchInlineSnapshot(`
       "
 
+      Claude Code background runs only; Codex runs are not included. The job of a run is a keyword heuristic on its agent type and description, not a recorded fact.
+
       Runs are background subagent runs; a run that used more than one model counts once under each. The strongest model is claude-fable-5-2; the share column is each job's weighted tokens on it, with its change since the previous snapshot.
 
       | Job | Model | Runs | Calls | Fresh in | Cache write | Cache read | Output | ~ Weighted | Share on claude-fable-5-2 | ~ Weighted change (M) |
@@ -213,6 +215,32 @@ describe('ki tokens runs', () => {
     `)
     const alone = await tokens(box, `report ${FOLDER}/20261127-weekly.json`)
     expect(alone.stdout).toContain('### Background runs by model and job')
+  })
+
+  test('shows dashes, not a change from zero, where the previous snapshot has no runs', async () => {
+    const box = await sandbox()
+    await runsWeek(box, END, 2)
+    const now = parsed((await tokens(box, `collect --machine sol --end ${END}`)).stdout)
+    // A fictional snapshot from before the split: its agents carry no `runs`.
+    const old = structuredClone(now)
+    for (const agent of Object.values<any>(old.bots)) delete agent.runs
+    old.window = { start: '2026-11-20T08:00:00Z', end: '2026-11-27T08:00:00Z' }
+    await box.project.write(
+      `${FOLDER}/20261127-weekly.json`,
+      JSON.stringify({ kind: 'weekly', previous: null, ...old })
+    )
+    await box.project.write(
+      `${FOLDER}/20261204-weekly.json`,
+      JSON.stringify({ kind: 'weekly', previous: '20261127-weekly', ...now })
+    )
+    const result = await tokens(box, `report ${FOLDER}/20261204-weekly.json`)
+    const section = result.stdout.split('### Background runs by model and job')[1]?.split('## Method')[0] as string
+    expect(section).toContain('Claude Code background runs only; Codex runs are not included.')
+    expect(section).toContain('keyword heuristic')
+    const lines = section.split('\n').filter((line) => line.startsWith('| ') && !line.startsWith('| Job'))
+    for (const line of lines.slice(1)) expect(line.endsWith('| - |'), line).toBe(true)
+    expect(section).toContain('(-) | -')
+    expect(section).not.toMatch(/points|\+\d/)
   })
 
   test('says so where no background runs fall in the window', async () => {
