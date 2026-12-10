@@ -6,7 +6,6 @@ ki-project: tools-burndown
 ki-kind: deliver
 ki-purpose: corrective
 ki-priority: medium
-ki-horizon: next
 ki-size: s
 ki-assignee: work/ki.tools
 ki-status: triage
