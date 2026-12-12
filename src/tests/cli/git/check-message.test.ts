@@ -32,12 +32,17 @@ describe('ki git check-message', () => {
     [
       'build: bump',
       "type-enum: type 'build' is not one of chore, docs, feat, fix, refactor, test",
-      'use one of the permitted types'
+      'use one of chore, docs, feat, fix, refactor, test'
     ],
     [
       'feat(Repo): add',
       "scope-case: scope 'Repo' is not lowercase kebab-case",
       'write the scope in lowercase kebab-case'
+    ],
+    [
+      'docs(cairn.apex): add',
+      "scope-case: scope 'cairn.apex' is not lowercase kebab-case",
+      "write the scope in lowercase kebab-case; turn each dot into a hyphen, so 'cairn.apex' becomes 'cairn-apex'"
     ],
     ['feat(a,): add', "scope-case: scope 'a,' is not lowercase kebab-case", 'write the scope in lowercase kebab-case'],
     ['fix:  ', 'subject-empty: the subject is empty', 'write the header as type(scope): subject, or type: subject'],

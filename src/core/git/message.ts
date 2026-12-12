@@ -25,6 +25,14 @@ const header = /^(?<type>[^():!\s]*)(?:\((?<scope>[^()]*)\))?!?: (?<subject>.*)$
 const kebab = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 const form = 'write the header as type(scope): subject, or type: subject'
 
+/** The step that puts a scope right; a dot, as in a package id, is the usual slip, so it names the hyphen form. */
+const scopeRemedy = (scope: string): string => {
+  const base = 'write the scope in lowercase kebab-case'
+  if (!scope.includes('.')) return base
+  const suggested = scope.replaceAll('.', '-')
+  return `${base}; turn each dot into a hyphen, so '${scope}' becomes '${suggested}'`
+}
+
 /** The message Git commits: everything before a scissors line, without comment lines. */
 const committed = (text: string): readonly string[] => {
   const lines = text.split(/\r?\n/)
@@ -45,13 +53,13 @@ export const checkMessage = (text: string): MessageFailure | undefined => {
     return {
       rule: 'type-enum',
       reason: `type '${type}' is not one of ${messageTypes.join(', ')}`,
-      remedy: 'use one of the permitted types'
+      remedy: `use one of ${messageTypes.join(', ')}`
     }
   if (scope !== undefined && !scope.split(/[/,]/).every((segment) => kebab.test(segment.trim())))
     return {
       rule: 'scope-case',
       reason: `scope '${scope}' is not lowercase kebab-case`,
-      remedy: 'write the scope in lowercase kebab-case'
+      remedy: scopeRemedy(scope)
     }
   if (!subject.trim()) return { rule: 'subject-empty', reason: 'the subject is empty', remedy: form }
   if (subject.trimEnd().endsWith('.'))
