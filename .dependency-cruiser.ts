@@ -35,7 +35,7 @@ const config: IConfiguration = {
       name: 'fixtures-do-not-enter-the-product',
       comment: 'Test fixtures must never become runtime behaviour.',
       severity: 'error',
-      from: { path: '^src/', pathNot: '^src/tests/' },
+      from: { path: '^src/', pathNot: '^src/tests/|\\.test\\.ts$' },
       to: { path: '^src/tests/' }
     }
   ],

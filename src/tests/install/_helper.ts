@@ -1,11 +1,11 @@
 import { execFile } from 'node:child_process'
 import { generateKeyPairSync, sign } from 'node:crypto'
-import { chmod, copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { chmod, copyFile, mkdir, readFile, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
-import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
 import { onTestFinished } from 'vitest'
+import { removeTempDir, tempDir } from '../temp-dir.ts'
 
 const repositoryRoot = new URL('../../../', import.meta.url).pathname
 const installerScript = new URL('../../../install.sh', import.meta.url).pathname
@@ -41,8 +41,8 @@ export interface InstallSandbox {
 }
 
 export const installSandbox = async (): Promise<InstallSandbox> => {
-  const path = await mkdtemp(join(tmpdir(), 'ki-install-test-'))
-  onTestFinished(() => rm(path, { recursive: true, force: true }))
+  const path = tempDir('ki-install-test-')
+  onTestFinished(() => removeTempDir(path))
   const home = join(path, 'home')
   await mkdir(home, { recursive: true })
 

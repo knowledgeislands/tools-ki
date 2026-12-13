@@ -1,12 +1,12 @@
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
+import { mkdir, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { describe, expect, test } from 'vitest'
+import { tempDir } from '../../tests/temp-dir.ts'
 import { resolveLink } from './links.ts'
 import { indexVault } from './vault.ts'
 
 const folder = async (files: readonly string[]): Promise<string> => {
-  const root = await mkdtemp(join(tmpdir(), 'ki-links-'))
+  const root = tempDir('ki-links-')
   for (const file of files) {
     await mkdir(join(root, file, '..'), { recursive: true })
     await writeFile(join(root, file), 'x\n')

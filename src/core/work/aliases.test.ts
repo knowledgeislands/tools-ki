@@ -1,7 +1,7 @@
-import { mkdir, mkdtemp, rm } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
+import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { describe, expect, test } from 'vitest'
+import { removeTempDir, tempDir } from '../../tests/temp-dir.ts'
 import { aliasForms, apexForm, existingAlias, sameWork } from './aliases.ts'
 
 /**
@@ -99,7 +99,7 @@ describe('aliasForms', () => {
 
 describe('existingAlias', () => {
   test('finds a path as given first, then under an alias form, and nothing where no form exists', async () => {
-    const root = await mkdtemp(join(tmpdir(), 'ki-apex-'))
+    const root = tempDir('ki-apex-')
     try {
       await mkdir(join(root, 'work/ki/ki.apex'), { recursive: true })
       await mkdir(join(root, 'work/ki/ki.tools'), { recursive: true })
@@ -108,7 +108,7 @@ describe('existingAlias', () => {
       expect(await existingAlias(join(root, 'work/ki/ki.tools'))).toBe(join(root, 'work/ki/ki.tools'))
       expect(await existingAlias(join(root, 'work/er/er.summit'))).toBeUndefined()
     } finally {
-      await rm(root, { recursive: true, force: true })
+      removeTempDir(root)
     }
   })
 })

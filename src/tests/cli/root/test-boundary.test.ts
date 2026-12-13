@@ -1,7 +1,7 @@
-import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
+import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { afterEach, describe, expect, test } from 'vitest'
+import { tempDir } from '../../temp-dir.ts'
 
 const testFiles = async (directory: string): Promise<string[]> => {
   const entries = await readdir(directory, { withFileTypes: true })
@@ -63,7 +63,7 @@ describe('[CLI test boundary]', () => {
   })
 
   test('detects a nested relative import into product code', async () => {
-    const directory = await mkdtemp(join(tmpdir(), 'ki-cli-boundary-'))
+    const directory = tempDir('ki-cli-boundary-')
     temporaryDirectories.push(directory)
     const tests = join(directory, 'src/tests/cli')
     const violation = join(tests, 'nested/deep.test.ts')

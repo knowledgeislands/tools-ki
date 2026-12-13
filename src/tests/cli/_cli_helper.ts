@@ -4,7 +4,7 @@
 // Cleanup is registered per sandbox via `onTestFinished`, tied to the test that created
 // it, rather than a shared registry that a concurrent test could sweep prematurely.
 //
-// <mkdtemp>/                  (root — content outside the four areas below)
+// <tempDir>/                   (root — content outside the four areas below)
 // │   └── dev/                (a local checkout selected by `ki dev local set` — populated by setupLocalCanonicalBackpack())
 // │       └── knowledgeislands/
 // │           └── ki-agent-backpack/   (skills/, subagents/, hooks/ are real, never symlinks — `ki dev local on` validates each root)
@@ -25,11 +25,11 @@
 // │   └── ki/registry.toml
 // └── project/                (run()'s default cwd; cd() moves relative to here)
 
-import { lstat, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
+import { lstat, mkdir, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { onTestFinished } from 'vitest'
 import { run as runCli } from '../../cli.ts'
+import { tempDir } from '../temp-dir.ts'
 export type CliEntrypoint = typeof runCli
 
 import { createContext } from '../../context.ts'
@@ -261,7 +261,7 @@ export interface Sandbox {
 }
 
 const create = async (): Promise<Sandbox> => {
-  const rootPath = await mkdtemp(join(tmpdir(), 'ki-test-'))
+  const rootPath = tempDir('ki-test-')
   // Retry transient fixture-removal errors, but still fail teardown if the directory stays busy.
   onTestFinished(() => rm(rootPath, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }))
   const homePath = join(rootPath, 'home')

@@ -1,9 +1,9 @@
 import { execFile } from 'node:child_process'
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { promisify } from 'node:util'
 import { describe, expect, test } from 'vitest'
+import { removeTempDir, tempDir } from './temp-dir.ts'
 
 const execute = promisify(execFile)
 const checker = resolve('tooling/depcruise/node_modules/.bin/depcruise')
@@ -66,7 +66,7 @@ describe('resolved dependency boundaries', () => {
   }, 20000)
 
   test('rejects a resolved type-only import that crosses the declared domain boundary', async () => {
-    const fixture = await mkdtemp(join(tmpdir(), 'ki-boundary-'))
+    const fixture = tempDir('ki-boundary-')
     try {
       await writeFile(join(fixture, '.dependency-cruiser.ts'), await readFile('.dependency-cruiser.ts'))
       await writeFile(join(fixture, 'tsconfig.json'), await readFile('tsconfig.json'))
@@ -90,7 +90,7 @@ describe('resolved dependency boundaries', () => {
         'core-does-not-import-commands'
       )
     } finally {
-      await rm(fixture, { recursive: true, force: true })
+      removeTempDir(fixture)
     }
   }, 20000)
 })

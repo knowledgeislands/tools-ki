@@ -1,7 +1,7 @@
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
+import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
+import { removeTempDir, tempDir } from '../../tests/temp-dir.ts'
 import {
   assertOwnedPath,
   authenticateResults,
@@ -204,7 +204,7 @@ test('published source and derived guards reject escape declarations before any 
 })
 
 test('published HTTP and native model requirements stay explicitly provisioned', async () => {
-  const cache = await mkdtemp(join(tmpdir(), 'ki-model-contract-'))
+  const cache = tempDir('ki-model-contract-')
   const folder = join(cache, 'qmd/models')
   await mkdir(folder, { recursive: true })
   const m = validateMapping({ ...mapping(), model_cache: cache }, state, 'alpha')
@@ -219,6 +219,6 @@ test('published HTTP and native model requirements stay explicitly provisioned',
     await writeFile(join(folder, 'hf_tobil_qmd-query-expansion-1.7B-q4_k_m.gguf'), 'synthetic provisioned asset')
     await requireModels(m, 'query', 'cli')
   } finally {
-    await rm(cache, { recursive: true, force: true })
+    removeTempDir(cache)
   }
 })
