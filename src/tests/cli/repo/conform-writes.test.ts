@@ -215,7 +215,7 @@ describe('[ki repo conform writes]', () => {
 
     expect(result).toEqual({
       exitCode: 0,
-      output: 'summary: KI REPO CONFORM on project PASS · 1 skill\n'
+      output: 'summary: KI REPO CONFORM on project PASS=0 WARN=0 FAIL=0 FIXED=1 · FINDINGS: FAIL=0 WARN=0 FIXED=1\n'
     })
     await expect(box.project.read('governed.txt')).resolves.toBe('after\n')
   })
@@ -280,7 +280,10 @@ describe('[ki repo conform writes]', () => {
     expect(conformed.output).toContain('applied write governed.txt\n')
     expect(conformed.output).toContain('├─ ✓ re-audit')
     expect(conformed.output).not.toContain('├─ verify')
-    expect(conformed.output).toContain('╰─ summary: KI REPO CONFORM on project PASS · 1 skill')
+    expect(conformed.output).toContain('│     ╰─ ↺ fixed [Example (EXAMPLE-1)] — not conformed')
+    expect(conformed.output).toContain(
+      '╰─ summary: KI REPO CONFORM on project PASS=0 WARN=0 FAIL=0 FIXED=1 · FINDINGS: FAIL=0 WARN=0 FIXED=1'
+    )
     expect(afterContent).toBe('after\n')
   })
 
@@ -329,7 +332,7 @@ describe('[ki repo conform writes]', () => {
 
     expect(result.exitCode).toBe(1)
     expect(result.output).toContain('applied write safe.txt')
-    expect(result.output).toContain('↺ fixed [Safe proposal (EXAMPLE-1)] — conformed')
+    expect(result.output).toContain('↺ fixed [Safe proposal (EXAMPLE-1)] — safe write is needed')
     expect(result.output).toContain('× fail [Unrepairable audit (EXAMPLE-2)] — unrelated license failure')
     expect(result.output).not.toContain('withheld')
     expect(await box.project.read('safe.txt')).toBe('after\n')
@@ -384,7 +387,7 @@ describe('[ki repo conform writes]', () => {
 
     expect(result.exitCode).toBe(1)
     expect(result.output).toContain('applied write safe.txt')
-    expect(result.output).toContain('↺ fixed [Safe repair (SAFE-1)] — conformed')
+    expect(result.output).toContain('↺ fixed [Safe repair (SAFE-1)] — safe repair is needed')
     expect(result.output).toContain('× fail [Blocking audit (BLOCKED-1)] — external settings require approval')
     expect(await box.project.read('safe.txt')).toBe('after\n')
   })
@@ -528,7 +531,7 @@ describe('[ki repo conform writes]', () => {
     expect(allowed.output).toContain(
       `run guarded "node" "-e" "require('node:fs').writeFileSync('command.txt', 'after')"`
     )
-    expect(allowed.output).toContain('↺ fixed [Command repair (COMMAND-1)] — conformed')
+    expect(allowed.output).toContain('↺ fixed [Command repair (COMMAND-1)] — command repair is needed')
     await expect(box.project.read('command.txt')).resolves.toBe('after')
   })
 
@@ -820,10 +823,72 @@ export default {
     expect(result.exitCode).toBe(0)
     expect(result.output).toContain('proposed write governed.txt\napplied write governed.txt')
     expect(result.output).toContain('│  ╰─ ↺ example/backpack:ki-example FIXED · FAIL=0 WARN=0 FIXED=1')
-    expect(result.output).toContain('│     ╰─ ↺ fixed [Example (EXAMPLE-1)] — conformed')
+    expect(result.output).toContain('│     ╰─ ↺ fixed [Example (EXAMPLE-1)] — not conformed')
     expect(result.output).toContain(
       '╰─ summary: KI REPO CONFORM on project PASS=0 WARN=0 FAIL=0 FIXED=1 · FINDINGS: FAIL=0 WARN=0 FIXED=1'
     )
+  })
+
+  // A rule over several notes: each note other than `fixed\n` is a problem, and its PASS
+  // message lists the notes that need nothing, as a many-file rule's summary does.
+  const notesItem = (level: string, notes: readonly string[]) => `[{
+      code: 'F', title: 'Family',
+      items: [{
+        kind: 'mechanical', code: 'NOTES-1', title: 'Notes', level: '${level}', phase: 'PRIMARY',
+        audit: async ({ repository }) => {
+          const { readFile } = await import('node:fs/promises')
+          const outcomes = []
+          const clean = []
+          for (const note of ${JSON.stringify(notes)}) {
+            if ((await readFile(repository + '/' + note, 'utf8')) === 'fixed\\n') clean.push(note)
+            else outcomes.push({ status: 'VIOLATION', message: note + ' needs a fix', subject: note })
+          }
+          return [...outcomes, { status: 'PASS', message: clean.length + ' note(s) need nothing: ' + clean.join(', ') }]
+        },
+        conform: async () => ({ writes: [{ path: 'a.md', content: 'fixed\\n' }] })
+      }]
+    }]`
+  const fixedLines = (output: string): readonly string[] =>
+    output.split('\n').filter((line) => line.includes('↺ fixed ['))
+
+  test('names only the file a conform fixed, never the notes its PASS message lists', async () => {
+    const box = await sandbox()
+    await box.project.write('.ki.toml', '[repo]\nbackpacks = ["example/backpack"]\n\n[skills.ki-example]\n')
+    await box.project.write('a.md', 'before\n')
+    await box.project.write('b.md', 'fixed\n')
+    await box.project.write('c.md', 'fixed\n')
+    await box.setupExampleBackpack({ rubric: rubric(notesItem('FAIL', ['a.md', 'b.md', 'c.md'])) })
+
+    const result = await box.run('ki repo conform')
+
+    expect(result.exitCode).toBe(0)
+    expect(result.output).toContain('applied write a.md\n')
+    expect(result.output).not.toContain('write b.md')
+    expect(result.output).not.toContain('write c.md')
+    expect(fixedLines(result.output)).toEqual(['│     ╰─ ↺ fixed [Notes (NOTES-1)] a.md — a.md needs a fix'])
+    expect(fixedLines(result.output).some((line) => line.includes('b.md') || line.includes('c.md'))).toBe(false)
+    expect(result.output).toContain('│  ╰─ ↺ example/backpack:ki-example FIXED · FAIL=0 WARN=0 FIXED=1')
+    expect(result.output).toContain(
+      '╰─ summary: KI REPO CONFORM on project PASS=0 WARN=0 FAIL=0 FIXED=1 · FINDINGS: FAIL=0 WARN=0 FIXED=1'
+    )
+    await expect(box.project.read('a.md')).resolves.toBe('fixed\n')
+  })
+
+  test('reports a cleared file fixed while another file of the same item remains a problem', async () => {
+    const box = await sandbox()
+    await box.project.write('.ki.toml', '[repo]\nbackpacks = ["example/backpack"]\n\n[skills.ki-example]\n')
+    await box.project.write('a.md', 'before\n')
+    await box.project.write('b.md', 'before\n')
+    await box.setupExampleBackpack({ rubric: rubric(notesItem('WARN', ['a.md', 'b.md'])) })
+
+    const result = await box.run('ki repo conform')
+
+    expect(result.exitCode).toBe(0)
+    expect(result.output).toContain('applied write a.md\n')
+    expect(fixedLines(result.output)).toEqual(['│     ╰─ ↺ fixed [Notes (NOTES-1)] a.md — a.md needs a fix'])
+    expect(result.output).toContain('! warn [Notes (NOTES-1)] b.md — b.md needs a fix')
+    expect(result.output).toContain('│  ╰─ ! example/backpack:ki-example WARN · FAIL=0 WARN=1 FIXED=1')
+    await expect(box.project.read('b.md')).resolves.toBe('before\n')
   })
 
   test('fails when re-audit after conform still finds the violation', async () => {
@@ -890,7 +955,7 @@ export default {
 
     const result = await box.run('ki repo conform')
     expect(result.output).toContain('applied write created.txt\n')
-    expect(result.output).toContain('↺ fixed [Example (EXAMPLE-1)] — created')
+    expect(result.output).toContain('↺ fixed [Example (EXAMPLE-1)] — missing')
     await expect(box.project.read('created.txt')).resolves.toBe('created\n')
   })
 

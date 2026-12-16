@@ -536,7 +536,7 @@ describe('[ki repo conform execution]', () => {
 
     expect(dryRun.output).toContain(`would run "node" "-e" "require('node:fs').writeFileSync('conformed.txt', 'ok')"\n`)
     expect(conformed.output).toContain(`run "node" "-e" "require('node:fs').writeFileSync('conformed.txt', 'ok')"\n`)
-    expect(conformed.output).toContain('↺ fixed [Example (EXAMPLE-1)] — conformed')
+    expect(conformed.output).toContain('↺ fixed [Example (EXAMPLE-1)] — not conformed')
     await expect(box.project.read('conformed.txt')).resolves.toBe('ok')
   })
 
@@ -627,7 +627,7 @@ export default {
     const result = await box.run('ki repo conform')
 
     expect(result.exitCode).toBe(0)
-    expect(result.output).toContain('↺ fixed [Info conform (INFO-1)] workspace — conformed')
+    expect(result.output).toContain('↺ fixed [Info conform (INFO-1)] workspace — needs normalisation')
     expect(await box.project.read('governed.txt')).toBe('after\n')
   })
 

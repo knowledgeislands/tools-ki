@@ -2,6 +2,10 @@
 
 This is the consolidated Pre-1.0 baseline for KI's current command surface and notable changes. It is updated as the tool evolves rather than divided into 0.x release entries. Tags, GitHub releases, and commit history identify exact 0.x snapshots.
 
+## Unreleased
+
+- Conform names what it fixed: `ki repo conform` builds each fixed line from a problem the audit found before the writes and the re-audit no longer reports for the same file, carrying that problem's own file and message. It no longer copies the re-audit's PASS message, which for a rule over many files describes files the conform did not touch, so a conform that wrote one note no longer reads as if every note the rule lists changed. A problem cleared while others of the same item remain is now reported fixed beside them, and a rule that reports nothing once clean now counts its cleared problem as fixed.
+
 ## 0.25.0 (16 December 2026)
 
 - Registry path lookup (REGISTRY-PATHS): `ki repo path <name>` prints the path the local KI registry holds for one repository, newline-terminated and nothing else on standard output, so skills, checks and bots name a repository and never a literal path. It accepts `owner/name` and `territory/name`, reduced to the last segment, and matches it to a registry key exactly; a repository's GitHub name never stands in for its key. An unregistered name and an invalid registry exit 1 with the reason on standard error. `--format json` prints `{"key","path"}`; `--list` prints every registered key, which shell completion offers for the name. It honours `KI_STATE_HOME` and `XDG_STATE_HOME`.

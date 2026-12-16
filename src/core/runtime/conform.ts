@@ -1,12 +1,13 @@
 import { KiError } from '../errors.ts'
 import type { NativeWrite } from '../filesystem/index.ts'
-import { type ConformCommand, RUBRIC_PHASES } from '../rubric/index.ts'
+import { type AuditOutcome, type ConformCommand, RUBRIC_PHASES } from '../rubric/index.ts'
 import { auditSkill, findingForOutcome } from './audit.ts'
 import type {
   Finding,
   FixedItem,
   ItemAuditState,
   ItemProgress,
+  PreparedRubricItem,
   PreparedSkill,
   RuntimeScope,
   SkillConformResult
@@ -51,6 +52,10 @@ export const validateConformProposal = (
   return { writes: validatedWrites, commands: validatedCommands }
 }
 
+/** An outcome a conform acts on: a violation, or an INFO the item opts into conforming. */
+const isConformable = (item: PreparedRubricItem['item'], outcome: AuditOutcome): boolean =>
+  outcome.status === 'VIOLATION' || (outcome.status === 'INFO' && item.mechanical.conformOn?.includes('INFO') === true)
+
 const attemptConform = async (
   state: ItemAuditState,
   publication: { write?: NativeWrite; conforming: boolean }
@@ -59,11 +64,7 @@ const attemptConform = async (
   const conform = item.mechanical.conform as NonNullable<typeof item.mechanical.conform>
   let attempted = false
   for (const audited of state.subjects) {
-    const conformable = audited.outcomes.some(
-      (outcome) =>
-        outcome.status === 'VIOLATION' || (outcome.status === 'INFO' && item.mechanical.conformOn?.includes('INFO'))
-    )
-    if (!conformable) continue
+    if (!audited.outcomes.some((outcome) => isConformable(item, outcome))) continue
     const rootContext = await audited.subject.context()
     const context = await family.selectContext(rootContext)
     publication.conforming = true
@@ -123,7 +124,12 @@ export const runSkillConform = async (
   return { findings, writes, commands: proposal.commands, scope: definitionScope, fixable }
 }
 
-/** Compares a conform's pre-conform violated items against a post-conform re-audit to name what got fixed. */
+/**
+ * Names what a conform fixed: one line per problem the pre-conform audit found that the post-conform
+ * re-audit no longer reports for the same file. Each line carries that problem's own file and message,
+ * never the re-audit's PASS message, which for a rule over many files describes files the conform did
+ * not touch. A problem cleared while others of the same item remain is still reported fixed.
+ */
 export const detectFixed = (
   fixable: readonly ItemAuditState[],
   postItems: readonly ItemAuditState[]
@@ -137,18 +143,16 @@ export const detectFixed = (
     // are plain data with no type-level link between the two audits.
     /* v8 ignore next */
     if (!post) return []
-    if (post.outcomes.some((outcome) => outcome.status === 'VIOLATION')) return []
-    const passOutcome = post.outcomes.find((outcome) => outcome.status === 'PASS')
-    if (!passOutcome) return []
-    return passOutcome.subject === undefined
-      ? [{ code: state.item.code, title: state.item.item.title, message: passOutcome.message }]
-      : [
-          {
-            code: state.item.code,
-            title: state.item.item.title,
-            message: passOutcome.message,
-            subject: passOutcome.subject
-          }
-        ]
+    const { item } = state.item
+    const remaining = new Set(
+      post.outcomes.filter((outcome) => isConformable(item, outcome)).map((outcome) => outcome.subject)
+    )
+    return state.outcomes
+      .filter((outcome) => isConformable(item, outcome) && !remaining.has(outcome.subject))
+      .map((outcome) =>
+        outcome.subject === undefined
+          ? { code: state.item.code, title: item.title, message: outcome.message }
+          : { code: state.item.code, title: item.title, message: outcome.message, subject: outcome.subject }
+      )
   })
 }
