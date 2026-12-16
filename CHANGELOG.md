@@ -4,7 +4,7 @@ This is the consolidated Pre-1.0 baseline for KI's current command surface and n
 
 ## Unreleased
 
-- Registry path lookup (REGISTRY-PATHS): `ki repo path <name>` prints the path the local KI registry holds for one repository, newline-terminated and nothing else on standard output, so skills, checks and bots name a repository and never a literal path. It accepts `owner/name` and `territory/name` and resolves by the last segment, as the skill-reach check does: a registered key first, then the repository name of a GitHub-backed entry. An unregistered or ambiguous name (every candidate listed) and an invalid registry exit 1 with the reason on standard error. `--format json` prints `{"key","path"}`; `--list` prints every registered key, which shell completion offers for the name. It honours `KI_STATE_HOME` and `XDG_STATE_HOME`.
+- Registry path lookup (REGISTRY-PATHS): `ki repo path <name>` prints the path the local KI registry holds for one repository, newline-terminated and nothing else on standard output, so skills, checks and bots name a repository and never a literal path. It accepts `owner/name` and `territory/name`, reduced to the last segment, and matches it to a registry key exactly; a repository's GitHub name never stands in for its key. An unregistered name and an invalid registry exit 1 with the reason on standard error. `--format json` prints `{"key","path"}`; `--list` prints every registered key, which shell completion offers for the name. It honours `KI_STATE_HOME` and `XDG_STATE_HOME`.
 
 ## 0.24.0 (9 December 2026)
 

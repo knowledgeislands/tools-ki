@@ -43,11 +43,18 @@ test('resolves an owner or territory qualified name by its last segment', async 
   expect((await box.run(['ki', 'repo', 'path', 'knowledgeislands/ki/tools-ki'])).stdout).toBe('/kis/ki/tools-ki\n')
 })
 
-test('falls back to the GitHub repository name when no key matches', async () => {
+test('keeps a remote name that differs from the key unregistered', async () => {
   const box = await withRegistry(
     registry([{ key: 'ki-cli', repository: 'https://github.com/knowledgeislands/tools-ki', path: '/kis/ki/tools-ki' }])
   )
-  expect((await box.run(['ki', 'repo', 'path', 'ki/tools-ki'])).stdout).toBe('/kis/ki/tools-ki\n')
+  for (const name of ['tools-ki', 'ki/tools-ki', 'knowledgeislands/tools-ki']) {
+    const result = await box.run(['ki', 'repo', 'path', name])
+    expect(result.exitCode).toBe(1)
+    expect(result.stdout).toBe('')
+    expect(result.stderr).toContain('repository tools-ki is not registered')
+  }
+  expect((await box.run(['ki', 'repo', 'path', 'ki-cli'])).stdout).toBe('/kis/ki/tools-ki\n')
+  expect((await box.run(['ki', 'repo', 'path', 'ki/ki-cli'])).stdout).toBe('/kis/ki/tools-ki\n')
 })
 
 test('exits 1 with a message on stderr for an unregistered name', async () => {
@@ -57,21 +64,6 @@ test('exits 1 with a message on stderr for an unregistered name', async () => {
   expect(result.stdout).toBe('')
   expect(result.stderr).toContain('repository missing is not registered in the local KI repository registry')
   expect(result.stderr).toContain('next: register it with ki registry add --repo <path>')
-})
-
-test('exits 1 listing the candidates of an ambiguous name', async () => {
-  const box = await withRegistry(
-    registry([
-      { key: 'ki-a', repository: 'https://github.com/one/shared', path: '/kis/a/shared' },
-      { key: 'ki-b', repository: 'https://github.com/two/shared', path: '/kis/b/shared' }
-    ])
-  )
-  const result = await box.run(['ki', 'repo', 'path', 'shared'])
-  expect(result.exitCode).toBe(1)
-  expect(result.stdout).toBe('')
-  expect(result.stderr).toContain('repository name shared is ambiguous')
-  expect(result.stderr).toContain('ki-a (/kis/a/shared), ki-b (/kis/b/shared)')
-  expect(result.stderr).toContain('next: name the registered key instead, one of ki-a, ki-b')
 })
 
 test('treats an empty or missing registry as holding nothing', async () => {

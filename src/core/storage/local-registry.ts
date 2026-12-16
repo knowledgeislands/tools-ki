@@ -218,26 +218,16 @@ const LOCAL_ONLY_PREFIX = 'local-only:'
 export const remoteRegistryEntries = (entries: readonly LocalRegistryEntry[]): readonly LocalRegistryEntry[] =>
   entries.filter((entry) => !entry.localOnly)
 
-/** The registered repository an id such as `personal/chezmoi` names; the ids that name none or several fail with their next step. */
+/** The registered repository an id such as `personal/chezmoi` names: its last segment is the registry key, exactly. */
 export const resolveRegisteredRepository = (
   entries: readonly LocalRegistryEntry[],
   id: string,
   stateDirectory: string
 ): LocalRegistryEntry => {
-  // The last segment names the repository, so an owner or territory qualifier never changes the answer.
   const name = id.split('/').pop() as string
   if (!name) throw new KiError(`repository name ${JSON.stringify(id)} has no final segment`, 2)
-  const byKey = entries.find((entry) => entry.key === name)
-  if (byKey) return byKey
-  // A key can differ from the repository's GitHub name, so that name answers when no key does.
-  const byName = entries.filter((entry) => !entry.localOnly && basename(entry.repository) === name)
-  if (byName.length === 1) return byName[0] as LocalRegistryEntry
-  if (byName.length > 1)
-    throw new KiError(
-      `repository name ${name} is ambiguous in the local KI repository registry: ${byName.map((entry) => `${entry.key} (${entry.path})`).join(', ')}`,
-      1,
-      `name the registered key instead, one of ${byName.map((entry) => entry.key).join(', ')}`
-    )
+  const entry = entries.find((candidate) => candidate.key === name)
+  if (entry) return entry
   throw new KiError(
     `repository ${name} is not registered in the local KI repository registry`,
     1,

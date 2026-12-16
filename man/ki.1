@@ -803,16 +803,15 @@ servers even when using a local model.
 Print the path the local KI registry holds for one repository,
 newline-terminated and with nothing else on standard output, so a script or
 skill names a repository and never a literal path. The name is a registered
-key or the qualified form \fBowner/name\fR or \fBterritory/name\fR, which
-resolves by its last segment as the skill-reach check does. A name that
-matches no key is then compared with the repository name of each GitHub-backed
-entry. The registry is read from \fB$KI_STATE_HOME\fR, else
-\fB$XDG_STATE_HOME/ki\fR, else \fB~/.local/state/ki\fR. An unregistered name,
-an ambiguous one (every candidate key and path is listed) and an invalid
-registry exit with status 1 and a message on standard error; a missing name or
-a repository selector is a usage error with status 2. \fB--format json\fR
-prints \fB{"key","path"}\fR on one line. \fB--list\fR prints each registered
-key on its own line, which is what shell completion offers for the name.
+key, matched exactly, or the qualified form \fBowner/name\fR or
+\fBterritory/name\fR, which is reduced to its last segment before the match; a
+repository's GitHub name never stands in for its key. The registry is read
+from \fB$KI_STATE_HOME\fR, else \fB$XDG_STATE_HOME/ki\fR, else
+\fB~/.local/state/ki\fR. An unregistered name and an invalid registry exit
+with status 1 and a message on standard error; a missing name or a repository
+selector is a usage error with status 2. \fB--format json\fR prints
+\fB{"key","path"}\fR on one line. \fB--list\fR prints each registered key on
+its own line, which is what shell completion offers for the name.
 .TP
 .B ki repo [repo-options] audit [--skill <skill>] [--progress <auto|always|never>] [--progress-style <single|multi>] [--reporter-levels <levels|all>] [--staged] [--paths <path...>]
 Run the native read-only operations registered by each selected repository's
