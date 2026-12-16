@@ -156,7 +156,7 @@ Run registered native repository audits.
 Record the selected physical KI repository roots locally, then apply
 registered native repository repairs.
 .TP
-.B ki repo [repo-options] rename-files [--apply]
+.B ki repo [repo-options] rename-files [--apply] [--skip <path>]
 Plan, or with \fB--apply\fR perform, the rename of non-kebab-case
 file names in one repository.
 .TP
@@ -862,15 +862,40 @@ A whole-repository audit, with no \fB--skill\fR, \fB--staged\fR or
 could not complete. \fBki territory show\fR reads that record as the island's
 health; a narrowed audit records nothing.
 .TP
-.B ki repo [repo-options] rename-files [--apply]
+.B ki repo [repo-options] rename-files [--apply] [--skip <path>]
 Migrate one repository's tracked file names to lowercase kebab-case (ki.apex
 change 70). The default is a dry run that lists each rename, each link it
 would rewrite (relative links, wiki-links, \fBki-inputs\fR and \fBki-outputs\fR
 paths and \fBmain\fR blob links within the repository) and each reference
-outside the repository, which is left alone. Fixed names, dot and underscore
-names, record identifiers and timestamps are exempt. With \fB--apply\fR it
+outside the repository, which is left alone. It renames only names
+\fBki-repo\fR's FOLDER-2 warns on, a dot inside a title taken as part of the
+stem, and never received material: anything in \fB+/\fR or \fB-/\fR at any
+depth, in a \fBreceived/\fR, \fBinbound/\fR, \fBattachments/\fR or
+\fBmedia/\fR folder, or beside a chat export's \fB_chat.txt\fR, whose links it
+does not rewrite either. \fB--skip\fR \fIpath\fR, repeatable, leaves out the
+renames of a file or of every file in a folder. Fixed names (\fBREADME.md\fR,
+\fBLICENSE.md\fR,
+\fBNOTICE\fR, \fBBrewfile\fR and the like), dot and underscore names, record
+identifiers and timestamps are exempt, and so is everything in a hidden
+folder, the working areas \fB+/\fR and \fB-/\fR, a graph folder (one holding
+\fB_graph.md\fR), a code source tree (\fBapps/\fR, \fBpackages/\fR, \fBsrc/\fR
+and each declared workspace), a chezmoi source tree (declared, or marked by a
+root \fB.chezmoi*\fR file or
+\fBdot_\fR entry) and any name carrying a chezmoi prefix or \fB.tmpl\fR, a
+Homebrew tap's root
+\fBFormula/\fR and \fBCasks/\fR, and the record folders
+\fBdocs/roadmap/items/\fR, \fBdocs/decisions/\fR,
+\fBadmin/governance/decisions/\fR and \fBdocs/housekeeping/\fR. A renamed file
+that \fB.ki.toml\fR declares as \fB[skills.ki-repo-kb] process_note\fR is
+rewritten there too. Wiki-links in front matter values are rewritten as in the
+body, and an alias added in a table row is written \fB\e|\fR so the row keeps
+its cells. A path in a one-line Markdown code span naming a renamed
+file exactly, from the repository root or from the file, is rewritten; any
+other mention of a renamed name in Markdown code, a bare name or one in a
+fenced block, is listed and never rewritten. With \fB--apply\fR it
 renames with \fBgit mv\fR (a case-only rename through a temporary name),
-rewrites the links and lands one commit. It refuses a rename whose target
+rewrites the links, the setting and the code paths and lands one commit. It
+refuses a rename whose target
 exists, a dirty tree, and a repository under an OneDrive \fBsources-*\fR folder,
 and never touches files there.
 The Cairn store, found as \fBki work banner\fR finds it

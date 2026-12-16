@@ -3,7 +3,16 @@ import { join } from 'node:path'
 import { describe, expect, test } from 'vitest'
 import { tempDir } from '../../tests/temp-dir.ts'
 import { KiError } from '../errors.ts'
-import { exemptName, fileNameFor, kebabName, listsPath, resolveByName, resolveRelative, slugTitle } from './names.ts'
+import {
+  digestName,
+  exemptName,
+  fileNameFor,
+  kebabName,
+  listsPath,
+  resolveByName,
+  resolveRelative,
+  slugTitle
+} from './names.ts'
 
 const folder = async (files: readonly string[]): Promise<string> => {
   const root = tempDir('ki-names-')
@@ -40,7 +49,14 @@ describe('kebab-case names', () => {
     ['working_note.MD', 'working-note.md'],
     ['10-Moved Doc.change.md', '10-moved-doc.change.md'],
     ['already-kebab.md', 'already-kebab.md'],
-    ['no extension Name', 'no-extension-name']
+    ['no extension Name', 'no-extension-name'],
+    ['rules-9.7 and 18.8.md', 'rules-9-7-and-18-8.md'],
+    ['rules-16.6, 16.29).md', 'rules-16-6-16-29.md'],
+    ['Dr. Smith Notes.md', 'dr-smith-notes.md'],
+    ['Annex Layout.drawio.PNG', 'annex-layout.drawio.png'],
+    ['double--hyphen.md', 'double-hyphen.md'],
+    ['fine.v1.2.md', 'fine.v1.2.md'],
+    ['2026-04-21-meeting-5g-emerge-wp2.1 fortnightly.md', '2026-04-21-meeting-5g-emerge-wp2-1-fortnightly.md']
   ])('%s becomes %s', (name, kebab) => {
     expect(kebabName(name)).toBe(kebab)
   })
@@ -53,10 +69,26 @@ describe('kebab-case names', () => {
     '.Hidden',
     'KI-TOOL-KI-CLI-215-kb-lowercase-zone-keys.md',
     'ADR-KI-HARNESS-001-repository-structure.md',
+    '5GE-PRINCIPAL-012.md',
+    '5GE-PRINCIPAL-0NN.md',
+    'LICENSE.md',
+    'Brewfile',
+    'BOTS.md',
+    'SOUL.md',
+    'STORE.md',
+    'VOICE.md',
     '20261204T101500Z-Note.md'
   ])('leaves the exempt name %s alone', (name) => {
     expect(exemptName(name)).toBe(true)
     expect(kebabName(name)).toBe(name)
+  })
+
+  test('names a digest by its basic timestamp and slugged title', () => {
+    expect(digestName('2026-08-19T224536Z FY Workbooks Review Pack.md')).toBe(
+      '20260819T224536Z-fy-workbooks-review-pack.md'
+    )
+    expect(digestName('2026-08-19T224536Z !!!.md')).toBe('20260819T224536Z.md')
+    expect(digestName('Other Digest.md')).toBeUndefined()
   })
 
   test('leaves a name with no letter or digit in its stem', () => {

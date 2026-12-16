@@ -9,7 +9,7 @@ import type { Runner } from '../runtime/runner.ts'
  * What the file name migration shares between the repository's own links and the Cairn store's references to its
  * files (KI-TOOL-KI-CLI-226): the context, the git runner, and the readers that find each link form in a Markdown text.
  */
-export type LinkForm = 'relative' | 'wiki' | 'input' | 'output' | 'blob' | 'qualified'
+export type LinkForm = 'relative' | 'wiki' | 'input' | 'output' | 'blob' | 'qualified' | 'code' | 'setting'
 
 export interface PlannedRewrite {
   /** The file holding the link, by its path before any rename. */
@@ -49,8 +49,11 @@ export const git = async (
   return result.stdout ?? result.output
 }
 
-/** The forms the repository's own links take; `qualified` belongs to references from outside it. */
-export type OwnForm = Exclude<LinkForm, 'qualified'>
+/**
+ * The forms the repository's own links take; `qualified` belongs to references from outside it, and `code` and
+ * `setting` to paths named other than by a link.
+ */
+export type OwnForm = Exclude<LinkForm, 'qualified' | 'code' | 'setting'>
 
 export interface Candidate {
   readonly form: OwnForm
@@ -58,11 +61,36 @@ export interface Candidate {
   readonly start: number
   readonly end: number
   readonly text: string
+  /** A wiki-link in a Markdown table row, whose alias pipe is escaped so the row keeps its cells. */
+  readonly inTable?: boolean
 }
 
 const INLINE = /\]\(\s*(<[^>\n]*>|(?:[^()\s]|\([^()\s]*\))+)/g
 const REFERENCE = /^[ \t]{0,3}\[[^\]\n]+\]:[ \t]*(<[^>\n]*>|\S+)/gm
-const WIKI = /!?\[\[([^\]|#\n]*)(#[^\]|\n]*)?(\|[^\]\n]*)?\]\]/g
+// The alias pipe may be escaped, as `[[Note\|Alias]]` is written in a table row.
+const WIKI = /!?\[\[([^\]|#\n]*?)(#[^\]|\n]*?)?(\\?\|[^\]\n]*)?\]\]/g
+const TABLE_DELIMITER = /^[ \t]*\|?[ \t]*:?-+:?[ \t]*(?:\|[ \t]*:?-+:?[ \t]*)+\|?[ \t]*\r?$/
+
+/** The offsets of each Markdown table's rows: its header, its delimiter row and the rows holding a pipe after it. */
+const tableRows = (text: string): (readonly [number, number])[] => {
+  const rows: (readonly [number, number])[] = []
+  const lines: (readonly [number, string])[] = []
+  let offset = 0
+  for (const line of text.split('\n')) {
+    lines.push([offset, line])
+    offset += line.length + 1
+  }
+  for (let index = 1; index < lines.length; index++) {
+    if (!TABLE_DELIMITER.test((lines[index] as readonly [number, string])[1])) continue
+    let last = index
+    while (last + 1 < lines.length && (lines[last + 1] as readonly [number, string])[1].includes('|')) last++
+    const [start] = lines[index - 1] as readonly [number, string]
+    const [end, tail] = lines[last] as readonly [number, string]
+    rows.push([start, end + tail.length])
+    index = last
+  }
+  return rows
+}
 const BLOB = /https:\/\/github\.com\/[^/\s)>\]"']+\/[^/\s)>\]"']+\/blob\/(?:main|HEAD)\/[^\s)>\]"'#?]+/g
 
 const unwrap = (token: string, offset: number): { text: string; start: number } =>
@@ -85,14 +113,18 @@ export const bodyCandidates = (text: string, scan: Scan): Candidate[] => {
       add('relative', start, value.replace(/[#?].*$/, ''))
     }
   }
+  const tables = tableRows(text)
   for (const match of text.matchAll(WIKI)) {
     const target = match[1] as string
     if (target === '') continue
     const start = (match.index as number) + match[0].indexOf('[[') + 2
-    if (scan.regionAt(start) !== undefined) continue
+    // A wiki-link in a front matter value is read as one in the body is.
+    const region = scan.regionAt(start)
+    if (region !== undefined && region !== 'front-matter') continue
     // The span runs over the fragment and alias too, so a rewrite can add an alias after them.
     const span = `${target}${match[2] ?? ''}${match[3] ?? ''}`
-    found.push({ form: 'wiki', start, end: start + span.length, text: target })
+    const inTable = tables.some(([from, to]) => from <= start && start < to)
+    found.push({ form: 'wiki', start, end: start + span.length, text: target, inTable })
   }
   for (const match of text.matchAll(BLOB)) add('blob', match.index as number, match[0])
   return found
@@ -152,7 +184,8 @@ export const rewriteFor = (candidate: Candidate, newName: string, tail: string):
   // A note already written by its new name needs no alias.
   if (written === candidate.text) return `${written}${tail}`
   // Keep what the reader saw: a note shown by its old name stays shown by it.
-  return tail.includes('|') ? `${written}${tail}` : `${written}${tail}|${posix.basename(candidate.text)}`
+  const pipe = candidate.inTable === true ? '\\|' : '|'
+  return tail.includes('|') ? `${written}${tail}` : `${written}${tail}${pipe}${posix.basename(candidate.text)}`
 }
 
 export const escapesRoot = (path: string): boolean => path === '..' || path.startsWith('../') || posix.isAbsolute(path)

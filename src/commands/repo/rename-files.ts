@@ -77,9 +77,17 @@ const renderPlan = (plan: FileRenamePlan, apply: boolean): string => {
       )
     ),
     ...section(
+      'mentions in Markdown code (listed, never rewritten)',
+      plan.codeMentions.map(
+        (mention) =>
+          `${mention.file}:${mention.line} ${mention.name} (${mention.candidates.slice(0, 3).join(', ')}${mention.candidates.length > 3 ? ', ...' : ''}): ${mention.text}`
+      )
+    ),
+    ...section(
       'out-of-repository references (left alone)',
       plan.outOfRepository.map((reference) => `${reference.file}:${reference.line} ${reference.target}`)
     ),
+    ...section('left out by --skip', plan.skipped),
     ...section('refused', plan.refusals)
   ]
   const notes = [
@@ -94,7 +102,7 @@ const renderPlan = (plan: FileRenamePlan, apply: boolean): string => {
       { label: plan.root, children: entries.length ? entries : [{ label: 'nothing to rename' }] },
       ...notes.map((label) => ({ label })),
       {
-        label: `summary: RENAMES=${plan.renames.length} LINKS=${plan.rewrites.length} STORE-LINKS=${references.length} NON-MARKDOWN=${plan.nonMarkdown.length} REFUSED=${plan.refusals.length} OUT-OF-REPOSITORY=${plan.outOfRepository.length}`
+        label: `summary: RENAMES=${plan.renames.length} LINKS=${plan.rewrites.length} STORE-LINKS=${references.length} NON-MARKDOWN=${plan.nonMarkdown.length} CODE=${plan.codeMentions.length} REFUSED=${plan.refusals.length} OUT-OF-REPOSITORY=${plan.outOfRepository.length}`
       }
     ]
   }).join('\n')}\n`
@@ -104,7 +112,13 @@ export const createRepoRenameFilesCommand = (context: KiContext, selectedReposit
   new Command('rename-files')
     .description('plan, or with --apply perform, the rename of non-kebab-case file names in one repository')
     .option('--apply', 'rename with git mv, rewrite links and commit once; the default is a dry run')
-    .action(async (options: { apply?: boolean }) => {
+    .option(
+      '--skip <path>',
+      'leave out the planned renames of a file or of every file in a folder; repeatable',
+      (path: string, paths: string[]) => [...paths, path],
+      [] as string[]
+    )
+    .action(async (options: { apply?: boolean; skip: string[] }) => {
       const repositories = await resolveRepositoryTargets({
         ...selectedRepositories(),
         configurationDirectory: context.paths.config,
@@ -125,7 +139,7 @@ export const createRepoRenameFilesCommand = (context: KiContext, selectedReposit
         store: await cairnStoreLocator(context)()
       }
       const plan = options.apply
-        ? await applyFileRenames(runContext, repository.root, identity)
-        : await planFileRenames(runContext, repository.root, identity)
+        ? await applyFileRenames(runContext, repository.root, identity, { skip: options.skip })
+        : await planFileRenames(runContext, repository.root, identity, { skip: options.skip })
       context.stdout.write(renderPlan(plan, Boolean(options.apply)))
     })

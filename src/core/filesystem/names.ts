@@ -16,16 +16,30 @@ const EXEMPT_NAMES: ReadonlySet<string> = new Set([
   'CHANGELOG.md',
   'ROADMAP.md',
   'MEMORY.md',
+  'BOTS.md',
+  'SOUL.md',
+  'STORE.md',
+  'VOICE.md',
   'LICENSE',
+  'LICENSE.md',
+  'NOTICE',
   'CONTRIBUTING.md',
   'SECURITY.md',
   'CODEOWNERS',
   'Dockerfile',
-  'Makefile'
+  'Makefile',
+  'Brewfile',
+  'Gemfile',
+  'Podfile',
+  'Procfile'
 ])
 
-/** A record identifier leads its file name and keeps its capitals (RECORD-IDS a): `KI-TOOL-KI-CLI-215-title.md`. */
-const RECORD_NAME = /^[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)*-\d{3,}(?:-|\.)/
+/**
+ * A record identifier leads its file name and keeps its capitals (RECORD-IDS a): `KI-TOOL-KI-CLI-215-title.md`,
+ * `5GE-PRINCIPAL-012.md`. Its segments are capitals and digits, the first holding a capital, the last starting with a
+ * digit, wherever the file sits.
+ */
+const RECORD_NAME = /^(?=\d*[A-Z])[A-Z0-9]+(?:-[A-Z0-9]+)*-\d[A-Z0-9]*(?:-|\.|$)/
 
 /** An ISO 8601 basic timestamp keeps its form, as `20261204T101500Z`. */
 const TIMESTAMP_NAME = /^\d{8}T\d{6}Z/
@@ -47,16 +61,51 @@ export const exemptName = (name: string): boolean =>
   RECORD_NAME.test(name) ||
   TIMESTAMP_NAME.test(name)
 
+/** An ISO 8601 basic timestamp anywhere in a name, which FOLDER-2 reads as it stands. */
+const BASIC_TIMESTAMP = /\d{8}T\d{4,6}Z/g
+/** Lowercase kebab-case with any extensions, as FOLDER-2 reads it: `change-format.change.md`. */
+const KEBAB_FILE_NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*(?:\.[a-z0-9]+(?:-[a-z0-9]+)*)*$/
+
 /**
- * A file name in lowercase kebab-case: its stem slugged, its extensions, from the first dot, kept as written but
- * lowercased. An exempt name, or one whose stem holds no letter or digit, comes back unchanged.
+ * Whether `ki-repo`'s FOLDER-2 reads a file name as lowercase kebab-case, a leading underscore and ISO 8601 basic
+ * timestamps aside; a name it does not is one it warns on, unless its path is one the rule does not read.
+ */
+export const isKebabFileName = (name: string): boolean =>
+  KEBAB_FILE_NAME.test(name.replace(/^_/, '').replace(BASIC_TIMESTAMP, 'x'))
+
+/** A digest's name as written before the rule: `2026-08-19T224536Z FY Workbooks Review Pack.md`. */
+const DIGEST_NAME = /^(\d{4})-(\d{2})-(\d{2})T(\d{6})Z (.+)\.md$/
+
+/**
+ * The name a digest in `-/_digests/` takes: its timestamp in ISO 8601 basic form, `T` and `Z` in capitals, then its
+ * title slugged, as `20260819T224536Z-fy-workbooks-review-pack.md`; undefined for a name of another form.
+ */
+export const digestName = (name: string): string | undefined => {
+  const match = DIGEST_NAME.exec(name)
+  if (match === null) return undefined
+  const [, year, month, day, time, title] = match as unknown as [string, string, string, string, string, string]
+  const slug = slugTitle(title)
+  return `${year}${month}${day}T${time}Z${slug === '' ? '' : `-${slug}`}.md`
+}
+
+/** An extension: letters, digits and single hyphens, holding a letter, as `md`, `change` or `mp3`; `7 and 18` is not. */
+const EXTENSION = /^(?=[a-z0-9-]*[a-z])[a-z0-9]+(?:-[a-z0-9]+)*$/i
+
+/**
+ * A file name in lowercase kebab-case: its stem slugged, its extensions kept as written but lowercased. The extensions
+ * are the trailing dot segments that read as extensions, so a dot inside a title, as in `rules-9.7 and 18.8.md`, is
+ * part of the stem. An exempt name, one FOLDER-2 already reads as kebab-case, or one whose stem holds no letter or
+ * digit, comes back unchanged.
  */
 export const kebabName = (name: string): string => {
-  if (exemptName(name)) return name
-  const dot = name.indexOf('.')
-  const stem = slugTitle(dot < 0 ? name : name.slice(0, dot))
+  if (exemptName(name) || isKebabFileName(name)) return name
+  const segments = name.split('.')
+  let first = segments.length
+  while (first > 1 && EXTENSION.test(segments[first - 1] as string)) first -= 1
+  const stem = slugTitle(segments.slice(0, first).join('.'))
   if (stem === '') return name
-  return dot < 0 ? stem : `${stem}${name.slice(dot).toLowerCase()}`
+  const extensions = segments.slice(first)
+  return extensions.length === 0 ? stem : `${stem}.${extensions.join('.').toLowerCase()}`
 }
 
 /**

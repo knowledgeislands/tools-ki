@@ -1,10 +1,11 @@
 import { readdir, readFile, realpath, writeFile } from 'node:fs/promises'
 import { join, posix } from 'node:path'
 import { KiError } from '../errors.ts'
-import { exemptName, kebabName } from '../filesystem/names.ts'
+import { digestName, exemptName, kebabName } from '../filesystem/names.ts'
 import { resolveLink } from '../markdown/links.ts'
 import { scanMarkdown } from '../markdown/scan.ts'
 import { indexVault, type Vault } from '../markdown/vault.ts'
+import { type CodeMention, codeMentions, processNoteRewrite } from './rename-mentions.ts'
 import {
   bodyCandidates,
   decoded,
@@ -18,6 +19,14 @@ import {
   SOURCES
 } from './rename-scan.ts'
 import {
+  inDigests,
+  readDeclaration,
+  receivedMaterial,
+  type SkipRules,
+  skippedFolder,
+  skipRules
+} from './rename-skips.ts'
+import {
   checkStoreReady,
   commitStore,
   listNonMarkdownReferences,
@@ -27,6 +36,7 @@ import {
   storeTexts
 } from './rename-store.ts'
 
+export type { CodeMention } from './rename-mentions.ts'
 export type { NonMarkdownReference, StoreState } from './rename-store.ts'
 export { contractPath } from './rename-store.ts'
 
@@ -58,6 +68,8 @@ export interface FileRenamePlan {
   readonly outOfRepository: readonly OutOfRepositoryReference[]
   /** Reasons a rename cannot proceed; apply refuses while any stands. */
   readonly refusals: readonly string[]
+  /** Planned renames left out because `--skip` names them or a folder holding them. */
+  readonly skipped: readonly string[]
   /** Tracked files under an OneDrive `sources-*` folder, which are never touched. */
   readonly skippedSources: number
   /** Paths git reports as changed or untracked; apply refuses while any stands. */
@@ -66,9 +78,16 @@ export interface FileRenamePlan {
   readonly store: StoreState
   /** Names of renamed files found in tracked files other than Markdown; listed, never rewritten. */
   readonly nonMarkdown: readonly NonMarkdownReference[]
+  /** Names of renamed files found in Markdown code that is not an exact path in a one-line span; listed, never rewritten. */
+  readonly codeMentions: readonly CodeMention[]
   /** Set by apply: the repository's commit, and the store's where it had references to rewrite. */
   readonly commit?: string
   readonly storeCommit?: string
+}
+
+export interface RenameOptions {
+  /** Paths, files or folders, whose planned renames are left out. */
+  readonly skip?: readonly string[]
 }
 
 const trackedFiles = async (context: RenameFilesContext, root: string): Promise<string[]> => {
@@ -85,29 +104,31 @@ const trackedFiles = async (context: RenameFilesContext, root: string): Promise<
 
 const inSources = (path: string): boolean => path.split('/').some((part) => SOURCES.test(part))
 
-/** Folders that hold tool state or vendored trees, whose files this rule does not own. */
-const untouchedFolder = (path: string): boolean =>
-  path
-    .split('/')
-    .slice(0, -1)
-    .some((part) => part.startsWith('.') || part === 'node_modules')
-
 const entriesOf = async (directory: string): Promise<ReadonlySet<string>> => new Set(await readdir(directory))
 
 const planRenames = async (
   root: string,
-  tracked: readonly string[]
-): Promise<{ renames: PlannedRename[]; refusals: string[] }> => {
+  tracked: readonly string[],
+  rules: SkipRules,
+  skip: readonly string[]
+): Promise<{ renames: PlannedRename[]; refusals: string[]; skipped: string[] }> => {
   const renames: PlannedRename[] = []
   const refusals: string[] = []
+  const skipped: string[] = []
+  const left = skip.map((path) => posix.normalize(path).replace(/^\.\/|\/+$/g, ''))
   const trackedSet = new Set(tracked)
   const targets = new Map<string, string>()
   for (const path of [...tracked].sort()) {
-    if (inSources(path) || untouchedFolder(path)) continue
+    if (inSources(path) || skippedFolder(path, rules)) continue
     const name = posix.basename(path)
     if (exemptName(name)) continue
-    const kebab = kebabName(name)
+    // A digest keeps its timestamp's capitals, which a plain lowercase rename would lose (ZONE-9).
+    const kebab = (inDigests(path) ? digestName(name) : undefined) ?? kebabName(name)
     if (kebab === name) continue
+    if (left.some((given) => path === given || path.startsWith(`${given}/`))) {
+      skipped.push(path)
+      continue
+    }
     const to = posix.join(posix.dirname(path), kebab)
     const claimed = targets.get(to)
     if (claimed !== undefined) {
@@ -123,24 +144,33 @@ const planRenames = async (
     }
     renames.push({ from: path, to, caseOnly: to.toLowerCase() === path.toLowerCase() })
   }
-  return { renames, refusals }
+  return { renames, refusals, skipped }
 }
 
 const planLinks = async (
   root: string,
   repository: string | undefined,
   tracked: readonly string[],
-  renames: readonly PlannedRename[]
-): Promise<{ rewrites: PlannedRewrite[]; outOfRepository: OutOfRepositoryReference[] }> => {
+  renames: readonly PlannedRename[],
+  rules: SkipRules
+): Promise<{
+  rewrites: PlannedRewrite[]
+  outOfRepository: OutOfRepositoryReference[]
+  codeMentions: CodeMention[]
+}> => {
   const byPath = new Map(renames.map((rename) => [rename.from, rename.to]))
   const rewrites: PlannedRewrite[] = []
   const outOfRepository: OutOfRepositoryReference[] = []
-  if (renames.length === 0) return { rewrites, outOfRepository }
+  const listed: CodeMention[] = []
+  if (renames.length === 0) return { rewrites, outOfRepository, codeMentions: listed }
   const vault: Vault = await indexVault(root)
-  for (const file of tracked.filter((path) => MARKDOWN.test(path) && !inSources(path)).sort()) {
+  // Received material keeps its bytes as it arrived, links and all.
+  const readable = (path: string): boolean => MARKDOWN.test(path) && !inSources(path) && !receivedMaterial(path, rules)
+  for (const file of tracked.filter(readable).sort()) {
     const text = await readFile(join(root, file), 'utf8').catch(() => undefined)
     if (text === undefined) continue
     const scan = scanMarkdown(text)
+    const first = rewrites.length
     const candidates = [...frontMatterCandidates(text, scan), ...bodyCandidates(text, scan)].sort(
       (left, right) => left.start - right.start
     )
@@ -176,8 +206,17 @@ const planLinks = async (
         end: candidate.end
       })
     }
+    const inCode = codeMentions(text, file, scan, renames)
+    // The file's rewrites in the order a reader meets them, its links and its code together.
+    rewrites.push(
+      ...rewrites
+        .splice(first)
+        .concat(inCode.rewrites)
+        .sort((left, right) => left.start - right.start)
+    )
+    listed.push(...inCode.listed)
   }
-  return { rewrites, outOfRepository }
+  return { rewrites, outOfRepository, codeMentions: listed }
 }
 
 /** The repository's root must not sit under an OneDrive `sources-*` folder. */
@@ -190,30 +229,40 @@ const refuseSourcesRoot = (root: string): void => {
 export const planFileRenames = async (
   context: RenameFilesContext,
   root: string,
-  repository?: string
+  repository?: string,
+  options: RenameOptions = {}
 ): Promise<FileRenamePlan> => {
   const physical = await realpath(root)
   refuseSourcesRoot(physical)
   const top = (await git(context, physical, ['rev-parse', '--show-toplevel'])).trim()
   if ((await realpath(top)) !== physical) throw new KiError(`${physical} is not the root of a Git working tree`, 1)
   const tracked = await trackedFiles(context, physical)
-  const { renames, refusals } = await planRenames(physical, tracked)
-  const { rewrites, outOfRepository } = await planLinks(physical, repository, tracked, renames)
+  const declaration = await readDeclaration(physical)
+  const rules = await skipRules(physical, declaration, tracked)
+  const { renames, refusals, skipped } = await planRenames(physical, tracked, rules, options.skip ?? [])
+  const links = await planLinks(physical, repository, tracked, renames, rules)
+  const setting = await processNoteRewrite(physical, declaration, renames)
+  const rewrites = setting === undefined ? links.rewrites : [setting, ...links.rewrites]
   const status = await git(context, physical, ['status', '--porcelain=v1', '-z', '--untracked-files=all'])
   const dirty = status
     .split('\0')
     .filter(Boolean)
     .map((entry) => entry.slice(3))
   const store = await planStoreReferences(context, physical, repository, renames)
-  const nonMarkdown = await listNonMarkdownReferences(context, physical, renames)
+  // A setting rewritten with the rename is no longer only listed.
+  const nonMarkdown = (await listNonMarkdownReferences(context, physical, renames)).filter(
+    (reference) => !(reference.file === setting?.file && reference.line === setting.line)
+  )
   return {
     root: physical,
     renames,
     rewrites,
-    outOfRepository,
+    outOfRepository: links.outOfRepository,
+    codeMentions: links.codeMentions,
     store,
     nonMarkdown,
     refusals,
+    skipped,
     skippedSources: tracked.filter(inSources).length,
     dirty
   }
@@ -245,9 +294,10 @@ export const storeCommitMessage = (
 export const applyFileRenames = async (
   context: RenameFilesContext,
   root: string,
-  repository?: string
+  repository?: string,
+  options: RenameOptions = {}
 ): Promise<FileRenamePlan> => {
-  const plan = await planFileRenames(context, root, repository)
+  const plan = await planFileRenames(context, root, repository, options)
   if (plan.dirty.length > 0)
     throw new KiError(
       `${plan.root} has uncommitted changes (${plan.dirty.slice(0, 5).join(', ')}${plan.dirty.length > 5 ? ', ...' : ''})`,

@@ -277,6 +277,273 @@ describe('[ki repo rename-files]', () => {
   })
 })
 
+/** A committed repository holding the given files, with an identity to commit as. */
+const repositoryOf = async (files: Record<string, string>): Promise<{ box: Sandbox; root: string }> => {
+  const box = await sandbox()
+  box.setRunner(runCommand)
+  for (const [path, text] of Object.entries(files)) await box.project.write(path, text)
+  await box.project.git(['init', '-q', '-b', 'main'])
+  await box.project.git(['config', 'user.name', 'ki sandbox'])
+  await box.project.git(['config', 'user.email', 'sandbox@ki.invalid'])
+  await box.project.git(['add', '--all'])
+  await box.project.git(['commit', '-q', '-m', 'fixture'])
+  return { box, root: await realpath(box.project.path) }
+}
+
+describe('[ki repo rename-files] skips what FOLDER-2 does not read', () => {
+  test('plans no rename in the working areas, graph folders, code trees, tap folders, record folders or fixed names', async () => {
+    const skipped = [
+      '+/Received File.md',
+      '-/Delivered File.md',
+      'cards/_graph.md',
+      'cards/Some Card.md',
+      'cards/Deep/Other Card.md',
+      'apps/My App/Main File.ts',
+      'packages/Pkg/File Name.ts',
+      'src/Some File.ts',
+      'tools/Thing/My Module.ts',
+      'libs/Shared Code.ts',
+      'Formula/Tool.rb',
+      'Casks/My App.rb',
+      'LICENSE.md',
+      'NOTICE',
+      'Brewfile',
+      'Gemfile',
+      'Podfile',
+      'Procfile',
+      'docs/roadmap/items/Item Note.md',
+      'docs/decisions/Some Decision.md',
+      'admin/governance/decisions/Decision Two.md',
+      'docs/housekeeping/House Note.md',
+      'notes/+/Received Note.md',
+      'notes/deep/-/Sent Note.md',
+      'people/Ann/WhatsApp/_chat.txt',
+      'people/Ann/WhatsApp/00000034-PHOTO-2026-02-08-23-45-49.jpg',
+      'resources/Attachments/Pasted Image.png',
+      'work/Media/Clip One.mp4',
+      'work/received/Some File.pdf',
+      'work/Inbound/Other File.pdf',
+      '5GE-PRINCIPAL-012.md',
+      'notes/5GE-PRINCIPAL-0NN.md',
+      'notes/KI-TOOL-KI-CLI-215-Some Title.md',
+      'config/private_Key File.txt',
+      'templates/Template One.md.tmpl',
+      'notes/fine.v1.2.md',
+      '-/tmx-co-005/Deliverable One.md',
+      '+/watch/AbCdEf_123.md',
+      'notes/-/Sent_Note.md',
+      'BOTS.md',
+      'SOUL.md',
+      'STORE.md',
+      'VOICE.md'
+    ]
+    const { box, root } = await repositoryOf({
+      '.ki.toml': declaration,
+      'package.json': JSON.stringify({ workspaces: ['./tools/*', 'libs', '*', 7] }),
+      'docs/Real One.md': '# Real\n',
+      'lib/Formula/Not Tap.rb': '',
+      'resources/Family Procedure/fpr-part-16-rules-16.6, 16.29).md': '# x\n',
+      '-/_digests/2026-08-19T224536Z FY Workbooks Review Pack.md': '# x\n',
+      '-/_digests/Other Digest.md': '# x\n',
+      ...Object.fromEntries(skipped.map((path) => [path, '# x\n'])),
+      '+/Received File.md': '[real](../docs/Real%20One.md)\n'
+    })
+    const result = await run(box, root)
+    expect(result.exitCode).toBe(0)
+    expect(result.stdout).toContain('docs/Real One.md -> docs/real-one.md')
+    expect(result.stdout).toContain('lib/Formula/Not Tap.rb -> lib/Formula/not-tap.rb')
+    expect(result.stdout).toContain(
+      'resources/Family Procedure/fpr-part-16-rules-16.6, 16.29).md -> resources/Family Procedure/fpr-part-16-rules-16-6-16-29.md'
+    )
+    expect(result.stdout).toContain(
+      '-/_digests/2026-08-19T224536Z FY Workbooks Review Pack.md -> -/_digests/20260819T224536Z-fy-workbooks-review-pack.md'
+    )
+    expect(result.stdout).toContain('-/_digests/Other Digest.md -> -/_digests/other-digest.md')
+    expect(result.stdout).toContain('RENAMES=5 ')
+    for (const path of skipped) expect(result.stdout).not.toContain(`${path} ->`)
+    // Received material keeps its links as it arrived.
+    expect(result.stdout).not.toContain('+/Received File.md:')
+  })
+
+  test('plans no rename in a tree chezmoi marks as its own, declared or not', async () => {
+    const { box, root } = await repositoryOf({
+      '.ki.toml': '[repo]\nbackpacks = ["knowledgeislands/ki-agent-backpack"]\n',
+      '.chezmoiignore': 'README.md\n',
+      'Top Level.md': '# x\n',
+      'dot_config/App Name/Some File.toml': 'x = 1\n'
+    })
+    expect((await run(box, root)).stdout).toContain('nothing to rename')
+    const marked = await repositoryOf({
+      '.ki.toml': '[repo]\nbackpacks = ["knowledgeislands/ki-agent-backpack"]\n',
+      'private_dot_ssh/Config File': 'x\n',
+      'Top Level.md': '# x\n'
+    })
+    expect((await run(marked.box, marked.root)).stdout).toContain('nothing to rename')
+  })
+
+  test('--skip leaves out a named file and every file in a named folder', async () => {
+    const { box, root } = await repositoryOf({
+      '.ki.toml': declaration,
+      'Other_File.md': '# x\n',
+      'held/Plan.md': '# x\n',
+      'held/deep/Notes_Two.md': '# x\n',
+      'docs/Kept_Name.md': '# x\n'
+    })
+    const result = await box.run(`ki repo --repo ${root} rename-files --apply --skip ./Other_File.md --skip held/`)
+    expect(result.exitCode).toBe(0)
+    expect(result.stdout).toContain('docs/Kept_Name.md -> docs/kept-name.md')
+    expect(result.stdout).toContain('left out by --skip (3)')
+    expect(result.stdout).toContain('RENAMES=1 ')
+    const tracked = (await box.project.git(['ls-files'])).split('\n')
+    expect(tracked).toEqual(expect.arrayContaining(['Other_File.md', 'held/Plan.md', 'held/deep/Notes_Two.md']))
+  })
+
+  test('rewrites wiki-links in front matter values and keeps the cells of a table row', async () => {
+    const { box, root } = await repositoryOf({
+      '.ki.toml': declaration,
+      'docs/Plan Note.md': '# Plan\n',
+      'docs/index.md': [
+        '---',
+        'related: "[[Plan Note]]"',
+        'up: "[[Plan Note|The plan]]"',
+        '---',
+        '',
+        '| Note | Kind |',
+        '| --- | --- |',
+        '| [[Plan Note]] | plain |',
+        '| [[Plan Note\\|Alias]] | aliased |',
+        '',
+        'After the table [[Plan Note]].',
+        ''
+      ].join('\n')
+    })
+    const result = await run(box, root, true)
+    expect(result.exitCode).toBe(0)
+    const index = await box.project.read('docs/index.md')
+    expect(index).toContain('related: "[[plan-note|Plan Note]]"')
+    expect(index).toContain('up: "[[plan-note|The plan]]"')
+    expect(index).toContain('| [[plan-note\\|Plan Note]] | plain |')
+    expect(index).toContain('| [[plan-note\\|Alias]] | aliased |')
+    expect(index).toContain('After the table [[plan-note|Plan Note]].')
+  })
+
+  test('plans no rename in a chezmoi source tree', async () => {
+    const { box, root } = await repositoryOf({
+      '.ki.toml': declaration
+        .replace('primary_shape = "ki-repo-project"', 'primary_shape = "ki-repo-dotfiles-chezmoi"')
+        .replace('[skills.ki-repo-project]', '[skills.ki-repo-dotfiles-chezmoi]'),
+      'Top Level.md': '# x\n',
+      'dot_config/App Name/Some File.toml': 'x = 1\n'
+    })
+    const result = await run(box, root)
+    expect(result.exitCode).toBe(0)
+    expect(result.stdout).toContain('nothing to rename')
+  })
+
+  test('a root graph keeps every name but those in the working areas and docs/', async () => {
+    const { box, root } = await repositoryOf({
+      '.ki.toml': declaration,
+      '_graph.md': '---\ntype: graph\n---\n',
+      'Top Card.md': '# x\n',
+      'Notes/Some Card.md': '# x\n',
+      'docs/Plan Note.md': '# x\n'
+    })
+    const result = await run(box, root)
+    expect(result.stdout).toContain('docs/Plan Note.md -> docs/plan-note.md')
+    expect(result.stdout).toContain('RENAMES=1 ')
+  })
+})
+
+const KB_DECLARATION = `${declaration}
+[skills.ki-repo-kb]
+# The Enactment Process note, under its old name while names migrate.
+process_note = "admin/operations/processes/Enactment Process.md"
+`
+
+const kbFixture = () =>
+  repositoryOf({
+    '.ki.toml': KB_DECLARATION,
+    'admin/governance/Charter.md': '# Charter\n',
+    'admin/governance/Known Lands.md': '# Known Lands\n',
+    'admin/operations/processes/Enactment Process.md': '# Enactment Process\n',
+    'AGENTS.md': [
+      '# Agents',
+      '',
+      'Read `admin/operations/processes/Enactment Process.md` before a change, and `./admin/governance/Charter.md`.',
+      'The `Known Lands.md` note and `x/admin/governance/Charter.md` are named, not pathed.',
+      '',
+      '```sh',
+      'cat "admin/operations/processes/Enactment Process.md"',
+      '```',
+      ''
+    ].join('\n'),
+    'admin/governance/index.md': 'See `Charter.md` here and `Known%20Lands.md` there.\n'
+  })
+
+describe('[ki repo rename-files] in a knowledge base', () => {
+  test('a dry run plans the process_note rewrite and the paths in code, and lists the other mentions', async () => {
+    const { box, root } = await kbFixture()
+    const result = await run(box, root)
+    expect(result.exitCode).toBe(0)
+    expect(result.stdout).toContain('admin/governance/Charter.md -> admin/governance/charter.md')
+    expect(result.stdout).toContain(
+      'admin/operations/processes/Enactment Process.md -> admin/operations/processes/enactment-process.md'
+    )
+    expect(result.stdout).toContain(
+      '.ki.toml:17 [setting] admin/operations/processes/Enactment Process.md -> admin/operations/processes/enactment-process.md'
+    )
+    expect(result.stdout).not.toContain('.ki.toml:17 Enactment Process.md')
+    expect(result.stdout).toContain(
+      'AGENTS.md:3 [code] admin/operations/processes/Enactment Process.md -> admin/operations/processes/enactment-process.md'
+    )
+    expect(result.stdout).toContain('AGENTS.md:3 [code] ./admin/governance/Charter.md -> ./admin/governance/charter.md')
+    expect(result.stdout).toContain('admin/governance/index.md:1 [code] Charter.md -> charter.md')
+    expect(result.stdout).toContain('mentions in Markdown code (listed, never rewritten) (4)')
+    expect(result.stdout).toContain('AGENTS.md:4 Known Lands.md (admin/governance/Known Lands.md)')
+    expect(result.stdout).toContain('AGENTS.md:4 Charter.md (admin/governance/Charter.md)')
+    expect(result.stdout).toContain(
+      'AGENTS.md:7 Enactment Process.md (admin/operations/processes/Enactment Process.md)'
+    )
+    expect(result.stdout).toContain('admin/governance/index.md:1 Known%20Lands.md')
+    expect(result.stdout).toContain('CODE=4 ')
+    expect(await box.project.git(['status', '--porcelain'])).toBe('')
+  })
+
+  test('apply rewrites process_note and the paths in code spans in the rename commit, and reports the rest', async () => {
+    const { box, root } = await kbFixture()
+    const result = await run(box, root, true)
+    expect(result.output).not.toContain('error')
+    expect(result.exitCode).toBe(0)
+    expect(await box.project.git(['rev-list', '--count', 'HEAD'])).toBe('2')
+    expect(await box.project.git(['status', '--porcelain'])).toBe('')
+    const changed = (await box.project.git(['show', '--name-only', '--format=', 'HEAD'])).split('\n')
+    expect(changed).toEqual(expect.arrayContaining(['.ki.toml', 'AGENTS.md', 'admin/governance/index.md']))
+    expect(await box.project.read('.ki.toml')).toContain(
+      '# The Enactment Process note, under its old name while names migrate.\nprocess_note = "admin/operations/processes/enactment-process.md"\n'
+    )
+    const agents = await box.project.read('AGENTS.md')
+    expect(agents).toContain('Read `admin/operations/processes/enactment-process.md` before a change')
+    expect(agents).toContain('`./admin/governance/charter.md`')
+    expect(agents).toContain('The `Known Lands.md` note and `x/admin/governance/Charter.md` are named')
+    expect(agents).toContain('cat "admin/operations/processes/Enactment Process.md"')
+    expect(await box.project.read('admin/governance/index.md')).toBe(
+      'See `charter.md` here and `Known%20Lands.md` there.\n'
+    )
+    expect(result.stdout).toContain('mentions in Markdown code (listed, never rewritten) (4)')
+  })
+
+  test('leaves a process_note naming a file that is not renamed', async () => {
+    const { box, root } = await repositoryOf({
+      '.ki.toml': `${declaration}\n[skills.ki-repo-kb]\nprocess_note = 'admin/operations/processes/process.md'\n`,
+      'admin/operations/processes/process.md': '# Process\n',
+      'Other Note.md': '# x\n'
+    })
+    const result = await run(box, root, true)
+    expect(result.exitCode).toBe(0)
+    expect(await box.project.read('.ki.toml')).toContain("process_note = 'admin/operations/processes/process.md'")
+  })
+})
+
 const STORE_FILES = (base: string, repository: string): Record<string, string> => ({
   'README.md': '# Store\n',
   'STORE.md': [
