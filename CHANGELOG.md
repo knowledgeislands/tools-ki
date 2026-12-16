@@ -4,6 +4,7 @@ This is the consolidated Pre-1.0 baseline for KI's current command surface and n
 
 ## Unreleased
 
+- Conform publishes the placement gate (HOOK-7): `ki repo conform` now writes `ki-repo`'s canonical `.githooks/pre-push` beside `pre-commit` and `commit-msg`, executable, and only when its bytes or mode differ, under the same physical-directory and Husky guards, so a gated repository no longer keeps warning on HOOK-7 after a conform. Knip is still told only of the commit gate. A backpack whose `ki-repo` returns no `pre-push` conforms as before.
 - Conform names what it fixed: `ki repo conform` builds each fixed line from a problem the audit found before the writes and the re-audit no longer reports for the same file, carrying that problem's own file and message. It no longer copies the re-audit's PASS message, which for a rule over many files describes files the conform did not touch, so a conform that wrote one note no longer reads as if every note the rule lists changed. A problem cleared while others of the same item remain is now reported fixed beside them, and a rule that reports nothing once clean now counts its cleared problem as fixed.
 - Backpack pin moved: the canonical backpack pin is now `ki-agent-backpack` `faa070868`, up from `573ba18a3`, so a bootstrapped installation carries the current skills and rubric criteria. The archive digest is `d7216212d231`, checked against two fresh downloads. This is a pin move only.
 
