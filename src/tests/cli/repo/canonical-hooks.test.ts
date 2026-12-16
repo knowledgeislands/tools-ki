@@ -155,6 +155,11 @@ test.each([
     'export const canonicalHooks = () => ({"pre-commit": "text", "commit-msg": 1})',
     'must return a hook pair or null'
   ],
+  [
+    'wrong-push',
+    'export const canonicalHooks = () => ({"pre-commit": "text", "commit-msg": "text", "pre-push": 1})',
+    'must return pre-push as a string'
+  ],
   ['broken-module', 'this is invalid TypeScript !', 'could not be loaded']
 ])('refuses malformed canonical data: %s', async (_name, source, message) => {
   const box = await setup(shape, source)
