@@ -65,6 +65,8 @@ describe('kebab-case names', () => {
     ['Price 275.00.xlsx', 'price-275-00.xlsx'],
     ['Backup.tar.GZ', 'backup.tar.gz'],
     ['Site Plan.drawio.svg', 'site-plan.drawio.svg'],
+    ['DsArcadia.dc.html', 'dsarcadia.dc.html'],
+    ['Obs Panel.DC.html', 'obs-panel.dc.html'],
     ['Board.Excalidraw.md', 'board.excalidraw.md'],
     ['Draft One.Change.md', 'draft-one.change.md'],
     ['My.Notes', 'my.notes'],

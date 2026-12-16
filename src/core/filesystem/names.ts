@@ -100,6 +100,7 @@ const COMPOUND_EXTENSIONS: ReadonlySet<string> = new Set([
   'drawio.png',
   'drawio.svg',
   'drawio.pdf',
+  'dc.html',
   'tar.gz',
   'tar.bz2',
   'tar.xz',
