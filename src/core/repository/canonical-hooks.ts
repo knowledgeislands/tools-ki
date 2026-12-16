@@ -4,7 +4,8 @@ import { pathToFileURL } from 'node:url'
 import type { ResolvedSkill } from '../configuration/index.ts'
 import { KiError } from '../errors.ts'
 
-export type CanonicalHooks = Readonly<Record<'pre-commit' | 'commit-msg', string>>
+// `pre-push`, the placement gate, is optional so a backpack that predates it still conforms.
+export type CanonicalHooks = Readonly<Record<'pre-commit' | 'commit-msg', string>> & { readonly 'pre-push'?: string }
 
 /** The resolved ki-repo owns the shape policy and bytes; the host only publishes them. */
 export const repositoryCanonicalHooks = async (root: string, skill: ResolvedSkill): Promise<CanonicalHooks | null> => {
@@ -30,5 +31,12 @@ export const repositoryCanonicalHooks = async (root: string, skill: ResolvedSkil
     typeof hooks['commit-msg'] !== 'string'
   )
     throw new KiError(`${skill.identity} canonicalHooks must return a hook pair or null`, 1)
-  return { 'pre-commit': hooks['pre-commit'], 'commit-msg': hooks['commit-msg'] }
+  const push = 'pre-push' in hooks ? hooks['pre-push'] : undefined
+  if (push !== undefined && typeof push !== 'string')
+    throw new KiError(`${skill.identity} canonicalHooks must return pre-push as a string`, 1)
+  return {
+    'pre-commit': hooks['pre-commit'],
+    'commit-msg': hooks['commit-msg'],
+    ...(push === undefined ? {} : { 'pre-push': push })
+  }
 }

@@ -341,14 +341,18 @@ export const planHookConversion = async (
   const entries = await huskyEntries(root)
   const manifest = await readRegular(root, 'package.json')
   const writes: NativeWrite[] = []
-  for (const hook of HOOKS) {
+  // The placement gate is published beside the commit gate wherever ki-repo composes one; it reads no package, so
+  // Knip below is told only of the commit gate.
+  const published = [...HOOKS, ...(canonical['pre-push'] === undefined ? [] : (['pre-push'] as const))]
+  for (const hook of published) {
     const path = `${HOOK_DIRECTORY}/${hook}`
+    const content = canonical[hook] as string
     const existing = await readRegular(root, path)
     const state = existing !== undefined ? await lstat(join(root, path)) : undefined
-    if (existing !== canonical[hook] || !state || (state.mode & 0o7777) !== EXECUTABLE)
+    if (existing !== content || !state || (state.mode & 0o7777) !== EXECUTABLE)
       writes.push({
         path,
-        content: canonical[hook],
+        content,
         mode: EXECUTABLE,
         ...(existing === undefined ? { create: true } : {})
       })

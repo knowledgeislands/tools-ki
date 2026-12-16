@@ -115,6 +115,22 @@ const exists = async (box: Sandbox, path: string): Promise<boolean> =>
 const mode = async (box: Sandbox, path: string): Promise<number> =>
   (await lstat(join(box.project.path, path))).mode & 0o777
 
+test('publishes the canonical pre-push placement gate beside the commit gate, once', async () => {
+  const box = await setup(toolsKi, '.husky/_')
+  const prePush = '#!/bin/sh\n# pre-push placement gate\nexit 0\n'
+  await box.data.write(
+    'ki/backpacks/example/backpack/skills/ki-repo/scripts/rubric/contexts/canonical-hooks.ts',
+    `export const canonicalHooks = () => (${JSON.stringify({ 'pre-commit': converted['.githooks/pre-commit'], 'commit-msg': converted['.githooks/commit-msg'], 'pre-push': prePush })})`
+  )
+  const result = await conform(box)
+  expect(result.exitCode, result.output).toBe(0)
+  expect(await box.project.read('.githooks/pre-push')).toBe(prePush)
+  expect(await mode(box, '.githooks/pre-push')).toBe(0o755)
+  const again = await conform(box)
+  expect(again.exitCode, again.output).toBe(0)
+  expect(again.output).not.toContain('.githooks/pre-push')
+})
+
 test('replaces Husky hooks canonically and retires package, lockfile, directory and binding', async () => {
   const box = await setup(toolsKi, '.husky/_')
   const preview = await conform(box, ' --dry-run')
