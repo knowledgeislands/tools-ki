@@ -5,6 +5,7 @@ This is the consolidated Pre-1.0 baseline for KI's current command surface and n
 ## Unreleased
 
 - Registry path lookup (REGISTRY-PATHS): `ki repo path <name>` prints the path the local KI registry holds for one repository, newline-terminated and nothing else on standard output, so skills, checks and bots name a repository and never a literal path. It accepts `owner/name` and `territory/name`, reduced to the last segment, and matches it to a registry key exactly; a repository's GitHub name never stands in for its key. An unregistered name and an invalid registry exit 1 with the reason on standard error. `--format json` prints `{"key","path"}`; `--list` prints every registered key, which shell completion offers for the name. It honours `KI_STATE_HOME` and `XDG_STATE_HOME`.
+- Backpack pin moved: the canonical backpack pin is now `ki-agent-backpack` `573ba18a3`, up from `679388982`, so a bootstrapped installation carries the current skills and rubric criteria. The archive digest is `70e21cfd6676`, checked against two fresh downloads. This is a pin move only.
 
 ## 0.24.0 (9 December 2026)
 
