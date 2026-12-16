@@ -16,6 +16,10 @@ import type { SelectRepositories } from './selection.ts'
 const section = (label: string, labels: readonly string[]): readonly TreeEntry[] =>
   labels.length ? [{ label: `${label} (${labels.length})`, children: labels.map((child) => ({ label: child })) }] : []
 
+/** The renames a found name could be, the first three named. */
+const candidateList = (candidates: readonly string[]): string =>
+  `${candidates.slice(0, 3).join(', ')}${candidates.length > 3 ? ', ...' : ''}`
+
 const storeNotes = (plan: FileRenamePlan, apply: boolean): readonly string[] => {
   const { store } = plan
   if (store.kind === 'none') return [`no Cairn store: ${store.reason}; only the repository is renamed`]
@@ -73,14 +77,14 @@ const renderPlan = (plan: FileRenamePlan, apply: boolean): string => {
       'references in files other than Markdown (listed, never rewritten)',
       plan.nonMarkdown.map(
         (reference) =>
-          `${reference.file}:${reference.line} ${reference.name} (${reference.candidates.slice(0, 3).join(', ')}${reference.candidates.length > 3 ? ', ...' : ''}): ${reference.text}`
+          `${reference.file}:${reference.line} ${reference.name} (${candidateList(reference.candidates)}): ${reference.text}`
       )
     ),
     ...section(
       'mentions in Markdown code (listed, never rewritten)',
       plan.codeMentions.map(
         (mention) =>
-          `${mention.file}:${mention.line} ${mention.name} (${mention.candidates.slice(0, 3).join(', ')}${mention.candidates.length > 3 ? ', ...' : ''}): ${mention.text}`
+          `${mention.file}:${mention.line} ${mention.name} (${candidateList(mention.candidates)}): ${mention.text}`
       )
     ),
     ...section(

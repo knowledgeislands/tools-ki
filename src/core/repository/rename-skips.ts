@@ -70,8 +70,7 @@ const workspaceRoots = async (root: string): Promise<readonly string[]> => {
 /** The repository's `.ki.toml`, parsed; an absent or unreadable one declares nothing. */
 export const readDeclaration = async (root: string): Promise<Record<string, unknown>> => {
   try {
-    const parsed: unknown = parse(await readFile(join(root, '.ki.toml'), 'utf8'))
-    return isRecord(parsed) ? parsed : {}
+    return parse(await readFile(join(root, '.ki.toml'), 'utf8'))
   } catch {
     return {}
   }

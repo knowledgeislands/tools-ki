@@ -87,7 +87,7 @@ export interface FileRenamePlan {
 
 export interface RenameOptions {
   /** Paths, files or folders, whose planned renames are left out. */
-  readonly skip?: readonly string[]
+  readonly skip: readonly string[]
 }
 
 const trackedFiles = async (context: RenameFilesContext, root: string): Promise<string[]> => {
@@ -229,8 +229,8 @@ const refuseSourcesRoot = (root: string): void => {
 export const planFileRenames = async (
   context: RenameFilesContext,
   root: string,
-  repository?: string,
-  options: RenameOptions = {}
+  repository: string | undefined,
+  options: RenameOptions
 ): Promise<FileRenamePlan> => {
   const physical = await realpath(root)
   refuseSourcesRoot(physical)
@@ -239,7 +239,7 @@ export const planFileRenames = async (
   const tracked = await trackedFiles(context, physical)
   const declaration = await readDeclaration(physical)
   const rules = await skipRules(physical, declaration, tracked)
-  const { renames, refusals, skipped } = await planRenames(physical, tracked, rules, options.skip ?? [])
+  const { renames, refusals, skipped } = await planRenames(physical, tracked, rules, options.skip)
   const links = await planLinks(physical, repository, tracked, renames, rules)
   const setting = await processNoteRewrite(physical, declaration, renames)
   const rewrites = setting === undefined ? links.rewrites : [setting, ...links.rewrites]
@@ -294,8 +294,8 @@ export const storeCommitMessage = (
 export const applyFileRenames = async (
   context: RenameFilesContext,
   root: string,
-  repository?: string,
-  options: RenameOptions = {}
+  repository: string | undefined,
+  options: RenameOptions
 ): Promise<FileRenamePlan> => {
   const plan = await planFileRenames(context, root, repository, options)
   if (plan.dirty.length > 0)
