@@ -55,6 +55,7 @@ const commandPaths = [
   'repo educate',
   'repo init',
   'repo open',
+  'repo path',
   'repo repair',
   'repo roadmap',
   'repo roadmap demote',
@@ -120,6 +121,8 @@ describe('[ki completion]', () => {
     expect(bash.output).toContain("'-V --version -h --help'")
     expect(bash.output).toContain('compgen -f')
     expect(bash.output).toContain('complete -F _ki ki')
+    expect(bash.output).toContain('ki repo path --list')
+    expect(zsh.output).toContain('ki repo path --list')
     for (const path of commandPaths) {
       expect(bash.output).toContain(`'${path}')`)
       expect(zsh.output).toContain(`'${path}')`)
@@ -132,6 +135,8 @@ describe('[ki completion]', () => {
       expect(output).toContain("'registry list:--format') printf '%s\\n' 'text json'")
       expect(output).toContain("'repo roadmap list:--format') printf '%s\\n' 'text json'")
       expect(output).toContain("'repo store list:--format') printf '%s\\n' 'text json'")
+      expect(output).toContain("'repo path:0') printf '%s\\n' 'registry'")
+      expect(output).toContain("'repo path:--format') printf '%s\\n' 'text json'")
       expect(output).toContain("'docs:0') printf '%s\\n' 'overview site manual roadmap'")
       expect(output).toContain("'mcp update:--auth') printf '%s\\n' 'github-cli'")
       expect(output).toContain("'repo init:--repository') printf '%s\\n' ''")

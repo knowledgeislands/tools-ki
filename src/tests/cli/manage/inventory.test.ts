@@ -42,6 +42,7 @@ const repoCommands = [
   'educate',
   'init',
   'open',
+  'path',
   'rename-files',
   'repair',
   'roadmap',

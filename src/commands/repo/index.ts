@@ -6,6 +6,7 @@ import { createRepoDiagCommand } from './diag.ts'
 import { createRepoEducateCommand } from './educate.ts'
 import { createRepoInitCommand } from './init.ts'
 import { createRepoOpenCommand } from './open.ts'
+import { createRepoPathCommand } from './path.ts'
 import { createRepoRenameFilesCommand } from './rename-files.ts'
 import { createRepairCommand } from './repair.ts'
 import { createRepoRoadmapCommand } from './roadmap.ts'
@@ -62,6 +63,7 @@ export const createRepoCommand = (context: KiContext): Command => {
     .addCommand(createRepoAuditCommand(context, selectedRepositories))
     .addCommand(createRepoConformCommand(context, selectedRepositories))
     .addCommand(createRepoRenameFilesCommand(context, selectedRepositories))
+    .addCommand(createRepoPathCommand(context, selectedRepositories))
 
   return command
 }

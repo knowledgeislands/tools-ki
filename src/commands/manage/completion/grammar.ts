@@ -4,6 +4,7 @@ import { workItemHorizons, workItemStatuses } from '../../../core/work/index.ts'
 export type CompletionValueStrategy =
   | { readonly kind: 'none' }
   | { readonly kind: 'path' }
+  | { readonly kind: 'registry' }
   | { readonly kind: 'values'; readonly values: readonly string[] }
 
 export interface CompletionOption {
@@ -75,6 +76,7 @@ const option = (path: string, value: Option): CompletionOption => ({
 const argumentValueStrategy = (path: string, value: Argument): CompletionValueStrategy => {
   if (path === 'docs' && value.name() === 'topic')
     return { kind: 'values', values: ['overview', 'site', 'manual', 'roadmap'] }
+  if (path === 'repo path' && value.name() === 'name') return { kind: 'registry' }
   if (value.name().includes('directory')) return { kind: 'path' }
   return noValue
 }

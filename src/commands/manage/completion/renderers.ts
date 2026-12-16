@@ -13,7 +13,13 @@ const valueOptions = (node: CompletionNode): readonly string[] =>
   node.options.filter((option) => option.takesValue).flatMap(optionNames)
 
 const renderValueStrategy = (strategy: CompletionValueStrategy): string =>
-  strategy.kind === 'values' ? strategy.values.join(' ') : strategy.kind === 'path' ? 'path' : ''
+  strategy.kind === 'values'
+    ? strategy.values.join(' ')
+    : strategy.kind === 'path'
+      ? 'path'
+      : strategy.kind === 'registry'
+        ? 'registry'
+        : ''
 
 const strategies = (nodes: readonly CompletionNode[]): string =>
   nodes
@@ -83,6 +89,10 @@ _ki() {
     COMPREPLY=( $(compgen -f -- "$current") )
     return
   fi
+  if [[ "$strategy" == registry ]]; then
+    COMPREPLY=( $(compgen -W "$(ki repo path --list 2>/dev/null)" -- "$current") )
+    return
+  fi
   if [[ -n "$strategy" ]]; then
     COMPREPLY=( $(compgen -W "$strategy" -- "$current") )
     return
@@ -146,6 +156,10 @@ _ki() {
   strategy="$(_ki_argument_strategy "$path" "$argument_index")"
   if [[ "$strategy" == path ]]; then
     _files
+    return
+  fi
+  if [[ "$strategy" == registry ]]; then
+    compadd -- $(ki repo path --list 2>/dev/null)
     return
   fi
   if [[ -n "$strategy" ]]; then

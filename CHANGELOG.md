@@ -2,6 +2,10 @@
 
 This is the consolidated Pre-1.0 baseline for KI's current command surface and notable changes. It is updated as the tool evolves rather than divided into 0.x release entries. Tags, GitHub releases, and commit history identify exact 0.x snapshots.
 
+## Unreleased
+
+- Registry path lookup (REGISTRY-PATHS): `ki repo path <name>` prints the path the local KI registry holds for one repository, newline-terminated and nothing else on standard output, so skills, checks and bots name a repository and never a literal path. It accepts `owner/name` and `territory/name` and resolves by the last segment, as the skill-reach check does: a registered key first, then the repository name of a GitHub-backed entry. An unregistered or ambiguous name (every candidate listed) and an invalid registry exit 1 with the reason on standard error. `--format json` prints `{"key","path"}`; `--list` prints every registered key, which shell completion offers for the name. It honours `KI_STATE_HOME` and `XDG_STATE_HOME`.
+
 ## 0.24.0 (9 December 2026)
 
 - Token runs by job and model: `ki tokens` snapshots collect each Claude Code background run under `bots.<slug>.runs.<job>.<model>` with a run count, taking the model from the run's own messages and the job from its agent type and description keywords. Report table 8 shows runs by job and model, each job's share on the strongest model (fable, opus, sonnet, haiku, unknown last) and the change since the previous snapshot; a previous snapshot without runs shows a dash, not a change from zero. The caption states that the table covers background runs only and that the job is a keyword heuristic.
@@ -162,6 +166,7 @@ This baseline describes the `v0.23.0` release. Domain imports and extracted type
 
 - `ki repo init --capital <https-url>`
 - `ki repo open --target <zed|vscode|delta> [--stores|--no-stores]`
+- `ki repo path (<name> [--format <text|json>] | --list)`
 - `ki repo store list [--format <text|json>]`
 - `ki repo store scan`
 - `ki repo store create <sources> [--write]`
