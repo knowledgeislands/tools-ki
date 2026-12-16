@@ -56,7 +56,23 @@ describe('kebab-case names', () => {
     ['Annex Layout.drawio.PNG', 'annex-layout.drawio.png'],
     ['double--hyphen.md', 'double-hyphen.md'],
     ['fine.v1.2.md', 'fine.v1.2.md'],
-    ['2026-04-21-meeting-5g-emerge-wp2.1 fortnightly.md', '2026-04-21-meeting-5g-emerge-wp2-1-fortnightly.md']
+    ['2026-04-21-meeting-5g-emerge-wp2.1 fortnightly.md', '2026-04-21-meeting-5g-emerge-wp2-1-fortnightly.md'],
+    ['wp2.1 fortnightly.md', 'wp2-1-fortnightly.md'],
+    ['Quote Acme.co.uk.md', 'quote-acme-co-uk.md'],
+    ['Quote.Final.PDF', 'quote-final.pdf'],
+    ['Release v1.1', 'release-v1-1'],
+    ['Invoice 275.00.pdf', 'invoice-275-00.pdf'],
+    ['Price 275.00.xlsx', 'price-275-00.xlsx'],
+    ['Backup.tar.GZ', 'backup.tar.gz'],
+    ['Site Plan.drawio.svg', 'site-plan.drawio.svg'],
+    ['Board.Excalidraw.md', 'board.excalidraw.md'],
+    ['Draft One.Change.md', 'draft-one.change.md'],
+    ['My.Notes', 'my.notes'],
+    // A name FOLDER-2 already accepts keeps its dots.
+    ['quote-acme.co.uk.md', 'quote-acme.co.uk.md'],
+    ['backup.tar.gz', 'backup.tar.gz'],
+    ['v1.1', 'v1.1'],
+    ['275.00', '275.00']
   ])('%s becomes %s', (name, kebab) => {
     expect(kebabName(name)).toBe(kebab)
   })

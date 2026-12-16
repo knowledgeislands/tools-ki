@@ -22,10 +22,33 @@ export interface PlannedRewrite {
   readonly end: number
 }
 
+/**
+ * A reference to a renamed file held outside the repository's root, in the Cairn store or in a file a tracked
+ * symbolic link reaches: listed with the file holding it, by its absolute path, and never edited.
+ */
+export interface OutsideReference {
+  readonly file: string
+  readonly line: number
+  readonly form: LinkForm
+  /** The reference as written, naming the old path. */
+  readonly from: string
+  /** The reference as it would name the new path. */
+  readonly to: string
+}
+
+/** A planned rewrite turned into an outside reference held by `file`. */
+export const outsideReference = (rewrite: PlannedRewrite, file: string): OutsideReference => ({
+  file,
+  line: rewrite.line,
+  form: rewrite.form,
+  from: rewrite.from,
+  to: rewrite.to
+})
+
 export interface RenameFilesContext {
   readonly runner: Runner
   readonly environment: Environment
-  /** The rig's Cairn store, where one is configured; its references to renamed files are rewritten too. */
+  /** The rig's Cairn store, where one is configured; its references to renamed files are listed, never rewritten. */
   readonly store?: string | undefined
 }
 
@@ -176,11 +199,15 @@ export const withName = (written: string, name: string): string => {
   return `${written.slice(0, slash + 1)}${written.includes('%') ? encodeURIComponent(name) : name}`
 }
 
-/** The text that replaces what a candidate spans; `tail` is a wiki-link's fragment and alias as written. */
-export const rewriteFor = (candidate: Candidate, newName: string, tail: string): string => {
-  if (candidate.form !== 'wiki') return withName(candidate.text, newName)
-  const name = /\.md$/i.test(candidate.text) ? newName : newName.replace(/\.md$/i, '')
-  const written = withName(candidate.text, name)
+/** How a wiki-link names a file or path: with `.md` only where the link wrote it. */
+export const wikiTarget = (candidate: Candidate, path: string): string =>
+  /\.md$/i.test(candidate.text) ? path : path.replace(/\.md$/i, '')
+
+/**
+ * The text that replaces what a wiki-link spans, its target written anew; `tail` is its fragment and alias as written.
+ * A target that changed keeps what the reader saw by an alias of the old name, escaped in a table row.
+ */
+export const wikiText = (candidate: Candidate, written: string, tail: string): string => {
   // A note already written by its new name needs no alias.
   if (written === candidate.text) return `${written}${tail}`
   // Keep what the reader saw: a note shown by its old name stays shown by it.

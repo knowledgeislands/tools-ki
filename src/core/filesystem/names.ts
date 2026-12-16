@@ -91,17 +91,44 @@ export const digestName = (name: string): string | undefined => {
 /** An extension: letters, digits and single hyphens, holding a letter, as `md`, `change` or `mp3`; `7 and 18` is not. */
 const EXTENSION = /^(?=[a-z0-9-]*[a-z])[a-z0-9]+(?:-[a-z0-9]+)*$/i
 
+/** The compound extensions kept whole, as `.change.md` and `.tar.gz`; any other dot before the last is a hyphen. */
+const COMPOUND_EXTENSIONS: ReadonlySet<string> = new Set([
+  'change.md',
+  'excalidraw.md',
+  'excalidraw.png',
+  'excalidraw.svg',
+  'drawio.png',
+  'drawio.svg',
+  'drawio.pdf',
+  'tar.gz',
+  'tar.bz2',
+  'tar.xz',
+  'tar.zst'
+])
+
 /**
- * A file name in lowercase kebab-case: its stem slugged, its extensions kept as written but lowercased. The extensions
- * are the trailing dot segments that read as extensions, so a dot inside a title, as in `rules-9.7 and 18.8.md`, is
- * part of the stem. An exempt name, one FOLDER-2 already reads as kebab-case, or one whose stem holds no letter or
- * digit, comes back unchanged.
+ * A file name in lowercase kebab-case: its stem slugged, its extension lowercased. The extension is the last dot
+ * segment where it reads as one, with the segment before it where the two make a known compound such as `.change.md`
+ * or `.tar.gz`; every other dot is part of the stem and becomes a hyphen, so `Quote Acme.co.uk.md` becomes
+ * `quote-acme-co-uk.md` and `v1.1` becomes `v1-1`. An exempt name, one FOLDER-2 already reads as kebab-case, or one
+ * whose stem holds no letter or digit, comes back unchanged.
  */
 export const kebabName = (name: string): string => {
   if (exemptName(name) || isKebabFileName(name)) return name
   const segments = name.split('.')
   let first = segments.length
-  while (first > 1 && EXTENSION.test(segments[first - 1] as string)) first -= 1
+  if (first > 1 && EXTENSION.test(segments[first - 1] as string)) first -= 1
+  if (
+    first > 1 &&
+    first < segments.length &&
+    COMPOUND_EXTENSIONS.has(
+      segments
+        .slice(first - 1)
+        .join('.')
+        .toLowerCase()
+    )
+  )
+    first -= 1
   const stem = slugTitle(segments.slice(0, first).join('.'))
   if (stem === '') return name
   const extensions = segments.slice(first)

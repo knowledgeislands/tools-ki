@@ -1,5 +1,8 @@
-import { chmod, readFile, realpath, rm, writeFile } from 'node:fs/promises'
+import { execFile } from 'node:child_process'
+import { mkdir, readFile, realpath, rm, symlink, writeFile } from 'node:fs/promises'
 import { relative } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { promisify } from 'node:util'
 import { describe, expect, test } from 'vitest'
 import { type Runner, runCommand, type Sandbox, sandbox } from '../_cli_helper.ts'
 
@@ -454,6 +457,168 @@ describe('[ki repo rename-files] skips what FOLDER-2 does not read', () => {
   })
 })
 
+describe('[ki repo rename-files] in the working areas', () => {
+  test('skips +/ and -/ at every depth, their harbours included, and renames only the digests in -/_digests/', async () => {
+    const skipped = [
+      '+/_harbour/Some Thing/Inbound Note.md',
+      '+/_harbour/Deep/Er/Report Final.pdf',
+      '+/a/+/b/Nested Note.md',
+      '+/_digests/Not A Digest.md',
+      '-/_harbour/Out Going.md',
+      '-/tmx-co-005/sub/Deliverable Two.md',
+      'a/-/b/-/c/Deep Sent.md',
+      'x/y/+/z/Far Received.md',
+      'x/+/w/-/_digests/Inside Received.md'
+    ]
+    const { box, root } = await repositoryOf({
+      '.ki.toml': declaration,
+      'docs/Real One.md': '# Real\n',
+      ...Object.fromEntries(skipped.map((path) => [path, '[real](../../docs/Real%20One.md)\n'])),
+      '-/_digests/Plain Digest.md': '# x\n',
+      'notes/-/_digests/2026-01-02T030405Z Nested Digest.md': '# x\n',
+      'other/-/_Digests/Upper Case.md': '# x\n'
+    })
+    const result = await run(box, root)
+    expect(result.exitCode).toBe(0)
+    for (const path of skipped) {
+      expect(result.stdout).not.toContain(`${path} ->`)
+      expect(result.stdout).not.toContain(`${path}:`)
+    }
+    expect(result.stdout).toContain('docs/Real One.md -> docs/real-one.md')
+    expect(result.stdout).toContain('-/_digests/Plain Digest.md -> -/_digests/plain-digest.md')
+    expect(result.stdout).toContain(
+      'notes/-/_digests/2026-01-02T030405Z Nested Digest.md -> notes/-/_digests/20260102T030405Z-nested-digest.md'
+    )
+    expect(result.stdout).toContain('other/-/_Digests/Upper Case.md -> other/-/_Digests/upper-case.md')
+    expect(result.stdout).toContain('RENAMES=4 LINKS=0 ')
+  })
+})
+
+const rumdl = fileURLToPath(new URL('../../../../node_modules/.bin/rumdl', import.meta.url))
+
+/** Each table row's cell count, as MD056 counts it: pipes not escaped, less the outer ones. */
+const cellCounts = (text: string): number[] =>
+  text
+    .split('\n')
+    .filter((line) => line.includes('|'))
+    .map(
+      (line) =>
+        line
+          .trim()
+          .replace(/^\|/, '')
+          .replace(/(?<!\\)\|$/, '')
+          .split(/(?<!\\)\|/).length
+    )
+
+describe('[ki repo rename-files] in a table', () => {
+  test('keeps alias pipes escaped so every row keeps its cells, as MD056 reads them', async () => {
+    const table = [
+      '# Table',
+      '',
+      '| Note | Kind | More |',
+      '| --- | --- | --- |',
+      '| [[Plan Note]] | plain | [[Other Note]] |',
+      '| [[Plan Note\\|Alias]] | escaped alias | [[Plan Note#Part\\|Part]] |',
+      '| [[Plan Note#Part]] and [[Other Note]] | fragment | x |',
+      '',
+      'Note | Kind',
+      '--- | ---',
+      '[[Plan Note]] | no outer pipes',
+      ''
+    ].join('\n')
+    const { box, root } = await repositoryOf({
+      '.ki.toml': declaration,
+      'docs/Plan Note.md': '# Plan\n',
+      'docs/Other Note.md': '# Other\n',
+      'docs/table.md': table
+    })
+    const result = await run(box, root, true)
+    expect(result.exitCode).toBe(0)
+    const rewritten = await box.project.read('docs/table.md')
+    expect(rewritten).toContain('| [[plan-note\\|Plan Note]] | plain | [[other-note\\|Other Note]] |')
+    expect(rewritten).toContain('| [[plan-note\\|Alias]] | escaped alias | [[plan-note#Part\\|Part]] |')
+    expect(rewritten).toContain('| [[plan-note#Part\\|Plan Note]] and [[other-note\\|Other Note]] | fragment | x |')
+    expect(rewritten).toContain('[[plan-note\\|Plan Note]] | no outer pipes')
+    expect(cellCounts(rewritten)).toEqual(cellCounts(table))
+    expect(cellCounts(rewritten)).toEqual([3, 3, 3, 3, 3, 2, 2, 2])
+    // The repository's own lint rule reads the rewritten table as the original.
+    const lint = await promisify(execFile)(rumdl, [
+      'check',
+      '--no-config',
+      '--enable',
+      'MD056',
+      `${root}/docs/table.md`
+    ])
+      .then(() => 'clean')
+      .catch((error: { stdout?: string }) => error.stdout ?? 'failed')
+    expect(lint).toBe('clean')
+  })
+})
+
+describe('[ki repo rename-files] with ambiguous wiki-links', () => {
+  const files = {
+    '.ki.toml': declaration,
+    'a/My_Plan.md': '# a\n',
+    'b/My Plan.md': '# b\n',
+    'c/a/my-plan.md': '# c\n',
+    'k/my-guide.md': '# k\n',
+    'm/My_Guide.md': '# m\n',
+    'x/Notes.md': '# x\n',
+    'y/notes.md': '# y\n',
+    'p/ref.md': '# p\n',
+    'q/ref.md': '# q\n',
+    'index.md': [
+      '[[My_Plan]] [[My Plan]] [[my-guide]] [[Notes]] [[Notes.md]] [[ref]]',
+      '',
+      '| A | B |',
+      '| --- | --- |',
+      '| [[My_Plan]] | t |',
+      ''
+    ].join('\n'),
+    'c/index.md': '[[My_Plan]]\n'
+  }
+
+  test('writes a link with its folder path where its name would match more than one file, and lists each', async () => {
+    const { box, root } = await repositoryOf(files)
+    const dry = await run(box, root)
+    expect(dry.exitCode).toBe(0)
+    expect(dry.stdout).toContain('ambiguous wiki-links (7)')
+    expect(dry.stdout).toContain(
+      'index.md:1 [[My_Plan]] -> [[a/my-plan|My_Plan]], written with its folder (a/my-plan.md, b/my-plan.md, c/a/my-plan.md)'
+    )
+    expect(dry.stdout).toContain('index.md:1 [[My Plan]] -> [[b/my-plan|My Plan]], written with its folder')
+    expect(dry.stdout).toContain(
+      'index.md:1 [[my-guide]] -> [[k/my-guide|my-guide]], written with its folder (k/my-guide.md, m/my-guide.md)'
+    )
+    expect(dry.stdout).toContain(
+      'index.md:1 [[Notes]] names more than one file (x/notes.md, y/notes.md); left for a person to choose'
+    )
+    expect(dry.stdout).toContain('index.md:5 [[My_Plan]] -> [[a/my-plan\\|My_Plan]], written with its folder')
+    expect(dry.stdout).toContain(
+      'c/index.md:1 [[My_Plan]] names more than one file (a/my-plan.md, b/my-plan.md, c/a/my-plan.md); left for a person to choose'
+    )
+    expect(dry.stdout).not.toContain('[[ref]]')
+    expect(dry.stdout).toContain(
+      'index.md:1 [[Notes.md]] names more than one file (x/notes.md, y/notes.md); left for a person to choose'
+    )
+    expect(dry.stdout).toContain('AMBIGUOUS=7 ')
+    const result = await run(box, root, true)
+    expect(result.exitCode).toBe(0)
+    expect(result.stdout).toContain('ambiguous wiki-links (7)')
+    expect(await box.project.read('index.md')).toBe(
+      [
+        '[[a/my-plan|My_Plan]] [[b/my-plan|My Plan]] [[k/my-guide|my-guide]] [[Notes]] [[Notes.md]] [[ref]]',
+        '',
+        '| A | B |',
+        '| --- | --- |',
+        '| [[a/my-plan\\|My_Plan]] | t |',
+        ''
+      ].join('\n')
+    )
+    expect(await box.project.read('c/index.md')).toBe('[[my-plan|My_Plan]]\n')
+  })
+})
+
 const KB_DECLARATION = `${declaration}
 [skills.ki-repo-kb]
 # The Enactment Process note, under its old name while names migrate.
@@ -532,6 +697,22 @@ describe('[ki repo rename-files] in a knowledge base', () => {
     expect(result.stdout).toContain('mentions in Markdown code (listed, never rewritten) (4)')
   })
 
+  test('rewrites a single-quoted process_note, and leaves one spelt with escapes for the listing', async () => {
+    const quoted = await repositoryOf({
+      '.ki.toml': `${declaration}\n[skills.ki-repo-kb]\nprocess_note = 'admin/Enactment Process.md'\n`,
+      'admin/Enactment Process.md': '# Process\n'
+    })
+    expect((await run(quoted.box, quoted.root, true)).exitCode).toBe(0)
+    expect(await quoted.box.project.read('.ki.toml')).toContain("process_note = 'admin/enactment-process.md'")
+    const escaped = `${declaration}\n[skills.ki-repo-kb]\nprocess_note = "admin/Enactment\\u0020Process.md"\n`
+    const { box, root } = await repositoryOf({ '.ki.toml': escaped, 'admin/Enactment Process.md': '# Process\n' })
+    const result = await run(box, root, true)
+    expect(result.exitCode).toBe(0)
+    expect(result.stdout).toContain('admin/Enactment Process.md -> admin/enactment-process.md')
+    expect(result.stdout).not.toContain('[setting]')
+    expect(await box.project.read('.ki.toml')).toBe(escaped)
+  })
+
   test('leaves a process_note naming a file that is not renamed', async () => {
     const { box, root } = await repositoryOf({
       '.ki.toml': `${declaration}\n[skills.ki-repo-kb]\nprocess_note = 'admin/operations/processes/process.md'\n`,
@@ -541,6 +722,44 @@ describe('[ki repo rename-files] in a knowledge base', () => {
     const result = await run(box, root, true)
     expect(result.exitCode).toBe(0)
     expect(await box.project.read('.ki.toml')).toContain("process_note = 'admin/operations/processes/process.md'")
+  })
+})
+
+describe('[ki repo rename-files] through symbolic links', () => {
+  test('lists what a tracked link reaches outside the root and writes nothing there', async () => {
+    const box = await sandbox()
+    box.setRunner(runCommand)
+    await box.root.write('shared/outside.md', '[plan](Plan%20Note.md)\n')
+    const shared = await realpath(`${box.root.path}/shared`)
+    const project = box.project
+    await project.write('admin/operations/processes/Enactment Process.md', '# Enactment\n')
+    await project.write('docs/Plan Note.md', '# Plan\n')
+    await project.write('docs/index.md', '[plan](Plan%20Note.md)\n')
+    await mkdir(`${project.path}/docs`, { recursive: true })
+    await project.write('.ki.toml', KB_DECLARATION)
+    await symlink(`${shared}/outside.md`, `${project.path}/docs/linked-outside.md`)
+    await symlink('index.md', `${project.path}/docs/linked-inside.md`)
+    await symlink('nowhere.md', `${project.path}/docs/dangling.md`)
+    await project.git(['init', '-q', '-b', 'main'])
+    await project.git(['config', 'user.name', 'ki sandbox'])
+    await project.git(['config', 'user.email', 'sandbox@ki.invalid'])
+    await project.git(['add', '--all'])
+    await project.git(['commit', '-q', '-m', 'fixture'])
+    const root = await realpath(project.path)
+    const result = await run(box, root, true)
+    expect(result.output).not.toContain('error')
+    expect(result.exitCode).toBe(0)
+    expect(result.stdout).toContain(
+      '.ki.toml:17 [setting] admin/operations/processes/Enactment Process.md -> admin/operations/processes/enactment-process.md'
+    )
+    expect(result.stdout).toContain(`${shared}/outside.md:1 [relative] Plan%20Note.md -> plan-note.md`)
+    expect(result.stdout).toContain('docs/index.md:1 [relative] Plan%20Note.md -> plan-note.md')
+    expect(result.stdout).toContain('LINKS=2 AMBIGUOUS=0 OUTSIDE=1 ')
+    expect(await readFile(`${shared}/outside.md`, 'utf8')).toBe('[plan](Plan%20Note.md)\n')
+    expect(await project.read('docs/index.md')).toBe('[plan](plan-note.md)\n')
+    expect(await project.git(['status', '--porcelain'])).toBe('')
+    const changed = (await project.git(['show', '--name-only', '--format=', 'HEAD'])).split('\n')
+    expect(changed).not.toContain('docs/linked-outside.md')
   })
 })
 
@@ -602,22 +821,34 @@ const pushAhead = async (box: Sandbox, name: string): Promise<void> => {
   await other.git(['push', '-q'], 'other')
 }
 
+/** Every tracked file of the store with its text, to show the run left it byte for byte. */
+const storeSnapshot = async (box: Sandbox): Promise<string> => {
+  const files = (await box.root.git(['ls-files'], 'store')).split('\n').filter(Boolean)
+  const texts = await Promise.all(files.map(async (file) => `${file}\n${await box.root.read(`store/${file}`)}`))
+  return texts.join('\n---\n')
+}
+
 describe('[ki repo rename-files] with a Cairn store', () => {
-  test('a dry run lists the store references, the contract paths and the other files, and changes nothing', async () => {
+  test('a dry run lists the store references as outside references, by file and old path, and changes nothing', async () => {
     const { box, root } = await fixture()
     const store = await storeFixture(box, root)
     const result = await run(box, root)
     expect(result.exitCode).toBe(0)
-    expect(result.stdout).toContain(`Cairn store: ${store}`)
-    expect(result.stdout).toContain('would rewrite store references (')
-    expect(result.stdout).toContain('work/ki/t/01-a.change.md:3 [input] docs/Plan.md -> docs/plan.md')
-    expect(result.stdout).toContain('[input] docs/My Notes.md -> docs/my-notes.md')
-    expect(result.stdout).toContain('[output] docs/My Notes.md -> docs/my-notes.md')
-    expect(result.stdout).toContain('[relative] My%20Notes.md -> my-notes.md')
-    expect(result.stdout).toContain('[blob] https://github.com/example/names/blob/main/docs/My%20Notes.md')
-    expect(result.stdout).toContain('would rewrite STORE.md and roster paths (')
-    expect(result.stdout).toContain('STORE.md:3 [qualified] docs/Plan.md -> docs/plan.md')
-    expect(result.stdout).toContain('roster/actors/ferris/_index.md:1 [blob]')
+    expect(result.stdout).toContain(`Cairn store: ${store} (read only: its references are listed, never edited)`)
+    expect(result.stdout).toContain('outside references (outside the repository; listed, never edited) (')
+    expect(result.stdout).toContain(`${store}/work/ki/t/01-a.change.md:3 [input] docs/Plan.md -> docs/plan.md`)
+    expect(result.stdout).toContain(`${store}/work/ki/t/01-a.change.md:4 [input] docs/My Notes.md -> docs/my-notes.md`)
+    expect(result.stdout).toContain(`${store}/work/ki/t/01-a.change.md:7 [output] docs/My Notes.md -> docs/my-notes.md`)
+    expect(result.stdout).toMatch(
+      /01-a\.change\.md:10 \[relative\] \S*\/docs\/My%20Notes\.md -> \S*\/docs\/my-notes\.md/
+    )
+    expect(result.stdout).toContain(
+      `${store}/work/ki/t/01-a.change.md:14 [blob] https://github.com/example/names/blob/main/docs/My%20Notes.md -> https://github.com/example/names/blob/main/docs/my-notes.md`
+    )
+    expect(result.stdout).toContain(`${store}/STORE.md:3 [qualified] docs/Plan.md -> docs/plan.md`)
+    expect(result.stdout).toContain(
+      `${store}/roster/actors/ferris/_index.md:1 [blob] https://github.com/example/names/blob/main/docs/Plan.md -> https://github.com/example/names/blob/main/docs/plan.md`
+    )
     expect(result.stdout).not.toContain('example/other')
     expect(result.stdout).not.toContain('0123456789abcdef')
     expect(result.stdout).toContain('references in files other than Markdown (listed, never rewritten) (')
@@ -626,151 +857,45 @@ describe('[ki repo rename-files] with a Cairn store', () => {
     expect(result.stdout).toContain('.github/workflows/ci.yaml:1 Plan.md')
     expect(result.stdout).not.toContain('MyPlan.md')
     expect(result.stdout).not.toContain('sources-x/Cfg.toml')
-    expect(result.stdout).toContain('--apply also fetches the store')
-    expect(result.stdout).toMatch(/STORE-LINKS=\d+ NON-MARKDOWN=\d+/)
+    expect(result.stdout).toMatch(/OUTSIDE=8 NON-MARKDOWN=\d+/)
     expect(await box.root.git(['status', '--porcelain'], 'store')).toBe('')
     expect(await box.project.git(['status', '--porcelain'])).toBe('')
   })
 
-  test('apply rewrites the store as its own commit beside the repository commit, and pushes neither', async () => {
+  test('apply commits in the repository alone and leaves the store byte for byte, dirty and behind as it was', async () => {
     const { box, root } = await fixture()
-    const store = await storeFixture(box, root)
-    // A change in an unrelated store file stays uncommitted and untouched.
-    await box.root.write('store/README.md', '# Store, being edited\n')
+    await storeFixture(box, root)
+    // The store is behind its remote and holds uncommitted changes in a file naming a renamed file; neither matters,
+    // as nothing there is written.
+    await pushAhead(box, 'one')
+    await box.root.write('store/STORE.md', 'example/names:docs/Plan.md\nedited\n')
+    const before = await storeSnapshot(box)
     const result = await run(box, root, true)
     expect(result.output).not.toContain('error')
     expect(result.exitCode).toBe(0)
-    expect(result.stdout).toContain('store references rewritten (')
-    expect(result.stdout).toContain('STORE.md and roster paths rewritten (')
+    expect(result.stdout).toContain('outside references (outside the repository; listed, never edited) (')
     expect(result.stdout).toMatch(/repository commit [0-9a-f]+ in /)
-    expect(result.stdout).toMatch(/store commit [0-9a-f]+ in /)
-    expect(result.stdout).toContain('nothing is pushed: the lead pushes the repository and the store')
+    expect(result.stdout).toContain('nothing is pushed')
+    expect(result.stdout).not.toContain('store commit')
     expect(await box.project.git(['rev-list', '--count', 'HEAD'])).toBe('2')
-    expect(await box.root.git(['rev-list', '--count', 'HEAD'], 'store')).toBe('2')
-    expect(await box.root.git(['rev-list', '--count', '@{upstream}'], 'store')).toBe('1')
-    expect(await box.root.git(['status', '--porcelain'], 'store')).toBe('M README.md')
-    expect(await box.root.git(['show', '--name-only', '--format=%s', 'HEAD'], 'store')).toBe(
-      [
-        'docs(files): rewrite references to 5 renamed files in example/names',
-        '',
-        'STORE.md',
-        'roster/actors/ferris/_index.md',
-        'work/ki/t/01-a.change.md'
-      ].join('\n')
-    )
-    const change = await box.root.read('store/work/ki/t/01-a.change.md')
-    expect(change).toContain('  - example/names:docs/plan.md@abc1234')
-    expect(change).toContain('  - "example/names:docs/my-notes.md@abc1234"')
-    expect(change).toContain('  - example/names@abc1234')
-    expect(change).toContain('  - example/other:docs/Plan.md@abc1234')
-    expect(change).toContain('ki-outputs: [example/names:docs/my-notes.md]')
-    expect(change).toContain('my-notes.md)')
-    expect(change).toContain('[[Plan|the plan]]')
-    expect(change).toContain('[away](../../../../elsewhere/Thing.md)')
-    expect(change).toContain('0123456789abcdef0123456789abcdef01234567/docs/Plan.md')
-    expect(change).toContain('https://github.com/example/names/blob/main/docs/my-notes.md#x')
-    const contract = await box.root.read('store/STORE.md')
-    expect(contract).toContain(
-      '`example/names:docs/plan.md`, and see example/names:docs/plan.md. Not moved: example/names:README.md@abc1234'
-    )
-    expect(contract).toContain('https://github.com/example/other/blob/main/docs/Plan.md')
-    expect(await box.root.read('store/roster/actors/ferris/_index.md')).toContain('blob/main/docs/plan.md#top')
-    expect(await box.root.read('store/README.md')).toBe('# Store, being edited\n')
+    expect(await box.root.git(['rev-list', '--count', 'HEAD'], 'store')).toBe('1')
+    expect(await box.root.git(['status', '--porcelain'], 'store')).toBe('M STORE.md')
+    expect(await storeSnapshot(box)).toBe(before)
+    // The commit holds only paths inside the repository.
+    const changed = (await box.project.git(['show', '--name-only', '--format=', 'HEAD'])).split('\n')
+    expect(changed.every((path) => !path.startsWith('..') && !path.startsWith('/'))).toBe(true)
     // The other files only ever listed are as they were.
     expect(await box.project.read('config/app.toml')).toContain('plan = "docs/Plan.md"')
     expect(await box.project.read('.github/workflows/ci.yaml')).toBe('run: cat Plan.md\n')
-    expect(store).toContain('/store')
   })
 
-  test('refuses before changing anything where the store is dirty in a file it would rewrite', async () => {
-    const { box, root } = await fixture()
-    const files: Record<string, string> = { ...STORE_FILES(await realpath(box.root.path), root) }
-    for (const name of ['a', 'b', 'c', 'd', 'e']) files[`work/ki/${name}.md`] = 'example/names:docs/Plan.md\n'
-    await storeFixture(box, root, files)
-    for (const path of Object.keys(files).filter((path) => path.endsWith('.md') && path !== 'README.md'))
-      await writeFile(`${box.root.path}/store/${path}`, `${files[path]}\nedited\n`)
-    const dry = await run(box, root)
-    expect(dry.stdout).toContain('uncommitted changes in 8 files this run would rewrite; --apply would refuse')
-    const result = await run(box, root, true)
-    expect(result.exitCode).not.toBe(0)
-    expect(result.output).toContain('the Cairn store has uncommitted changes in files this run would rewrite')
-    expect(result.output).toContain(', ...')
-    expect(result.output).toContain('nothing was changed')
-    expect(await box.project.git(['rev-list', '--count', 'HEAD'])).toBe('1')
-    expect(await box.project.read('docs/Plan.md')).toBe('# Plan\n')
-    expect(await box.root.git(['rev-list', '--count', 'HEAD'], 'store')).toBe('1')
-  })
-
-  test('names a few dirty store files without an ellipsis', async () => {
-    const { box, root } = await fixture()
-    await storeFixture(box, root)
-    await writeFile(`${box.root.path}/store/STORE.md`, 'example/names:docs/Plan.md\nedited\n')
-    const result = await run(box, root, true)
-    expect(result.output).toContain('(STORE.md)')
-    expect(result.output).not.toContain(', ...')
-  })
-
-  test('refuses a store behind its remote, after fetching it', async () => {
-    const { box, root } = await fixture()
-    await storeFixture(box, root)
-    await pushAhead(box, 'one')
-    const first = await run(box, root, true)
-    expect(first.exitCode).not.toBe(0)
-    expect(first.output).toContain('the Cairn store is 1 commit behind origin/main')
-    await box.root.write('other/two.txt', 'two')
-    await box.root.git(['add', '--all'], 'other')
-    await box.root.git(['commit', '-q', '-m', 'two'], 'other')
-    await box.root.git(['push', '-q'], 'other')
-    const second = await run(box, root, true)
-    expect(second.output).toContain('the Cairn store is 2 commits behind origin/main')
-    expect(await box.project.git(['rev-list', '--count', 'HEAD'])).toBe('1')
-    expect(await box.root.git(['rev-list', '--count', 'HEAD'], 'store')).toBe('1')
-  })
-
-  test('refuses a store whose remote cannot be fetched', async () => {
-    const { box, root } = await fixture()
-    await storeFixture(box, root)
-    await box.root.git(['remote', 'set-url', 'origin', '../missing.git'], 'store')
-    const result = await run(box, root, true)
-    expect(result.exitCode).not.toBe(0)
-    expect(result.output).toContain("the Cairn store's remote could not be fetched")
-    expect(await box.project.git(['rev-list', '--count', 'HEAD'])).toBe('1')
-  })
-
-  test('takes a store with no upstream as level', async () => {
-    const { box, root } = await fixture()
-    await storeFixture(box, root)
-    await box.root.git(['branch', '--unset-upstream'], 'store')
-    const result = await run(box, root, true)
-    expect(result.exitCode).toBe(0)
-    expect(await box.root.git(['rev-list', '--count', 'HEAD'], 'store')).toBe('2')
-  })
-
-  test('reports exactly what to do when the store commit fails after the repository commit', async () => {
-    const { box, root } = await fixture()
-    await storeFixture(box, root)
-    const hook = `${box.root.path}/store/.git/hooks/pre-commit`
-    await writeFile(hook, '#!/bin/sh\necho refused by hook >&2\nexit 1\n')
-    await chmod(hook, 0o755)
-    const result = await run(box, root, true)
-    expect(result.exitCode).not.toBe(0)
-    expect(result.output).toMatch(/the repository commit [0-9a-f]+ landed in /)
-    expect(result.output).toContain("the Cairn store's commit failed")
-    expect(result.output).toContain('the store is unchanged; undo the repository commit with git -C')
-    expect(result.output).toMatch(/revert --no-edit [0-9a-f]+/)
-    expect(await box.project.git(['rev-list', '--count', 'HEAD'])).toBe('2')
-    expect(await box.root.git(['rev-list', '--count', 'HEAD'], 'store')).toBe('1')
-    expect(await box.root.git(['status', '--porcelain'], 'store')).toBe('')
-    expect(await readFile(`${box.root.path}/store/STORE.md`, 'utf8')).toContain('example/names:docs/Plan.md')
-  })
-
-  test('commits nothing in a store that holds no reference', async () => {
+  test('lists nothing from a store that holds no reference, and reads past a file missing from it', async () => {
     const { box, root } = await fixture()
     await storeFixture(box, root, { 'README.md': '# Store\n', 'gone.md': 'x\n' })
     await rm(`${box.root.path}/store/gone.md`)
     const result = await run(box, root, true)
     expect(result.exitCode).toBe(0)
-    expect(result.stdout).toContain('no store references to rewrite: the store has no commit')
+    expect(result.stdout).toContain('OUTSIDE=0 ')
     expect(await box.root.git(['rev-list', '--count', 'HEAD'], 'store')).toBe('1')
     expect(await box.project.git(['rev-list', '--count', 'HEAD'])).toBe('2')
   })
@@ -791,7 +916,7 @@ describe('[ki repo rename-files] with a Cairn store', () => {
     expect(result.stdout).not.toContain('repository commit')
   })
 
-  test('reads relative links but no named paths where the repository declares no identity', async () => {
+  test('lists relative links but no named paths where the repository declares no identity', async () => {
     const box = await sandbox()
     box.setRunner(runCommand)
     await box.project.write('.ki.toml', '[repo]\nbackpacks = ["knowledgeislands/ki-agent-backpack"]\n')
@@ -802,27 +927,25 @@ describe('[ki repo rename-files] with a Cairn store', () => {
     await box.project.git(['add', '--all'])
     await box.project.git(['commit', '-q', '-m', 'x'])
     const root = await realpath(box.project.path)
-    await storeFixture(box, root, {
-      'a.md': `[one](${relative(`${await realpath(box.root.path)}/store`, root)}/One%20File.md)\nexample/names:One File.md\nhttps://github.com/example/names/blob/main/One%20File.md\n`
-    })
+    const text = `[one](${relative(`${await realpath(box.root.path)}/store`, root)}/One%20File.md)\nexample/names:One File.md\nhttps://github.com/example/names/blob/main/One%20File.md\n`
+    const store = await storeFixture(box, root, { 'a.md': text })
     const result = await run(box, root, true)
     expect(result.exitCode).toBe(0)
-    expect(await box.root.read('store/a.md')).toContain(
-      '/one-file.md)\nexample/names:One File.md\nhttps://github.com/example/names/blob/main/One%20File.md'
+    expect(result.stdout).toMatch(
+      new RegExp(`${store}/a\\.md:1 \\[relative\\] \\S+/One%20File\\.md -> \\S+/one-file\\.md`)
     )
-    expect(await box.root.git(['log', '-1', '--format=%s'], 'store')).toContain('in ' + root.split('/').pop())
+    expect(result.stdout).toContain('OUTSIDE=1 ')
+    expect(await box.root.read('store/a.md')).toBe(text)
   })
 
   test('renames the repository alone, and says so, where no store can be found', async () => {
     const { box, root } = await fixture()
     const dry = await run(box, root)
     expect(dry.stdout).toContain('no Cairn store: no Cairn store found')
-    expect(dry.stdout).toContain('only the repository is renamed')
+    expect(dry.stdout).toContain('its references are not listed')
     const result = await run(box, root, true)
     expect(result.exitCode).toBe(0)
-    expect(result.stdout).toContain('only the repository is renamed')
     expect(result.stdout).toMatch(/repository commit [0-9a-f]+ in /)
-    expect(result.stdout).not.toContain('store commit')
     expect(await box.project.git(['rev-list', '--count', 'HEAD'])).toBe('2')
   })
 

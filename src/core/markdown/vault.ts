@@ -33,7 +33,12 @@ export const indexVault = async (root: string): Promise<Vault> => {
     }
   }
   await walk('')
-  files.sort()
+  return vaultOf(root, files)
+}
+
+/** A vault holding the given paths, as a planned rename would leave the files under a root. */
+export const vaultOf = (root: string, paths: readonly string[]): Vault => {
+  const files = [...paths].sort()
   return { root, files: new Set(files), entries: files.map((path) => ({ path, folded: fold(path) })) }
 }
 

@@ -4,7 +4,6 @@ import { declaredRepositoryIdentity, readRepositoryDeclaration } from '../../cor
 import { KiError } from '../../core/errors.ts'
 import {
   applyFileRenames,
-  contractPath,
   type FileRenamePlan,
   planFileRenames,
   resolveRepositoryTargets
@@ -20,38 +19,17 @@ const section = (label: string, labels: readonly string[]): readonly TreeEntry[]
 const candidateList = (candidates: readonly string[]): string =>
   `${candidates.slice(0, 3).join(', ')}${candidates.length > 3 ? ', ...' : ''}`
 
-const storeNotes = (plan: FileRenamePlan, apply: boolean): readonly string[] => {
-  const { store } = plan
-  if (store.kind === 'none') return [`no Cairn store: ${store.reason}; only the repository is renamed`]
-  const notes = [`Cairn store: ${store.root}`]
-  if (store.dirty.length && !apply)
-    notes.push(
-      `the store has uncommitted changes in ${store.dirty.length} files this run would rewrite; --apply would refuse`
-    )
-  if (!apply) notes.push('--apply also fetches the store and refuses if it is behind its remote')
-  return notes
-}
+const storeNote = (plan: FileRenamePlan): string =>
+  plan.store.kind === 'none'
+    ? `no Cairn store: ${plan.store.reason}; its references are not listed`
+    : `Cairn store: ${plan.store.root} (read only: its references are listed, never edited)`
 
-const applied = (plan: FileRenamePlan): readonly string[] => {
-  if (plan.commit === undefined) return []
-  const { store } = plan
-  const storeLines =
-    store.kind !== 'found'
-      ? []
-      : plan.storeCommit === undefined
-        ? ['no store references to rewrite: the store has no commit']
-        : [`store commit ${plan.storeCommit} in ${store.root}`]
-  return [
-    `repository commit ${plan.commit} in ${plan.root}`,
-    ...storeLines,
-    'nothing is pushed: the lead pushes the repository and the store'
-  ]
-}
+const ambiguity = (link: FileRenamePlan['ambiguous'][number]): string =>
+  link.to === undefined
+    ? `${link.file}:${link.line} [[${link.from}]] names more than one file (${candidateList(link.candidates)}); left for a person to choose`
+    : `${link.file}:${link.line} [[${link.from}]] -> [[${link.to}]], written with its folder (${candidateList(link.candidates)})`
 
 const renderPlan = (plan: FileRenamePlan, apply: boolean): string => {
-  const references = plan.store.kind === 'found' ? plan.store.rewrites : []
-  const line = (rewrite: (typeof references)[number]): string =>
-    `${rewrite.file}:${rewrite.line} [${rewrite.form}] ${rewrite.from} -> ${rewrite.to}`
   const entries: TreeEntry[] = [
     ...section(
       apply ? 'renamed' : 'would rename',
@@ -65,13 +43,12 @@ const renderPlan = (plan: FileRenamePlan, apply: boolean): string => {
         (rewrite) => `${rewrite.file}:${rewrite.line} [${rewrite.form}] ${rewrite.from} -> ${rewrite.to}`
       )
     ),
+    ...section('ambiguous wiki-links', plan.ambiguous.map(ambiguity)),
     ...section(
-      apply ? 'store references rewritten' : 'would rewrite store references',
-      references.filter((rewrite) => !contractPath(rewrite.file)).map(line)
-    ),
-    ...section(
-      apply ? 'STORE.md and roster paths rewritten' : 'would rewrite STORE.md and roster paths',
-      references.filter((rewrite) => contractPath(rewrite.file)).map(line)
+      'outside references (outside the repository; listed, never edited)',
+      plan.outside.map(
+        (reference) => `${reference.file}:${reference.line} [${reference.form}] ${reference.from} -> ${reference.to}`
+      )
     ),
     ...section(
       'references in files other than Markdown (listed, never rewritten)',
@@ -95,8 +72,8 @@ const renderPlan = (plan: FileRenamePlan, apply: boolean): string => {
     ...section('refused', plan.refusals)
   ]
   const notes = [
-    ...storeNotes(plan, apply),
-    ...applied(plan),
+    storeNote(plan),
+    ...(plan.commit === undefined ? [] : [`repository commit ${plan.commit} in ${plan.root}`, 'nothing is pushed']),
     ...(plan.skippedSources ? [`${plan.skippedSources} tracked files under sources-* never touched`] : []),
     ...(!apply && plan.dirty.length ? [`working tree is dirty (${plan.dirty.length} paths); --apply would refuse`] : [])
   ]
@@ -106,7 +83,7 @@ const renderPlan = (plan: FileRenamePlan, apply: boolean): string => {
       { label: plan.root, children: entries.length ? entries : [{ label: 'nothing to rename' }] },
       ...notes.map((label) => ({ label })),
       {
-        label: `summary: RENAMES=${plan.renames.length} LINKS=${plan.rewrites.length} STORE-LINKS=${references.length} NON-MARKDOWN=${plan.nonMarkdown.length} CODE=${plan.codeMentions.length} REFUSED=${plan.refusals.length} OUT-OF-REPOSITORY=${plan.outOfRepository.length}`
+        label: `summary: RENAMES=${plan.renames.length} LINKS=${plan.rewrites.length} AMBIGUOUS=${plan.ambiguous.length} OUTSIDE=${plan.outside.length} NON-MARKDOWN=${plan.nonMarkdown.length} CODE=${plan.codeMentions.length} REFUSED=${plan.refusals.length} OUT-OF-REPOSITORY=${plan.outOfRepository.length}`
       }
     ]
   }).join('\n')}\n`

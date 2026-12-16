@@ -1,10 +1,10 @@
-import { readdir, readFile, realpath, writeFile } from 'node:fs/promises'
-import { join, posix } from 'node:path'
+import { lstat, readdir, readFile, realpath, writeFile } from 'node:fs/promises'
+import { join, posix, relative, sep } from 'node:path'
 import { KiError } from '../errors.ts'
 import { digestName, exemptName, kebabName } from '../filesystem/names.ts'
 import { resolveLink } from '../markdown/links.ts'
 import { scanMarkdown } from '../markdown/scan.ts'
-import { indexVault, type Vault } from '../markdown/vault.ts'
+import { indexVault } from '../markdown/vault.ts'
 import { type CodeMention, codeMentions, processNoteRewrite } from './rename-mentions.ts'
 import {
   bodyCandidates,
@@ -13,10 +13,12 @@ import {
   frontMatterCandidates,
   git,
   MARKDOWN,
+  type OutsideReference,
+  outsideReference,
   type PlannedRewrite,
   type RenameFilesContext,
-  rewriteFor,
-  SOURCES
+  SOURCES,
+  withName
 } from './rename-scan.ts'
 import {
   inDigests,
@@ -27,23 +29,23 @@ import {
   skipRules
 } from './rename-skips.ts'
 import {
-  checkStoreReady,
-  commitStore,
   listNonMarkdownReferences,
   type NonMarkdownReference,
   planStoreReferences,
-  type StoreState,
-  storeTexts
+  type StoreState
 } from './rename-store.ts'
+import { type AmbiguousLink, planWiki, vaultAfter } from './rename-wiki.ts'
 
 export type { CodeMention } from './rename-mentions.ts'
+export type { OutsideReference } from './rename-scan.ts'
 export type { NonMarkdownReference, StoreState } from './rename-store.ts'
-export { contractPath } from './rename-store.ts'
+export type { AmbiguousLink } from './rename-wiki.ts'
 
 /**
  * File name migration (ki.apex change 70, step 3): one repository's tracked files whose names are not lowercase
  * kebab-case are planned for renaming, with the links to them, and applied in one commit. Folders keep their names,
- * so a rename only ever changes the last segment of a path.
+ * so a rename only ever changes the last segment of a path. The command writes only inside the repository's root: a
+ * reference held outside it, in the Cairn store or in a file a tracked symbolic link reaches, is listed, never edited.
  */
 
 export type { PlannedRewrite, RenameFilesContext } from './rename-scan.ts'
@@ -74,15 +76,18 @@ export interface FileRenamePlan {
   readonly skippedSources: number
   /** Paths git reports as changed or untracked; apply refuses while any stands. */
   readonly dirty: readonly string[]
-  /** The Cairn store's references to the renamed files, or why there is none. */
+  /** The Cairn store, or why there is none. */
   readonly store: StoreState
+  /** References to the renamed files held outside the repository's root; listed, never edited. */
+  readonly outside: readonly OutsideReference[]
+  /** Wiki-links naming more than one file once the renames land: written with their folder path, or left. */
+  readonly ambiguous: readonly AmbiguousLink[]
   /** Names of renamed files found in tracked files other than Markdown; listed, never rewritten. */
   readonly nonMarkdown: readonly NonMarkdownReference[]
   /** Names of renamed files found in Markdown code that is not an exact path in a one-line span; listed, never rewritten. */
   readonly codeMentions: readonly CodeMention[]
-  /** Set by apply: the repository's commit, and the store's where it had references to rewrite. */
+  /** Set by apply: the repository's commit. */
   readonly commit?: string
-  readonly storeCommit?: string
 }
 
 export interface RenameOptions {
@@ -147,30 +152,49 @@ const planRenames = async (
   return { renames, refusals, skipped }
 }
 
+/**
+ * Where a tracked file's text lives: in the repository as tracked, through a symbolic link to a file the repository
+ * reads in its own right (or to none), or outside the repository's root at the path given.
+ */
+const placeOf = async (root: string, file: string): Promise<'inside' | 'linked' | { readonly outside: string }> => {
+  const path = join(root, file)
+  // A file missing from the working tree reads as no text, as the caller finds.
+  if ((await lstat(path).catch(() => undefined))?.isSymbolicLink() !== true) return 'inside'
+  const target = await realpath(path).catch(() => undefined)
+  if (target === undefined || !escapesRoot(relative(root, target).split(sep).join('/'))) return 'linked'
+  return { outside: target }
+}
+
+interface LinkPlan {
+  rewrites: PlannedRewrite[]
+  outOfRepository: OutOfRepositoryReference[]
+  codeMentions: CodeMention[]
+  outside: OutsideReference[]
+  ambiguous: AmbiguousLink[]
+}
+
 const planLinks = async (
   root: string,
   repository: string | undefined,
   tracked: readonly string[],
   renames: readonly PlannedRename[],
   rules: SkipRules
-): Promise<{
-  rewrites: PlannedRewrite[]
-  outOfRepository: OutOfRepositoryReference[]
-  codeMentions: CodeMention[]
-}> => {
+): Promise<LinkPlan> => {
   const byPath = new Map(renames.map((rename) => [rename.from, rename.to]))
-  const rewrites: PlannedRewrite[] = []
-  const outOfRepository: OutOfRepositoryReference[] = []
-  const listed: CodeMention[] = []
-  if (renames.length === 0) return { rewrites, outOfRepository, codeMentions: listed }
-  const vault: Vault = await indexVault(root)
+  const plan: LinkPlan = { rewrites: [], outOfRepository: [], codeMentions: [], outside: [], ambiguous: [] }
+  if (renames.length === 0) return plan
+  const vault = await indexVault(root)
+  const after = vaultAfter(vault, byPath)
   // Received material keeps its bytes as it arrived, links and all.
   const readable = (path: string): boolean => MARKDOWN.test(path) && !inSources(path) && !receivedMaterial(path, rules)
   for (const file of tracked.filter(readable).sort()) {
+    const place = await placeOf(root, file)
+    if (place === 'linked') continue
     const text = await readFile(join(root, file), 'utf8').catch(() => undefined)
     if (text === undefined) continue
     const scan = scanMarkdown(text)
-    const first = rewrites.length
+    const rewrites: PlannedRewrite[] = []
+    const ambiguous: AmbiguousLink[] = []
     const candidates = [...frontMatterCandidates(text, scan), ...bodyCandidates(text, scan)].sort(
       (left, right) => left.start - right.start
     )
@@ -183,22 +207,24 @@ const planLinks = async (
           : { form: candidate.form, source: file, target },
         vault
       )
-      const written = decoded(target)
-      if (result.kind === 'missing' && candidate.form !== 'wiki' && candidate.form !== 'blob') {
-        const beside = posix.normalize(posix.join(posix.dirname(file), written))
-        if (escapesRoot(beside))
-          outOfRepository.push({ file, line: scan.lineAt(candidate.start), target: candidate.text })
-        continue
-      }
-      if (result.kind !== 'resolved') continue
-      const to = byPath.get(result.path)
-      if (to === undefined) continue
+      const line = scan.lineAt(candidate.start)
       const covered = text.slice(candidate.start, candidate.end)
-      const replacement = rewriteFor(candidate, posix.basename(to), covered.slice(candidate.text.length))
-      if (replacement === covered) continue
+      let replacement: string | undefined
+      if (candidate.form === 'wiki') {
+        const wiki = planWiki({ candidate, result, file, line, covered, byPath, after })
+        if (wiki.ambiguous !== undefined) ambiguous.push(wiki.ambiguous)
+        replacement = wiki.replacement
+      } else if (result.kind === 'missing' && candidate.form !== 'blob') {
+        const beside = posix.normalize(posix.join(posix.dirname(file), decoded(target)))
+        if (escapesRoot(beside)) plan.outOfRepository.push({ file, line, target })
+      } else if (result.kind === 'resolved') {
+        const to = byPath.get(result.path)
+        if (to !== undefined) replacement = withName(target, posix.basename(to))
+      }
+      if (replacement === undefined || replacement === covered) continue
       rewrites.push({
         file,
-        line: scan.lineAt(candidate.start),
+        line,
         form: candidate.form,
         from: covered,
         to: replacement,
@@ -208,15 +234,14 @@ const planLinks = async (
     }
     const inCode = codeMentions(text, file, scan, renames)
     // The file's rewrites in the order a reader meets them, its links and its code together.
-    rewrites.push(
-      ...rewrites
-        .splice(first)
-        .concat(inCode.rewrites)
-        .sort((left, right) => left.start - right.start)
-    )
-    listed.push(...inCode.listed)
+    const ordered = rewrites.concat(inCode.rewrites).sort((left, right) => left.start - right.start)
+    plan.codeMentions.push(...inCode.listed)
+    if (place === 'inside') {
+      plan.rewrites.push(...ordered)
+      plan.ambiguous.push(...ambiguous)
+    } else plan.outside.push(...ordered.map((rewrite) => outsideReference(rewrite, place.outside)))
   }
-  return { rewrites, outOfRepository, codeMentions: listed }
+  return plan
 }
 
 /** The repository's root must not sit under an OneDrive `sources-*` folder. */
@@ -241,6 +266,7 @@ export const planFileRenames = async (
   const rules = await skipRules(physical, declaration, tracked)
   const { renames, refusals, skipped } = await planRenames(physical, tracked, rules, options.skip)
   const links = await planLinks(physical, repository, tracked, renames, rules)
+  // The declaration is a regular file, as resolving the repository requires, so the setting is rewritten in place.
   const setting = await processNoteRewrite(physical, declaration, renames)
   const rewrites = setting === undefined ? links.rewrites : [setting, ...links.rewrites]
   const status = await git(context, physical, ['status', '--porcelain=v1', '-z', '--untracked-files=all'])
@@ -248,18 +274,23 @@ export const planFileRenames = async (
     .split('\0')
     .filter(Boolean)
     .map((entry) => entry.slice(3))
-  const store = await planStoreReferences(context, physical, repository, renames)
+  const { store, references } = await planStoreReferences(context, physical, repository, renames)
   // A setting rewritten with the rename is no longer only listed.
+  // Received material is neither renamed nor rewritten, so a name in it is not listed either.
   const nonMarkdown = (await listNonMarkdownReferences(context, physical, renames)).filter(
-    (reference) => !(reference.file === setting?.file && reference.line === setting.line)
+    (reference) =>
+      !receivedMaterial(reference.file, rules) && !(reference.file === setting?.file && reference.line === setting.line)
   )
+  const outside = [...links.outside, ...references]
   return {
     root: physical,
     renames,
     rewrites,
     outOfRepository: links.outOfRepository,
     codeMentions: links.codeMentions,
+    ambiguous: links.ambiguous,
     store,
+    outside,
     nonMarkdown,
     refusals,
     skipped,
@@ -275,21 +306,10 @@ const subjectOf = (plan: FileRenamePlan): string =>
 export const renameCommitMessage = (plan: FileRenamePlan): string =>
   `${subjectOf(plan)}\n\nLinks rewritten: ${plan.rewrites.length}.\nStandard: repository 4.1.4, File names.`
 
-/** The store's commit message: counts only, as the paths are in the commit itself. */
-export const storeCommitMessage = (
-  plan: FileRenamePlan,
-  repository: string | undefined,
-  references: number,
-  commit: string
-): string => {
-  const name = repository?.replace(/^https:\/\/github\.com\//, '') ?? posix.basename(plan.root)
-  return `docs(files): rewrite references to ${plan.renames.length} renamed file${plan.renames.length === 1 ? '' : 's'} in ${name}\n\nReferences rewritten: ${references}.\nRepository commit: ${commit}, by ki repo rename-files.`
-}
-
 /**
  * Applies a plan: `git mv` for each rename (a case-only one through a temporary name), the link rewrites, then one
- * commit by literal paths. Refuses on a refusal, a dirty tree or an empty plan; the plan is read again first so a
- * stale one never lands.
+ * commit by literal paths, all inside the repository's root. Refuses on a refusal, a dirty tree or an empty plan; the
+ * plan is read again first so a stale one never lands. Nothing outside the root is written or committed.
  */
 export const applyFileRenames = async (
   context: RenameFilesContext,
@@ -307,10 +327,6 @@ export const applyFileRenames = async (
   if (plan.refusals.length > 0)
     throw new KiError(`refusing to rename: ${plan.refusals.join('; ')}`, 1, 'nothing was changed')
   if (plan.renames.length === 0) return plan
-  // The store is checked, and its texts read, before anything moves, so a refusal leaves both repositories as found.
-  const store = plan.store.kind === 'found' && plan.store.rewrites.length > 0 ? plan.store : undefined
-  if (plan.store.kind === 'found') await checkStoreReady(context, plan.store)
-  const storeEdits = store === undefined ? undefined : await storeTexts(store)
   const renamed = new Map(plan.renames.map((rename) => [rename.from, rename.to]))
   // Rewrites are computed against the old tree, so read each file's text before anything moves.
   const edits = new Map<string, PlannedRewrite[]>()
@@ -348,20 +364,5 @@ export const applyFileRenames = async (
     throw new KiError(`the index holds paths outside the rename (${stray.join(', ')}); nothing was committed`, 1)
   await git(context, plan.root, ['commit', '-q', '-m', renameCommitMessage(plan)])
   const commit = (await git(context, plan.root, ['rev-parse', '--short', 'HEAD'])).trim()
-  if (store === undefined || storeEdits === undefined) return { ...plan, commit }
-  try {
-    const storeCommit = await commitStore(
-      context,
-      store,
-      storeEdits,
-      storeCommitMessage(plan, repository, store.rewrites.length, commit)
-    )
-    return { ...plan, commit, storeCommit }
-  } catch (error) {
-    throw new KiError(
-      `the repository commit ${commit} landed in ${plan.root}, but the Cairn store's commit failed: ${(error as Error).message}`,
-      1,
-      `the store is unchanged; undo the repository commit with git -C ${plan.root} revert --no-edit ${commit}, then run again once the store commits`
-    )
-  }
+  return { ...plan, commit }
 }

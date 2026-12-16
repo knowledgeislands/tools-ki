@@ -1,4 +1,4 @@
-import { readFile, realpath, writeFile } from 'node:fs/promises'
+import { readFile, realpath } from 'node:fs/promises'
 import { join, posix, relative, resolve, sep } from 'node:path'
 import { KiError } from '../errors.ts'
 import { scanMarkdown } from '../markdown/scan.ts'
@@ -10,6 +10,8 @@ import {
   frontMatterCandidates,
   git,
   MARKDOWN,
+  type OutsideReference,
+  outsideReference,
   type PlannedRewrite,
   type RenameFilesContext,
   SOURCES,
@@ -18,9 +20,9 @@ import {
 
 /**
  * The Cairn store's references to the files a rename moves, and a repository's references in files other than
- * Markdown (KI-TOOL-KI-CLI-226, ki.apex change 70, step 3a). The store is a second Git repository: its references are
- * rewritten and committed there by literal paths, as their own commit beside the repository's. A reference in a file
- * other than Markdown is only listed, never rewritten.
+ * Markdown (KI-TOOL-KI-CLI-226, ki.apex change 70, step 3a). The command writes only inside its own repository, so the
+ * store's references are listed as outside references for the store's owner to update, as a reference in a file other
+ * than Markdown is listed; neither is ever rewritten.
  */
 
 export interface PlannedRenameTarget {
@@ -28,19 +30,12 @@ export interface PlannedRenameTarget {
   readonly to: string
 }
 
-/** Where `STORE.md` and the roster name a file, which the store's contract keeps apart from its work and records. */
-export const contractPath = (file: string): boolean => file === 'STORE.md' || file.startsWith('roster/')
-
 export type StoreState =
   | { readonly kind: 'none'; readonly reason: string }
   | {
       readonly kind: 'found'
       /** The store's working tree, resolved. */
       readonly root: string
-      /** Each reference, by the store file holding it. */
-      readonly rewrites: readonly PlannedRewrite[]
-      /** Files this run would rewrite that the store holds uncommitted changes in. */
-      readonly dirty: readonly string[]
     }
 
 export interface NonMarkdownReference {
@@ -153,120 +148,45 @@ const referencesIn = (
   return rewrites
 }
 
-const dirtyIn = async (context: RenameFilesContext, root: string): Promise<string[]> =>
-  (await git(context, root, ['status', '--porcelain=v1', '-z', '--no-renames', '--untracked-files=no']))
-    .split('\0')
-    .filter(Boolean)
-    .map((entry) => entry.slice(3))
-
 const none = (reason: string): StoreState => ({ kind: 'none', reason })
 
 /**
  * Finds the references to renamed files in the Cairn store's tracked Markdown: `owner/name:path` entries in
  * `ki-inputs` and `ki-outputs`, the same form in running text (`STORE.md`, the roster), `main` blob links to the
- * repository, and relative links that reach its checkout. A link pinned to a commit stays valid and is left alone.
- * Where the store cannot be used, the state says why and the repository is renamed alone.
+ * repository, and relative links that reach its checkout. The store is outside the repository, so each is listed as
+ * an outside reference, by the store file's absolute path, and never edited. A link pinned to a commit stays valid and
+ * is not listed. Where the store cannot be read, the state says why.
  */
 export const planStoreReferences = async (
   context: RenameFilesContext,
   repositoryRoot: string,
   repository: string | undefined,
   renames: readonly PlannedRenameTarget[]
-): Promise<StoreState> => {
+): Promise<{ readonly store: StoreState; readonly references: readonly OutsideReference[] }> => {
   if (context.store === undefined)
-    return none('no Cairn store found (MCP_CAIRN_STORE, or [store] path in cairn/config.toml)')
+    return {
+      store: none('no Cairn store found (MCP_CAIRN_STORE, or [store] path in cairn/config.toml)'),
+      references: []
+    }
   const root = await realpath(context.store).catch(() => undefined)
-  if (root === undefined) return none(`${context.store} does not exist`)
-  if (root === repositoryRoot) return none('the Cairn store is the repository itself')
+  if (root === undefined) return { store: none(`${context.store} does not exist`), references: [] }
+  if (root === repositoryRoot) return { store: none('the Cairn store is the repository itself'), references: [] }
   const top = await git(context, root, ['rev-parse', '--show-toplevel']).catch(() => undefined)
-  if (top === undefined || (await realpath(top.trim())) !== root) return none(`${root} is not a Git working tree`)
+  if (top === undefined || (await realpath(top.trim())) !== root)
+    return { store: none(`${root} is not a Git working tree`), references: [] }
   const byPath = new Map(renames.map((rename) => [rename.from, rename.to]))
-  const rewrites: PlannedRewrite[] = []
+  const references: OutsideReference[] = []
   if (renames.length > 0) {
     const tracked = (await git(context, root, ['ls-files', '-z'])).split('\0').filter(Boolean)
     const slug = slugOf(repository)
     for (const file of tracked.filter((path) => MARKDOWN.test(path)).sort()) {
       const text = await readFile(join(root, file), 'utf8').catch(() => undefined)
       if (text === undefined) continue
-      rewrites.push(...referencesIn(text, file, { storeRoot: root, repositoryRoot, slug }, byPath))
+      for (const reference of referencesIn(text, file, { storeRoot: root, repositoryRoot, slug }, byPath))
+        references.push(outsideReference(reference, join(root, file)))
     }
   }
-  const touched = new Set(rewrites.map((rewrite) => rewrite.file))
-  const dirty = (await dirtyIn(context, root)).filter((path) => touched.has(path))
-  return { kind: 'found', root, rewrites, dirty }
-}
-
-/**
- * Refuses, before anything changes, a store this run cannot commit to cleanly: uncommitted changes in a file it would
- * rewrite, or a checkout behind its remote. The remote is fetched first; a store with no upstream cannot be behind.
- */
-export const checkStoreReady = async (
-  context: RenameFilesContext,
-  store: Extract<StoreState, { kind: 'found' }>
-): Promise<void> => {
-  if (store.dirty.length > 0)
-    throw new KiError(
-      `the Cairn store has uncommitted changes in files this run would rewrite (${store.dirty.slice(0, 5).join(', ')}${store.dirty.length > 5 ? ', ...' : ''})`,
-      1,
-      `commit or discard them in ${store.root}, then run again; nothing was changed`
-    )
-  const upstream = await git(context, store.root, ['rev-parse', '--abbrev-ref', '--symbolic-full-name', '@{upstream}'])
-    .then((name) => name.trim())
-    .catch(() => undefined)
-  if (upstream === undefined) return
-  await git(context, store.root, ['fetch', '-q']).catch((error: Error) => {
-    throw new KiError(
-      `the Cairn store's remote could not be fetched, so it cannot be shown level: ${error.message}`,
-      1,
-      'nothing was changed'
-    )
-  })
-  const behind = Number((await git(context, store.root, ['rev-list', '--count', `HEAD..${upstream}`])).trim())
-  if (behind > 0)
-    throw new KiError(
-      `the Cairn store is ${behind} commit${behind === 1 ? '' : 's'} behind ${upstream}`,
-      1,
-      `pull it in ${store.root}, then run again; nothing was changed`
-    )
-}
-
-/** The text of each store file with its references rewritten, read now and checked against the plan. */
-export const storeTexts = async (
-  store: Extract<StoreState, { kind: 'found' }>
-): Promise<{ original: Map<string, string>; rewritten: Map<string, string> }> => {
-  const original = new Map<string, string>()
-  const rewritten = new Map<string, string>()
-  const edits = new Map<string, PlannedRewrite[]>()
-  for (const rewrite of store.rewrites) edits.set(rewrite.file, [...(edits.get(rewrite.file) ?? []), rewrite])
-  for (const [file, list] of edits) {
-    let text = await readFile(join(store.root, file), 'utf8')
-    original.set(file, text)
-    for (const edit of [...list].sort((left, right) => right.start - left.start)) {
-      /* v8 ignore next 2 -- the plan is read again moments before, so only a racing session reaches this */
-      if (text.slice(edit.start, edit.end) !== edit.from)
-        throw new KiError(`${file} changed while the run was planned; nothing was changed`, 1)
-      text = `${text.slice(0, edit.start)}${edit.to}${text.slice(edit.end)}`
-    }
-    rewritten.set(file, text)
-  }
-  return { original, rewritten }
-}
-
-/** Writes the rewritten store files and commits them there by literal paths; the originals come back on failure. */
-export const commitStore = async (
-  context: RenameFilesContext,
-  store: Extract<StoreState, { kind: 'found' }>,
-  texts: { original: ReadonlyMap<string, string>; rewritten: ReadonlyMap<string, string> },
-  message: string
-): Promise<string> => {
-  try {
-    for (const [file, text] of texts.rewritten) await writeFile(join(store.root, file), text)
-    await git(context, store.root, ['commit', '-q', '-m', message, '--', ...texts.rewritten.keys()])
-  } catch (error) {
-    for (const [file, text] of texts.original) await writeFile(join(store.root, file), text)
-    throw error
-  }
-  return (await git(context, store.root, ['rev-parse', '--short', 'HEAD'])).trim()
+  return { store: { kind: 'found', root }, references }
 }
 
 const NEEDLES = 400

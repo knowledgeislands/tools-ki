@@ -868,8 +868,11 @@ change 70). The default is a dry run that lists each rename, each link it
 would rewrite (relative links, wiki-links, \fBki-inputs\fR and \fBki-outputs\fR
 paths and \fBmain\fR blob links within the repository) and each reference
 outside the repository, which is left alone. It renames only names
-\fBki-repo\fR's FOLDER-2 warns on, a dot inside a title taken as part of the
-stem, and never received material: anything in \fB+/\fR or \fB-/\fR at any
+\fBki-repo\fR's FOLDER-2 warns on, and never one FOLDER-2 already accepts. A
+name keeps its last extension, with the one before it where the two make a
+known compound such as \fB.change.md\fR, \fB.drawio.png\fR or \fB.tar.gz\fR,
+and every other dot becomes a hyphen, so \fBQuote Acme.co.uk.md\fR becomes
+\fBquote-acme-co-uk.md\fR. It never renames received material: anything in \fB+/\fR or \fB-/\fR at any
 depth, in a \fBreceived/\fR, \fBinbound/\fR, \fBattachments/\fR or
 \fBmedia/\fR folder, or beside a chat export's \fB_chat.txt\fR, whose links it
 does not rewrite either. \fB--skip\fR \fIpath\fR, repeatable, leaves out the
@@ -889,7 +892,13 @@ Homebrew tap's root
 that \fB.ki.toml\fR declares as \fB[skills.ki-repo-kb] process_note\fR is
 rewritten there too. Wiki-links in front matter values are rewritten as in the
 body, and an alias added in a table row is written \fB\e|\fR so the row keeps
-its cells. A path in a one-line Markdown code span naming a renamed
+its cells; an escaped alias pipe (\fB[[note\e|alias]]\fR) stays escaped. A
+bare wiki-link whose name would match more than one file once the renames land,
+two files ending with the same kebab-case name, is written with its folder
+path, and one that already matches more than one file is written so where the
+name as written picks out one of them; each is listed under ambiguous
+wiki-links, and one no single file can be told apart for is left for a person
+to choose. A path in a one-line Markdown code span naming a renamed
 file exactly, from the repository root or from the file, is rewritten; any
 other mention of a renamed name in Markdown code, a bare name or one in a
 fenced block, is listed and never rewritten. With \fB--apply\fR it
@@ -898,23 +907,17 @@ rewrites the links, the setting and the code paths and lands one commit. It
 refuses a rename whose target
 exists, a dirty tree, and a repository under an OneDrive \fBsources-*\fR folder,
 and never touches files there.
-The Cairn store, found as \fBki work banner\fR finds it
-(\fBMCP_CAIRN_STORE\fR, then \fB[store] path\fR in the rig's
-\fBcairn/config.toml\fR), is read too. The dry run lists each reference in its
-tracked Markdown to a renamed file (\fBowner/name:path\fR entries in
-\fBki-inputs\fR and \fBki-outputs\fR and in running text, \fBmain\fR blob
-links and relative links that reach the checkout), with the paths in
-\fBSTORE.md\fR and the roster apart, and lists the names of renamed files found
-in the repository's tracked files other than Markdown, which are never
-rewritten. A link pinned to a commit stays as it is. With \fB--apply\fR it
-fetches the store and refuses, before changing either repository, if the store
-holds uncommitted changes in a file it would rewrite or is behind its remote;
-it then rewrites the store's references and commits them in the store by
-literal paths, as their own commit beside the repository's. It pushes neither
-repository. If the store commit fails after the repository commit, the store is
-left as it was and the error gives the \fBgit revert\fR that undoes the
-repository commit. Where no store can be found the repository is renamed alone,
-and the output says so.
+It writes and commits only inside the repository's root. A reference held
+outside it is listed as an outside reference, by the absolute path of the file
+holding it and the old and new text, and never edited or committed: a file a
+tracked symbolic link reaches outside the root, and the Cairn store, found as
+\fBki work banner\fR finds it (\fBMCP_CAIRN_STORE\fR, then \fB[store] path\fR
+in the rig's \fBcairn/config.toml\fR), whose tracked Markdown is read for
+\fBowner/name:path\fR entries in \fBki-inputs\fR, \fBki-outputs\fR and
+running text, \fBmain\fR blob links and relative links that reach the
+checkout. A link pinned to a commit stays as it is and is not listed. The names
+of renamed files found in the repository's tracked files other than Markdown
+are listed and never rewritten. It pushes nothing.
 .TP
 .B ki repo [repo-options] conform [--skill <skill>] [--dry-run] [--progress <auto|always|never>] [--progress-style <single|multi>] [--reporter-levels <levels|all>]
 Stage the same capabilities' safe writes, then apply them and re-audit. All
