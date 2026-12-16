@@ -2,7 +2,7 @@
 
 This is the consolidated Pre-1.0 baseline for KI's current command surface and notable changes. It is updated as the tool evolves rather than divided into 0.x release entries. Tags, GitHub releases, and commit history identify exact 0.x snapshots.
 
-## Unreleased
+## 0.27.1 (16 December 2026)
 
 - Rename-files keeps Claude Design boards' `.dc.html` whole: `.dc.html` joins the compound extensions a name keeps, so `DsArcadia.dc.html` becomes `dsarcadia.dc.html` rather than `dsarcadia-dc.html`, the form FOLDER-2 already accepts.
 
