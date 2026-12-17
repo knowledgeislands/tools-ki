@@ -31,10 +31,6 @@ cairn.summit's Repository shapes (11) decided STORE-ROLES a (Kris, 2 December 20
 - **In:** accepting `store_roles = ["sources"]` in a project repository's `.ki.toml`, refusing any other role there, and running the source-mirror checks where `sources` is declared; tests and the manual.
 - **Out:** the skill side, `ki-repo` and `ki-repo-kb`, which is step 8 of Repository shapes (11), Loreward's.
 
-## Dependencies / blocks
-
-None. Related to KI-TOOL-KI-CLI-198.
-
 ## Review
 
 ### Delivered
@@ -71,5 +67,7 @@ Delivered the project sources role with tests and documentation; all gates pass.
 Accepted 3 December 2026 by Kris (TOOLS-ACCEPT-CLI a, REGROUP-BATCH, through Loreward) on the review packet above.
 
 ## Discussion
+
+**Related records.** Related to KI-TOOL-KI-CLI-198.
 
 Found by Ferris's (ki.tools) build of KI-TOOL-KI-CLI-198 on 2 December 2026. Adopted and pulled on Loreward's handoff of 2 December 2026, after step 8 landed.

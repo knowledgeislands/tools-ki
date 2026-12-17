@@ -33,43 +33,31 @@ The backpack retired three skill names at 93b0bfb1b: `ki-agentic-radar` and `ki-
 - **In:** the three names in `RETIRED_SKILLS`, with a test for each.
 - **Out:** renaming declarations in repositories, which `ki repo conform` and each repository's owner do.
 
-## Current state
+## Pull
 
-Captured as a draft on 26 November 2026 from the ki.tools reset map; not shaped or planned. At a678f82a `RETIRED_SKILLS` lists eight names, none of these three.
+### Approach
 
-## Steps
+Add the three newer retired skill names to `RETIRED_SKILLS` in `src/core/configuration/declaration.ts`, which lists eight names and none of these three, with a test for each. Renaming declarations in repositories stays with `ki repo conform` and each repository's owner.
 
-- [ ] Plan to Ready under `ki-work plan`.
+### Acceptance
 
-## Files touched
+`bun run test:coverage` at the 100% thresholds and the repository's full checks pass; a declaration naming each of the three retired skills is read without an unknown-skill failure.
 
-Expected: `src/core/configuration/declaration.ts`, its tests, the changelog and this record.
-
-## Verify
-
-`bun run test:coverage` at the 100% thresholds and the repository's full checks; a declaration naming each of the three retired skills is read without an unknown-skill failure.
-
-## Dependencies / blocks
+### Dependencies
 
 None. Lands only on Kris's yes, with a diff summary, under the switch.
 
-## Documentation impact
+### Open questions
 
-### Decision Records
+None blocks the first step.
 
-None.
+### Repositories
 
-### Specifications
+tools-ki.
 
-None.
+### Package
 
-### Guides
-
-None.
-
-### Roadmap
-
-This record only.
+`work/ki.tools`.
 
 ## Discussion
 

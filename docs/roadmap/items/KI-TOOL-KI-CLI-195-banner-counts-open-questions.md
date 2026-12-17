@@ -33,14 +33,12 @@ Found in ki.summit's Tools veneer layout (29), gap 1, with `ki-work` named as it
 - **In:** finding a change document's questions under its Open section whether or not it has a `<n>.1 Questions` subsection, in both question forms, headed and numbered; the open and parked counts the banner and `ki work status` show; tests for each shape.
 - **Out:** the change format itself, which `ki-authoring` owns; the Wayfinder's own count, which is ki.cairn's.
 
-## Dependencies / blocks
-
-None. Its home becomes the `ki-work` tool under ki.summit's [Tools veneer (12) at store `81a40096c`](https://github.com/krisb/ki-cairn-store/blob/81a40096c20b7c9823206f171ffc73d5395a67c1/work/ki/ki.summit/12-tools-veneer.change.md) and [Tools veneer layout (29) at store `81a40096c`](https://github.com/krisb/ki-cairn-store/blob/81a40096c20b7c9823206f171ffc73d5395a67c1/work/ki/ki.summit/29-tools-veneer-layout.change.md).
-
 ## Cancelled
 
 Cancelled 3 December 2026 as merged. Decided by Kris, 3 December 2026, TOOLS-MERGE-195 a (change 35), under ROADMAP-CANCELS a: finding the banner's questions and reading their structured fields are the same question reader, so the work is one record. Its goal, context, boundary and open decision were folded into tools-ki's KI-TOOL-KI-CLI-185, `docs/roadmap/items/KI-TOOL-KI-CLI-185-structured-question-fields.md`, which now finds every open question under a change document's Open section as well as reading its raised time and state. Nothing is left outstanding here.
 
 ## Discussion
+
+**Related records.** Its home becomes the `ki-work` tool under ki.summit's [Tools veneer (12) at store `81a40096c`](https://github.com/krisb/ki-cairn-store/blob/81a40096c20b7c9823206f171ffc73d5395a67c1/work/ki/ki.summit/12-tools-veneer.change.md) and [Tools veneer layout (29) at store `81a40096c`](https://github.com/krisb/ki-cairn-store/blob/81a40096c20b7c9823206f171ffc73d5395a67c1/work/ki/ki.summit/29-tools-veneer-layout.change.md).
 
 Planning settles whether a heading directly under Open that is not a question, such as a Gaps or Consequences heading without its number, is told apart by its tag form. Captured as triage for Kris to adopt or cancel.

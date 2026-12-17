@@ -31,10 +31,6 @@ Repository shapes (11) retires `Streams/` (STREAMS-PLACE a, Kris, 2 December 202
 - **In:** removing `Streams` from the shared search contract in tools-ki and mcp-ki-kb-fs in one change; re-copying the source-mirror helper into both from ki-agent-backpack once step 8 lands, with the drift check passing; tests.
 - **Out:** the one-time migration script, step 16, which is Kitteth's.
 
-## Dependencies / blocks
-
-Waits on step 8 of Repository shapes (11), the skills, for the helper's canonical copy.
-
 ## Review
 
 ### Delivered
@@ -78,6 +74,8 @@ Delivered the zone retirement and the helper re-vendoring in both repositories; 
 Accepted 3 December 2026 by Kris (TOOLS-ACCEPT-CLI a, REGROUP-BATCH, through Loreward) on the review packet above.
 
 ## Discussion
+
+**Related records.** Waits on step 8 of Repository shapes (11), the skills, for the helper's canonical copy.
 
 Found by Ferris's (ki.tools) build of KI-TOOL-KI-CLI-198 on 2 December 2026. Adopted and pulled on Loreward's handoff of 2 December 2026, after step 8 landed.
 

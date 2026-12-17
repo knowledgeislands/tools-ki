@@ -38,43 +38,31 @@ Both reached ki.tools on 23 November 2026, the first from a ki.cairn run and the
 - **In:** reading territory declarations and member configurations one at a time, so that a failure is reported against its own territory or member with a non-zero exit, while every good one is still listed; the same for `ki territory list` and `ki territory roots`; tests for an out-of-order member list and a malformed member table.
 - **Out:** relaxing the sorted-members rule itself, which stays a declaration error; the Wayfinder's own handling, which is ki.cairn's.
 
-## Current state
+## Pull
 
-Captured as a draft on 26 November 2026 from the ki.tools reset map; not shaped or planned. At a678f82a the declaration reader in `src/core/territory/declaration.ts` throws for the whole read, and `ki territory roots` is registered in `src/commands/territory/index.ts`.
+### Approach
 
-## Steps
+Read territory declarations and member configurations one at a time, so a failure is reported against its own territory or member with a non-zero exit while every good one is still listed, in `ki territory list` and `ki territory roots`. Today the declaration reader in `src/core/territory/declaration.ts` throws for the whole read. The sorted-members rule stays a declaration error. Expected files: `src/core/territory/declaration.ts`, `src/commands/territory/`, their tests, and the README and manual where they describe the territory commands, with a changelog line.
 
-- [ ] Plan to Ready under `ki-work plan`.
+### Acceptance
 
-## Files touched
+`bun run test:coverage` at the 100% thresholds and the repository's full checks pass; `ki territory list` and `ki territory roots` against a fixture estate with one out-of-order member list and one malformed member table list every other territory and member and name the bad ones.
 
-Expected: `src/core/territory/declaration.ts`, `src/commands/territory/`, their tests, the README and manual where they describe the territory commands, the changelog and this record.
-
-## Verify
-
-`bun run test:coverage` at the 100% thresholds and the repository's full checks; `ki territory list` and `ki territory roots` against a fixture estate with one out-of-order member list and one malformed member table list every other territory and member and name the bad ones.
-
-## Dependencies / blocks
+### Dependencies
 
 None. Lands only on Kris's yes, with a diff summary, under the switch.
 
-## Documentation impact
+### Open questions
 
-### Decision Records
+The exit status when some territories fail and others succeed, and whether `--json` carries the failures beside the results. Planning settles both.
 
-None.
+### Repositories
 
-### Specifications
+tools-ki.
 
-None.
+### Package
 
-### Guides
-
-The README and manual's account of `ki territory list` and `roots` say how a bad territory or member is reported.
-
-### Roadmap
-
-This record only.
+`work/ki.tools`.
 
 ## Discussion
 

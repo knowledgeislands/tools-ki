@@ -40,15 +40,13 @@ Widened on 26 November 2026 from the ki.tools reset map ([4.1](https://github.co
 
 Capture only. In scope when planned: the tap's workflow triggers, the dispatch hand-off from tools-ki's release workflow, and a check that a release reaches a merged formula; the same for the CI pin receivers, which the template in `ki repo conform` renders and each repository then takes; and the CI guide line PIN asked for. Out of scope: the formulas' content, the release workflow's build, and the tap's branch rules beyond what auto-merge needs.
 
-## Dependencies / blocks
-
-None. Planning follows `ki-repo-tools` for release and distribution.
-
 ## Cancelled
 
 Cancelled 17 December 2026 as obsolete, on Kris's decision RELEASE-LOCAL a (cairn.apex change 86), which drops the `ki-tools-release-bot` GitHub App route this record set out to repair. Releases still build on GitHub Actions with the built-in `GITHUB_TOKEN`; the tap formula and every repository's `.github/ki-version` pin now move locally after each release, run by Kris with `gh` through tools-ki's `scripts/post-release.ts`, as `docs/guides/developer/releasing.md` describes. tools-ki's release workflow no longer dispatches to the tap, and its `update-ki-pin.yml` receiver is removed; the tap's proposal and pin workflows and its consumer dispatch are removed in knowledgeislands/homebrew-tap, and the other repositories' receivers go under the same decision. The CI guide line PIN asked for is not carried: tools-ki's CI installs the released `ki` from its pin rather than building it from source, so that line would not be true. Nothing is left outstanding here.
 
 ## Discussion
+
+**Related records.** Planning follows `ki-repo-tools` for release and distribution.
 
 ### Restoring the triggers
 

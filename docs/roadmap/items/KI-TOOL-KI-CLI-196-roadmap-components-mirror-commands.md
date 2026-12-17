@@ -31,10 +31,8 @@ Found in ki.summit's Tools veneer layout (29), gap 4, which sets the fix at Tool
 - **In:** the components list in `.ki.toml`, and any record's component once the list is right.
 - **Out:** the split of `ki` into packages, which KI-TOOL-KI-CLI-177 carries.
 
-## Dependencies / blocks
-
-Lands with KI-TOOL-KI-CLI-177's step 4, which sets components one per package; until then a one-line correction to today's groups is the alternative.
-
 ## Discussion
+
+**Related records.** Lands with KI-TOOL-KI-CLI-177's step 4, which sets components one per package; until then a one-line correction to today's groups is the alternative.
 
 Planning settles whether to correct today's list now or wait for the per-package set. Captured as triage for Kris to adopt or cancel.

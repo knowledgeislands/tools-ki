@@ -29,10 +29,8 @@ Gilder's mechanical checks inventory, ki.guilds' [Mechanical checks inventory (3
 - **In:** checks 6 and 7 as the inventory sets them, and the optional shared evidence item 2 offers (the tracked-file list for `ki-engineering:env-files-ignored`) if planning takes it.
 - **Out:** checks 1 to 5, which land in the backpack.
 
-## Dependencies / blocks
-
-Check 6 waits on ki.guilds' PRUNE-RECURRING, which decides whether finished recurring runs are exempt from the standing prune; if they are, the check exempts them too.
-
 ## Discussion
+
+**Related records.** Check 6 waits on ki.guilds' PRUNE-RECURRING, which decides whether finished recurring runs are exempt from the standing prune; if they are, the check exempts them too.
 
 Captured as triage for Kris to adopt or cancel.

@@ -32,11 +32,9 @@ The banner also misses questions. At tools-ki d8ee2f3a, `documentQueries` in `sr
 
 In scope: finding a change document's questions under its Open section whether or not it has a `<n>.1 Questions` subsection, in both question forms, headed and numbered; reading an explicit raised time and state for each question in `ki work banner`, ordering the items with Kris by that time, and keeping the current inference as the fallback for questions that lack the fields until every package carries them; the open and parked counts the banner and `ki work status` show; and tests for each document shape. Out of scope: the question form itself, where the fields sit and how they are written, which is the `ki-coordination` standard's in the backpack; the change format, which `ki-authoring` owns; the Wayfinder's own count, which is ki.cairn's; and teaching `ki work status` the Cairn store, which is 11's in ki.summit.
 
-## Dependencies / blocks
-
-The backpack's `ki-coordination` standard has to set where a question's raised time and state are written before this can be shaped; the banner reads what the standard sets. Finding questions directly under Open does not wait on the standard and can land first.
-
 ## Discussion
+
+**Related records.** The backpack's `ki-coordination` standard has to set where a question's raised time and state are written before this can be shaped; the banner reads what the standard sets. Finding questions directly under Open does not wait on the standard and can land first.
 
 ### Open decisions
 

@@ -33,43 +33,31 @@ At tools-ki a678f82a the audit's summary line ends `CRITERIA: EVALUATED=<n>/<m> 
 - **In:** the audit's text and JSON output naming each judgement item, its skill and its criterion id, and a quiet mode that keeps today's one-line summary.
 - **Out:** judging the items, which stays with the session and the rubric's owner; the rubrics' content, which is each skill's.
 
-## Current state
+## Pull
 
-Captured as a draft on 26 November 2026 from the ki.tools reset map; not shaped or planned. At a678f82a the audit's summary ends `CRITERIA: EVALUATED=<n>/<m> JUDGMENT=<count>`.
+### Approach
 
-## Steps
+Make the audit's text and JSON output name each judgement item with its skill and its criterion id, and add a quiet mode that keeps today's one-line summary (`CRITERIA: EVALUATED=<n>/<m> JUDGMENT=<count>`). Judging stays with the session and the rubric's owner. Expected files: the audit's report rendering under `src/commands/repo/` and `src/core/rubric/`, their tests, and the README and manual where they describe the audit output, with a changelog line.
 
-- [ ] Plan to Ready under `ki-work plan`.
+### Acceptance
 
-## Files touched
+`bun run test:coverage` at the 100% thresholds and the repository's full checks pass; `ki repo audit --repo .` on a repository with judgement items names each with its skill and criterion id, in text and JSON.
 
-Expected: the audit's report rendering under `src/commands/repo/` and `src/core/rubric/`, their tests, the README and manual where they describe the audit output, the changelog and this record.
-
-## Verify
-
-`bun run test:coverage` at the 100% thresholds and the repository's full checks; `ki repo audit --repo .` on a repository with judgement items names each with its skill and criterion id, in text and JSON.
-
-## Dependencies / blocks
+### Dependencies
 
 None. Lands only on Kris's yes, with a diff summary, under the switch.
 
-## Documentation impact
+### Open questions
 
-### Decision Records
+None blocks the first step.
 
-None.
+### Repositories
 
-### Specifications
+tools-ki.
 
-None.
+### Package
 
-### Guides
-
-The README and manual's account of the audit output show the judgement list.
-
-### Roadmap
-
-This record only.
+`work/ki.tools`.
 
 ## Discussion
 

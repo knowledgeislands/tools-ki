@@ -36,10 +36,6 @@ The hook standard has since landed in `ki-repo`'s rubric, but at tools-ki a678f8
 - **In:** hook findings in `ki doctor` and hook registration in `ki repair`, per harness, against the payload table the backpack ships; recheck of HOOK-PAYLOAD and HOOKS-CHECK-ONLY against the current hooks, dropping what has landed.
 - **Out:** the hooks themselves and the payload contract, which the backpack owns; chezmoi-owned settings, which `ki repair` only points at.
 
-## Dependencies / blocks
-
-None.
-
 ## Discussion
 
 Planning rechecks HOOK-PAYLOAD and HOOKS-CHECK-ONLY first; each may already have landed with the hook standard. Captured as triage for Kris to adopt or cancel.

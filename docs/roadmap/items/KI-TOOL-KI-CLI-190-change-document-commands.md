@@ -29,11 +29,9 @@ Kris asked for this on 22 November 2026, about 08:30 GMT (KI-STEPS, relayed by B
 - **In:** the command model for writing change documents and a package's state, put to Kris first, then the commands he agrees.
 - **Out:** the change format and the work-package standard themselves, which the backpack owns; `ki`'s wider command surface and its split into tools, which KI-TOOL-KI-CLI-176 and KI-TOOL-KI-CLI-177 carry.
 
-## Dependencies / blocks
-
-The command model has had Loreward's blind review and waits on the work-package standard's 4.9 line (Gilder) and the split below. Its place in `ki`'s command surface is `ki-work`, the work model's home under the layout Kris took as VENEER-LAYOUT a on 26 November 2026, and KI-TOOL-KI-CLI-177 splits `ki-work` out at its step 7. Building the commands after that split is a sequencing preference, not build order, since they can be written under today's `ki work` and move with it, so `ki-blocked-by` stays empty.
-
 ## Discussion
+
+**Related records.** The command model has had Loreward's blind review and waits on the work-package standard's 4.9 line (Gilder) and the split below. Its place in `ki`'s command surface is `ki-work`, the work model's home under the layout Kris took as VENEER-LAYOUT a on 26 November 2026, and KI-TOOL-KI-CLI-177 splits `ki-work` out at its step 7. Building the commands after that split is a sequencing preference, not build order, since they can be written under today's `ki work` and move with it, so `ki-blocked-by` stays empty.
 
 ### Command model (reviewed)
 

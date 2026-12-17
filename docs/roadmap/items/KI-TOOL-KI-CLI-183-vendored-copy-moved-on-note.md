@@ -35,43 +35,31 @@ Today [`src/core/repository/vendored-skills.ts`](https://github.com/knowledgeisl
 
 In scope: the information-level moved-on note on the `ki-repo` report, comparing the skill's directory in the declared backpack checkout at `commit` with its current version there, and its tests and documentation. Out of scope: the drift warning and the uncheckable-copy information, which stand; any repair or conform action, since no action rewrites a vendored copy; fetching the backpack, so the note reflects the local checkout; and COPY-DETAILS's last part, the managed `.gitignore` block re-including vendored copies, `RUNTIMES-6` checking they are tracked and Git computing the hashes, which went to the Repository guild's review (change 13, gap 3).
 
-## Current state
+## Pull
 
-Captured as a draft on 20 November 2026 from change 13's gap 2, on Loreward's brief; not shaped or planned. Kris's COPY-DETAILS decision directs the work and leaves its code to ki.tools.
+### Approach
 
-## Steps
+Add the information-level moved-on note to the `ki-repo` report: compare the skill's directory in the declared backpack checkout at the vendored copy's `commit` with its current version there, and say so when it has moved on. The drift warning and the uncheckable-copy information stand, no action rewrites a vendored copy, and the backpack is not fetched, so the note reflects the local checkout. Expected files: `src/core/repository/vendored-skills.ts`, its tests, and the README and manual where they describe the vendored-copy check, with a changelog line.
 
-- [ ] Plan to Ready under `ki-work plan`, settling the questions under Dependencies / blocks.
+### Acceptance
 
-## Files touched
+`bun run test:coverage` at the 100% thresholds and the repository's full checks pass; `ki repo audit --repo .` on a repository whose vendored copy's `commit` is behind the backpack checkout shows the information-level note, and none where the skill is unchanged since `commit`.
 
-Expected: `src/core/repository/vendored-skills.ts`, its tests, the README and manual where they describe the vendored-copy check, the changelog and this record.
+### Dependencies
 
-## Verify
+None. Kris's COPY-DETAILS decision directs the work and leaves its code to ki.tools.
 
-`bun run test:coverage` at the 100% thresholds and the repository's full checks; `ki repo audit --repo .` on a repository whose vendored copy's `commit` is behind the backpack checkout shows the information-level note, and none where the skill is unchanged since `commit`.
+### Open questions
 
-## Dependencies / blocks
+What "the backpack's current version" means for a checkout, its `HEAD` or the installed backpack's resolved release, and whether the note stands beside a drift warning or only beside a match. Shaping settles both.
 
-None. Shaping settles what "the backpack's current version" means for a checkout, its `HEAD` or the installed backpack's resolved release, and whether the note stands beside a drift warning or only beside a match.
+### Repositories
 
-## Documentation impact
+tools-ki.
 
-### Decision Records
+### Package
 
-None; the decision is Kris's COPY-DETAILS, homed in `ki-repo`'s sources.
-
-### Specifications
-
-None; the rule is `ki-repo`'s vendored skills rule.
-
-### Guides
-
-The README and manual's account of the vendored-copy check gain the note.
-
-### Roadmap
-
-This record only.
+`work/ki.tools`.
 
 ## Discussion
 

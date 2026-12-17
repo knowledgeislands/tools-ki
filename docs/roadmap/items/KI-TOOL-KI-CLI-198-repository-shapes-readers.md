@@ -31,10 +31,6 @@ Repository shapes (11), step 9 and consequence 1, decided by Kris on 2 December 
 - **In:** the planning adapter, the record reader and writers, the record link resolver, the Project registry reader, `ki work status`'s field names, the KB search zones and source-mirror fields, the batch adapter check, their tests, the manual and the README.
 - **Out:** the migration script (step 16, Kitteth's); the skills and rubric items (step 8, Loreward's); the Wayfinder (Wayland's); moving this repository's own records, which step 16 does; `ki repo batch`'s own record fields, which KI-TOOL-KI-CLI-197 retires.
 
-## Dependencies / blocks
-
-Lands in step with the migration script, step 16, which waits on it.
-
 ## Review
 
 No review packet was written when the first delivery landed: the record went to awaiting review at `6185faa4` with its status alone, and neither the record nor the ki.tools work package carried notes. This section is that packet, added on 2 December 2026 with the two follow-ups.
@@ -73,6 +69,8 @@ The readers landed without a review packet, and two divergences from the backpac
 Accepted 3 December 2026 by Kris (TOOLS-ACCEPT-CLI-198 a, REGROUP-BATCH, through Loreward) on the review packet above.
 
 ## Discussion
+
+**Related records.** Lands in step with the migration script, step 16, which waits on it.
 
 ### Follow-up: a record's title (2 December 2026)
 

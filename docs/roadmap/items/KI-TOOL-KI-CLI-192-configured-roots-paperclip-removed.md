@@ -34,10 +34,6 @@ Both touch `src/core/estate/`, so they are one record. Captured as triage from t
 - **In:** checkout roots from configuration wherever tools-ki assumes `~/workspaces`; removal of the Paperclip sweep, worktree detection and task-link provider, with their tests.
 - **Out:** `ki estate converge` and `ki vscode`, which are retiring (KI-TECHNE-OPS-018 moves converge to Rig; `ki vscode` went at 8d1a1190); where the roots are declared, which chezmoi owns.
 
-## Dependencies / blocks
-
-None.
-
 ## Discussion
 
 Planning settles where the roots are read from, the registry, a chezmoi-written file or `.ki.toml`, and what happens when none is configured. Captured as triage for Kris to adopt or cancel.

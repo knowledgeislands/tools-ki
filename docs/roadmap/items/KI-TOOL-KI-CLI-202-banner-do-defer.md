@@ -31,10 +31,6 @@ Kris decided on 2 December 2026, under ki.summit's Query priority (33) in the Ca
 - **In:** the counts line and items to Gilder's forms, with the answers Gilder gave on 2 December 2026: the counts read from the files alone, runs and deferred work from the session listed but not counted, each pile strictly capped at three items and a rest line, and the reply's query tags leading the owner's do; Defer clauses read on questions, in both the heading and the numbered shape, and on unticked steps; releases rendered in local time, another package's change named by its package id; `📥 <n> to accept` from the package's `ki-records` in Project work; `--do <run>` and `--defer <item>` in place of `--running` and `--queued`, the old two kept as hidden aliases; the manual, README and changelog.
 - **Out:** the backpack's standard, output style and Stop hook, which are Gilder's; the coordinator's `defer <thing> until <time or work>` owner word, which writes the clause; bringing any package's change documents into line; the art scroll's words, which are Cairn's.
 
-## Dependencies / blocks
-
-None. Builds on KI-TOOL-KI-CLI-182's renderer.
-
 ## Review
 
 ### Delivered
@@ -77,6 +73,8 @@ Delivered do and defer in the banner with tests; all gates pass. Proposed learni
 Accepted 3 December 2026 by Kris (TOOLS-ACCEPT-CLI a, REGROUP-BATCH, through Loreward) on the review packet above.
 
 ## Discussion
+
+**Related records.** Builds on KI-TOOL-KI-CLI-182's renderer.
 
 Built in the `ferris/banner-do-defer` worktree off `origin/main` at the baseline.
 

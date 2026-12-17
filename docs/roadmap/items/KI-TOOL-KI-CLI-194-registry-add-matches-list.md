@@ -34,10 +34,6 @@ Both were met on 14 November 2026, when family-principal's first declaration lac
 - **In:** `ki registry add` validating a declaration with the same reader `ki registry list` uses, and failing with that reader's message; an unavailable entry in `ki registry list --format json` carrying its reason, under the `ki/registry/v1` schema or a successor; text and JSON list agreeing on which entries are unavailable; tests for each.
 - **Out:** what `[skills.ki-repo]` requires, which `ki-repo` owns; repairing existing registrations, which `ki repo conform` and the owner do.
 
-## Dependencies / blocks
-
-None.
-
 ## Discussion
 
 Planning settles whether the reason is a new field in `ki/registry/v1` or a schema bump, how text list shows an unavailable entry, and whether `ki repo conform`, which also records a root, gets the same check. Captured as triage for Kris to adopt or cancel.

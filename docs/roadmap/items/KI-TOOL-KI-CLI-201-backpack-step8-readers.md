@@ -31,10 +31,6 @@ Step 8 landed on ki-agent-backpack main at `95cc51ddf`..`b610331ea` on 2 Decembe
 - **In:** `ki-trades` in `RETIRED_SKILLS`, with a test and the manual; the outside-field list taken from the backpack's data file by tools-ki's existing mechanism for backpack-sourced material, with its drift check.
 - **Out:** the `ki-repo` STRUCT-2 warning itself, which is the backpack's; a roadmap record's own `title`, which the roadmap reader reads as is, an outside field, since KI-TOOL-KI-CLI-198's follow-up `46aa661c`; the migration script, step 16.
 
-## Dependencies / blocks
-
-None. Follows KI-TOOL-KI-CLI-198.
-
 ## Review
 
 ### Delivered
@@ -73,5 +69,7 @@ Delivered both step 8 readers with tests; all gates pass. Proposed learning: one
 Accepted 3 December 2026 by Kris (TOOLS-ACCEPT-CLI a, REGROUP-BATCH, through Loreward) on the review packet above.
 
 ## Discussion
+
+**Related records.** Follows KI-TOOL-KI-CLI-198.
 
 Taken as a new record rather than as follow-ups under KI-TOOL-KI-CLI-198, which is awaiting review.
