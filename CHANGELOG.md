@@ -4,6 +4,8 @@ This is the consolidated Pre-1.0 baseline for KI's current command surface and n
 
 ## Unreleased
 
+## 0.28.1 (17 December 2026)
+
 - Fix rename-files treating `Media/` as received material: notes under category folders such as `Media/` are now renamed to kebab case, the folder itself included (`Media/Some Note.md` becomes `media/some-note.md`), and links through them are rewritten. `received/`, `inbound/`, `attachments/`, a chat export's folder (beside its `_chat.txt`), `+/` and `-/` stay exempt.
 
 ## 0.28.0 (17 December 2026)
