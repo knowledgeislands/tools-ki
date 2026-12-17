@@ -2,6 +2,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, test } from 'vitest'
 import {
+  aheadOfWindow,
   type CommandResult,
   type Context,
   checksFor,
@@ -115,7 +116,7 @@ function context(_root: string, repos: Record<string, Repo>, fakes: Fakes): Cont
     if (command[0] === 'ki' && command[2] === 'audit') {
       fakes.calls.push(`audit ${key}`)
       const output = fakes.audits[key as string]?.shift() ?? AUDIT_LEVEL
-      return { code: output === AUDIT_LEVEL ? 0 : 1, stdout: output, stderr: '' }
+      return { code: /fail \[/.test(output) ? 1 : 0, stdout: output, stderr: '' }
     }
     if (command[0] === 'bun') {
       fakes.calls.push(`${key} ${text}`)
@@ -142,7 +143,7 @@ function fakes(audits: Record<string, string[]> = {}): Fakes {
   return { audits, failing: new Set(), calls: [] }
 }
 
-const options = { dryRun: false, json: false, only: [], exclude: [] }
+const options = { dryRun: false, json: false, only: [], exclude: [], aheadDays: 3 }
 
 describe('parseArgs', () => {
   test('reads flags and repeatable names', () => {
@@ -150,13 +151,16 @@ describe('parseArgs', () => {
       dryRun: true,
       json: true,
       only: ['a', 'b'],
-      exclude: ['c']
+      exclude: ['c'],
+      aheadDays: 3
     })
   })
 
   test('rejects unknown flags and a missing value', () => {
     expect(() => parseArgs(['--nope'])).toThrow(/unknown argument/)
     expect(() => parseArgs(['--only'])).toThrow(/needs a repository name/)
+    expect(() => parseArgs(['--ahead-days', 'x'])).toThrow(/whole number/)
+    expect(parseArgs(['--ahead-days', '5']).aheadDays).toBe(5)
   })
 })
 
@@ -164,6 +168,14 @@ describe('audit and package reading', () => {
   test('failedRules lists each failing rule once, ignoring colour codes', () => {
     expect(failedRules(`\u001b[31m${AUDIT_DEPS1}\u001b[0m\n${AUDIT_DEPS1}`)).toEqual(['DEPS-1', 'LINT-3'])
     expect(failedRules(AUDIT_LEVEL)).toEqual([])
+  })
+
+  test('aheadOfWindow lists dependencies within the given days of the window', () => {
+    const info =
+      '│ ├─ i info [Dependencies are current (DEPS-1)] — within the 14-day adoption window: a 1.0.0 → 1.0.1 (available 7 days), @s/b 2.0.0 → 2.1.0 (available 11 days), c 3.0.0 → 3.0.1 (available 13 days)'
+    expect(aheadOfWindow(info, 3)).toEqual(['@s/b 2.0.0 → 2.1.0', 'c 3.0.0 → 3.0.1'])
+    expect(aheadOfWindow(info, 0)).toEqual([])
+    expect(aheadOfWindow(AUDIT_DEPS1, 3)).toEqual([])
   })
 
   test('checksFor picks the declared checks in running order', () => {
@@ -198,6 +210,26 @@ describe('sweep', () => {
     const f = fakes({ alpha: [AUDIT_LEVEL] })
     expect(sweep(context(root, repos, f), options)).toMatchObject([{ key: 'alpha', status: 'level' }])
     expect(f.calls.some((call) => call.includes('ki:deps:update'))).toBe(false)
+  })
+
+  test('a repository with only dependencies ahead of the window is not level, and reports them when none is installable', () => {
+    const root = tempDir('deps-sweep-')
+    const repos = { alpha: makeRepo(root, 'alpha') }
+    const ahead =
+      '× i info [Dependencies are current (DEPS-1)] — within the 14-day adoption window: c 3.0.0 → 3.0.1 (available 12 days)'
+    const f = fakes({ alpha: [ahead, ahead] })
+    expect(sweep(context(root, repos, f), { ...options, dryRun: true })[0]).toMatchObject({
+      status: 'updated',
+      reason: 'would update',
+      ahead: ['c 3.0.0 → 3.0.1']
+    })
+    f.audits = { alpha: [ahead] }
+    // The fake update rewrites the lockfile, so the update commits; the second audit still lists the dependency.
+    f.audits['alpha']?.push(ahead)
+    expect(sweep(context(root, repos, f), options)[0]).toMatchObject({ status: 'updated', ahead: ['c 3.0.0 → 3.0.1'] })
+    expect(sweep(context(root, repos, fakes({ alpha: [AUDIT_LEVEL] })), { ...options, aheadDays: 0 })[0]?.status).toBe(
+      'level'
+    )
   })
 
   test('dry run plans the update and changes nothing', () => {

@@ -3,7 +3,7 @@
  * The estate-wide dependency sweep, run by the owner when `ki repo audit` fails DEPS-1 (a dependency has a newer release
  * past the 14-day adoption window) in several repositories at once:
  *
- *   scripts/deps-sweep.ts [--dry-run] [--json] [--only <name>]... [--exclude <name>]...
+ *   scripts/deps-sweep.ts [--dry-run] [--json] [--ahead-days <n>] [--only <name>]... [--exclude <name>]...
  *
  * For each checkout in the local KI registry that has a `package.json`, one at a time (the machine stays light, and
  * bun's own cache serves the installs):
@@ -11,16 +11,21 @@
  * 1. Excluded repositories (the `tn` territory, the FHM sites, Techmedix, the data room, mystory) are left alone.
  * 2. A checkout that is dirty, off `main`, ahead of or diverged from its remote, or mid-rebase/merge is skipped and
  *    named, untouched. One that only trails `origin/main` is fast-forwarded first.
- * 3. `ki repo audit --skill ki-engineering` decides whether DEPS-1 fails. A pass is reported as level and nothing runs.
+ * 3. `ki repo audit --skill ki-engineering` decides whether DEPS-1 fails, or whether a dependency is within
+ *    `--ahead-days` (default 3) of the 14-day adoption window, so the estate never turns red on a date. Neither is
+ *    reported as level and nothing runs.
  * 4. Otherwise `bun run ki:deps:update` (never `bun update`, so declared holds in `.ki.toml` stay) runs, then the
  *    repository's own checks: `self:typecheck`, `self:lint`, `self:check`, `typecheck`, `lint`, `check`, `test`, `build`,
  *    whichever its `package.json` declares. Green checks commit the files the update changed, by explicit path, as
  *    `chore(deps): update dependencies`, fast-forward and push. A failing check puts the changed files back and reports
  *    "update breaks checks" with the check's name.
- * 5. The audit runs again and the remaining FAILs other than DEPS-1 are recorded.
+ * 5. The audit runs again and the remaining FAILs other than DEPS-1 are recorded, with any dependency still within
+ *    `--ahead-days` of the window. `ki:deps:update` runs under the repository's `bunfig.toml` release age of 14 days, so
+ *    it cannot take a release younger than the window: such a dependency is reported as `ahead`, not forced.
  *
  * Each repository has a ten-minute budget, and `tools-ki` itself goes last. `--dry-run` reads and audits but changes
- * nothing. A second run finds the repositories level and does nothing.
+ * nothing. A second run finds the repositories level and does nothing. The exit code is 0 unless a repository failed, so
+ * it runs unattended on a schedule.
  */
 import { spawnSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
@@ -45,6 +50,8 @@ export interface Options {
   readonly json: boolean
   readonly only: readonly string[]
   readonly exclude: readonly string[]
+  /** A dependency this many days short of the adoption window counts as due. */
+  readonly aheadDays: number
 }
 
 export interface Context {
@@ -67,6 +74,8 @@ export interface Outcome {
   readonly otherFails: readonly string[]
   /** True when DEPS-1 still fails afterwards (for instance a stale Bun runtime, which moves by hand). */
   readonly deps1Remains?: boolean
+  /** Dependencies within `--ahead-days` of the window that `ki:deps:update` cannot yet take. */
+  readonly ahead?: readonly string[]
   readonly commit?: string
 }
 
@@ -75,7 +84,9 @@ interface RegistryEntry {
   readonly state: string
 }
 
-export const USAGE = 'usage: scripts/deps-sweep.ts [--dry-run] [--json] [--only <name>]... [--exclude <name>]...'
+export const USAGE =
+  'usage: scripts/deps-sweep.ts [--dry-run] [--json] [--ahead-days <n>] [--only <name>]... [--exclude <name>]...'
+export const DEFAULT_AHEAD_DAYS = 3
 export const DEFAULT_EXCLUDES: readonly string[] = [
   'tn-principal',
   'tn-principal-legacy',
@@ -123,17 +134,22 @@ export function parseArgs(argv: readonly string[]): Options {
   let json = false
   const only: string[] = []
   const exclude: string[] = []
+  let aheadDays = DEFAULT_AHEAD_DAYS
   for (let index = 0; index < argv.length; index++) {
     const argument = argv[index] as string
     if (argument === '--dry-run') dryRun = true
     else if (argument === '--json') json = true
-    else if (argument === '--only' || argument === '--exclude') {
+    else if (argument === '--ahead-days') {
+      const value = argv[++index] ?? ''
+      if (!/^\d+$/.test(value)) throw new SweepError(`--ahead-days needs a whole number of days\n${USAGE}`)
+      aheadDays = Number(value)
+    } else if (argument === '--only' || argument === '--exclude') {
       const value = argv[++index]
       if (!value || value.startsWith('-')) throw new SweepError(`${argument} needs a repository name\n${USAGE}`)
       ;(argument === '--only' ? only : exclude).push(value)
     } else throw new SweepError(`unknown argument ${argument}\n${USAGE}`)
   }
-  return { dryRun, json, only, exclude }
+  return { dryRun, json, only, exclude, aheadDays }
 }
 
 /** The rule ids of the FAIL findings in `ki repo audit` output, such as `DEPS-1`. */
@@ -145,6 +161,25 @@ export function failedRules(output: string): string[] {
     if (match?.[1] && !rules.includes(match[1])) rules.push(match[1])
   }
   return rules
+}
+
+/**
+ * The dependencies the audit's DEPS-1 information lists as inside the adoption window and at least `aheadDays` days old
+ * in it, such as `knip 6.50.0 → 6.51.0 (available 13 days)`: within `aheadDays` of becoming a failure.
+ */
+export function aheadOfWindow(output: string, aheadDays: number): string[] {
+  const plain = output.replace(/\u001b\[[0-9;]*m/g, '')
+  const ahead: string[] = []
+  for (const line of plain.split('\n')) {
+    const window = /within the (\d+)-day adoption window: (.*)$/.exec(line)
+    if (!window?.[1] || !window[2]) continue
+    const days = Number(window[1])
+    for (const item of window[2].split(/,\s+(?=\S+ \S+ → )/)) {
+      const age = /^(.*?) \(available (\d+) days?\)\s*$/.exec(item.trim())
+      if (age?.[1] && Number(age[2]) >= days - aheadDays) ahead.push(age[1])
+    }
+  }
+  return ahead
 }
 
 function scriptsOf(packageText: string): Record<string, string> {
@@ -208,16 +243,18 @@ function checkoutProblem(context: Context, path: string, dryRun: boolean): strin
 interface Audit {
   readonly available: boolean
   readonly rules: readonly string[]
+  readonly ahead: readonly string[]
 }
 
-function audit(context: Context, path: string, timeoutMs: number): Audit {
+function audit(context: Context, path: string, timeoutMs: number, aheadDays: number): Audit {
   const result = context.run(
-    ['ki', 'repo', 'audit', '--skill', 'ki-engineering', '--reporter-levels', 'FAIL', '--progress', 'never'],
+    ['ki', 'repo', 'audit', '--skill', 'ki-engineering', '--reporter-levels', 'FAIL,INFO', '--progress', 'never'],
     { cwd: path, timeoutMs }
   )
-  const rules = failedRules(`${result.stdout}\n${result.stderr}`)
+  const text = `${result.stdout}\n${result.stderr}`
+  const rules = failedRules(text)
   // Exit 0 is a pass; a non-zero exit with FAIL findings is a verdict; anything else did not run an audit.
-  return { available: result.code === 0 || rules.length > 0, rules }
+  return { available: result.code === 0 || rules.length > 0, rules, ahead: aheadOfWindow(text, aheadDays) }
 }
 
 function changedFiles(context: Context, path: string): string[] {
@@ -259,12 +296,12 @@ function sweepOne(context: Context, key: string, path: string, options: Options)
   if (problem) return skipped(problem)
 
   const packageText = context.readPackage(path) as string
-  const before = audit(context, path, left())
+  const before = audit(context, path, left(), options.aheadDays)
   if (!before.available) return skipped('audit did not run')
   const others = before.rules.filter((rule) => rule !== 'DEPS-1')
-  if (!before.rules.includes('DEPS-1')) return { key, status: 'level', otherFails: others }
+  if (!before.rules.includes('DEPS-1') && before.ahead.length === 0) return { key, status: 'level', otherFails: others }
   if (!hasUpdateScript(packageText)) return skipped('no ki:deps:update script', others)
-  if (options.dryRun) return { key, status: 'updated', reason: 'would update', otherFails: others }
+  if (options.dryRun) return { key, status: 'updated', reason: 'would update', otherFails: others, ahead: before.ahead }
 
   const update = context.run(['bun', 'run', 'ki:deps:update'], { cwd: path, timeoutMs: left() })
   const files = changedFiles(context, path)
@@ -274,7 +311,14 @@ function sweepOne(context: Context, key: string, path: string, options: Options)
     return failed(`ki:deps:update failed: ${why}`, others)
   }
   if (files.length === 0)
-    return { key, status: 'level', reason: 'update changed nothing', otherFails: others, deps1Remains: true }
+    return {
+      key,
+      status: 'level',
+      reason: before.rules.includes('DEPS-1') ? 'update changed nothing' : 'only dependencies ahead of the window; none installable yet',
+      otherFails: others,
+      deps1Remains: before.rules.includes('DEPS-1'),
+      ahead: before.ahead
+    }
 
   for (const check of checksFor(packageText)) {
     const result = context.run(['bun', 'run', check], { cwd: path, timeoutMs: left() })
@@ -300,13 +344,14 @@ function sweepOne(context: Context, key: string, path: string, options: Options)
     pulled.code === 0 ? git(context, path, ['push', '--quiet', 'origin', `HEAD:refs/heads/${BRANCH}`]) : pulled
   if (pushed.code !== 0) return failed(`committed ${sha} but the pull or push failed; push it by hand`, others)
 
-  const after = audit(context, path, left())
+  const after = audit(context, path, left(), options.aheadDays)
   return {
     key,
     status: 'updated',
     commit: sha,
     otherFails: after.available ? after.rules.filter((rule) => rule !== 'DEPS-1') : others,
-    deps1Remains: after.rules.includes('DEPS-1')
+    deps1Remains: after.rules.includes('DEPS-1'),
+    ahead: after.ahead
   }
 }
 
@@ -354,7 +399,7 @@ export function renderTable(outcomes: readonly Outcome[], dryRun: boolean): stri
   const rows = outcomes.map((outcome) => [
     outcome.key,
     label(outcome.status),
-    outcome.reason ?? '',
+    [outcome.reason ?? '', outcome.ahead?.length ? `ahead: ${outcome.ahead.length}` : ''].filter(Boolean).join('; '),
     outcome.otherFails.join(' ') || '-'
   ])
   const header = ['repository', 'result', 'detail', 'other FAILs']
