@@ -81,6 +81,7 @@ const renderPlan = (plan: ConvertLinksPlan, apply: boolean): string => {
       ? plan.commits.map((commit) => `zone ${commit.zone}: commit ${commit.commit} (${commit.notes} notes)`)
       : []),
     ...(plan.commits.length ? ['nothing is pushed'] : []),
+    ...(plan.tnTerritory ? ['skipped: tn parking, the repository is in the tn territory; no note is converted'] : []),
     ...(plan.skippedSources ? [`${plan.skippedSources} tracked files under sources-* never touched`] : []),
     plan.upstream === undefined
       ? 'no upstream branch: level not checked'

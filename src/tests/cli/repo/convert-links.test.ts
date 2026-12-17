@@ -211,6 +211,29 @@ describe('[ki repo convert-links]', () => {
     expect(await box.project.read('journal/day.md')).toContain('[Plan](<../docs/Plan.md>)')
   })
 
+  test('leaves a tn folder and a repository of the tn territory alone', async () => {
+    const { box, root } = await fixture()
+    await box.project.write('tn/Parked.md', 'See [[Plan]].\n')
+    await box.project.write('a/tn/Parked.md', 'See [[Plan]].\n')
+    await box.project.git(['add', '--all'])
+    await box.project.git(['commit', '-q', '-m', 'park'])
+    await run(box, root, '--apply')
+    expect(await box.project.read('tn/Parked.md')).toBe('See [[Plan]].\n')
+    expect(await box.project.read('a/tn/Parked.md')).toBe('See [[Plan]].\n')
+    expect(await box.project.read('docs/index.md')).not.toBe(index)
+    await box.project.write(
+      '.ki.toml',
+      declaration.replace('title = "Links"', 'title = "Links"\nterritory_prefix = "tn"')
+    )
+    await box.project.write('docs/Later.md', 'See [[Plan]].\n')
+    await box.project.git(['add', '--all'])
+    await box.project.git(['commit', '-q', '-m', 'territory'])
+    const dry = await run(box, root)
+    expect(dry.stdout).toContain('skipped: tn parking, the repository is in the tn territory; no note is converted')
+    expect((await run(box, root, '--apply')).exitCode).toBe(0)
+    expect(await box.project.read('docs/Later.md')).toBe('See [[Plan]].\n')
+  })
+
   test('--format json prints the plan', async () => {
     const { box, root } = await fixture()
     const result = await run(box, root, '--format json')

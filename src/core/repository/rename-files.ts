@@ -47,12 +47,15 @@ import {
 } from './rename-scan.ts'
 import {
   inDigests,
+  inTnParking,
+  inTnTerritory,
   linksLeftAlone,
   readDeclaration,
   receivedMaterial,
   type SkipRules,
   skipReason,
-  skipRules
+  skipRules,
+  TN_PARKING
 } from './rename-skips.ts'
 import {
   listNonMarkdownReferences,
@@ -334,6 +337,25 @@ const refuseSourcesRoot = (root: string): void => {
     throw new KiError(`${root} is under an OneDrive sources-* folder; nothing there is renamed`, 1)
 }
 
+/** The plan of a repository in the `tn` territory: nothing is renamed or rewritten, and the repository is reported as skipped. */
+const tnTerritoryPlan = (root: string): FileRenamePlan => ({
+  root,
+  renames: [],
+  folderRenames: [],
+  rewrites: [],
+  outOfRepository: [],
+  refusals: [],
+  skipped: [],
+  exempt: [{ path: './', reason: `${TN_PARKING}: the repository is in the tn territory` }],
+  skippedSources: 0,
+  dirty: [],
+  store: { kind: 'none', reason: 'the repository is in the tn territory' },
+  outside: [],
+  ambiguous: [],
+  nonMarkdown: [],
+  codeMentions: []
+})
+
 /** Plans the migration of one repository without changing anything. */
 export const planFileRenames = async (
   context: RenameFilesContext,
@@ -347,6 +369,7 @@ export const planFileRenames = async (
   if ((await realpath(top)) !== physical) throw new KiError(`${physical} is not the root of a Git working tree`, 1)
   const tracked = await trackedFiles(context, physical)
   const declaration = await readDeclaration(physical)
+  if (inTnTerritory(physical, declaration)) return tnTerritoryPlan(physical)
   const rules = await skipRules(physical, declaration, tracked)
   const files = await planRenames(physical, tracked, rules, options.skip)
   const folderPlan = await planFolderRenames(
@@ -391,6 +414,7 @@ export const planFileRenames = async (
   const nonMarkdown = (await listNonMarkdownReferences(context, physical, renames, folderRenames)).filter(
     (reference) =>
       !receivedMaterial(reference.file, rules) &&
+      !inTnParking(reference.file) &&
       !declared.some((rewrite) => reference.file === rewrite.file && reference.line === rewrite.line)
   )
   const outside = [...links.outside, ...references]

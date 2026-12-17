@@ -587,6 +587,68 @@ describe('[ki repo rename-files] skips what FOLDER-2 does not read', () => {
   })
 })
 
+describe('[ki repo rename-files] with parked tn material', () => {
+  const files = {
+    '.ki.toml': declaration,
+    'knowledge/maturation/curated/tn/tn-principal/Some Name/Inner Note.md':
+      '# Inner\n[back](../../../../../../docs/Plan%20Note.md)\n',
+    'tnx/Some Name.md': '# x\n',
+    'tn/Parked Note.md': '# p\n',
+    'tn/Sub Folder/Deep Note.md': '# d\n',
+    'docs/Plan Note.md': '# Plan\n',
+    'docs/index.md':
+      '[in](../knowledge/maturation/curated/tn/tn-principal/Some%20Name/Inner%20Note.md) [root](../tn/Parked%20Note.md) [plan](Plan%20Note.md) [[Plan Note]]\n'
+  }
+
+  test('leaves a tn folder and all below it as it stands, and renames tnx and TN', async () => {
+    const { box, root } = await repositoryOf(files)
+    const result = await run(box, root)
+    expect(result.exitCode).toBe(0)
+    expect(result.stdout).toContain('tnx/Some Name.md -> tnx/some-name.md')
+    expect(result.stdout).toContain('tn/Parked Note.md (tn parking)')
+    expect(result.stdout).toContain('tn/Sub Folder/ (tn parking)')
+    expect(result.stdout).toContain('knowledge/maturation/curated/tn/tn-principal/Some Name/ (tn parking)')
+    expect(result.stdout).toContain('knowledge/maturation/curated/tn/tn-principal/Some Name/Inner Note.md (tn parking)')
+    expect(result.stdout).not.toMatch(/-> tn\//)
+    expect(result.stdout).not.toMatch(/-> knowledge\//)
+  })
+
+  test('still renames a folder and files named TN', async () => {
+    const { box, root } = await repositoryOf({ '.ki.toml': declaration, 'TN/Foo.md': '# x\n' })
+    const result = await run(box, root)
+    expect(result.stdout).toContain('TN/Foo.md -> TN/foo.md')
+    expect(result.stdout).not.toContain('tn parking')
+  })
+
+  test('applies without touching tn, keeping links into it and inside it as they were', async () => {
+    const { box, root } = await repositoryOf(files)
+    const result = await run(box, root, true)
+    expect(result.exitCode).toBe(0)
+    expect(await box.project.read('tn/Parked Note.md')).toBe('# p\n')
+    expect(await box.project.read('knowledge/maturation/curated/tn/tn-principal/Some Name/Inner Note.md')).toBe(
+      files['knowledge/maturation/curated/tn/tn-principal/Some Name/Inner Note.md']
+    )
+    expect(await box.project.read('tn/Sub Folder/Deep Note.md')).toBe('# d\n')
+    const index = await box.project.read('docs/index.md')
+    expect(index).toContain('(../knowledge/maturation/curated/tn/tn-principal/Some%20Name/Inner%20Note.md)')
+    expect(index).toContain('(../tn/Parked%20Note.md)')
+    expect(index).toContain('(plan-note.md)')
+    expect(await box.project.read('tnx/some-name.md')).toBe('# x\n')
+  })
+
+  test('skips a repository of the tn territory whole, with a message', async () => {
+    const { box, root } = await repositoryOf({
+      ...files,
+      '.ki.toml': declaration.replace('title = "Names"', 'title = "Names"\nterritory_prefix = "tn"')
+    })
+    const result = await run(box, root, true)
+    expect(result.exitCode).toBe(0)
+    expect(result.stdout).toContain('nothing to rename')
+    expect(result.stdout).toContain('./ (tn parking: the repository is in the tn territory)')
+    expect(await box.project.read('docs/Plan Note.md')).toBe('# Plan\n')
+  })
+})
+
 describe('[ki repo rename-files] in the working areas', () => {
   test('skips +/ and -/ at every depth, their harbours included, and renames only the digests in -/_digests/', async () => {
     const skipped = [

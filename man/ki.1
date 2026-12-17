@@ -899,7 +899,12 @@ are renamed. Hidden and underscore folders, \fBnode_modules/\fR, folders of
 received material and working areas, code source trees, a chezmoi source tree,
 \fBFormula/\fR, \fBCasks/\fR, the record folders, Apple bundle folders such as
 \fB.xcassets\fR and record identifiers are never renamed, and the root is
-not. \fB--skip\fR \fIpath\fR, repeatable, leaves out the renames of a file or
+Anything at or below a folder named exactly \fBtn\fR (parked True North
+material) keeps its names and its links, and links to it from outside keep
+pointing at it; \fBtnx\fR, \fBtn-*\fR elsewhere and \fBTN\fR are still
+renamed. A repository in the tn territory, checked out under a tn folder or
+declaring \fBterritory_prefix = "tn"\fR, is skipped whole with a message.
+\fB--skip\fR \fIpath\fR, repeatable, leaves out the renames of a file or
 a folder, and of everything in a folder. Fixed names (\fBREADME.md\fR,
 \fBLICENSE.md\fR,
 \fBNOTICE\fR, \fBBrewfile\fR and the like), dot and underscore names, record
@@ -954,7 +959,8 @@ of renamed files found in the repository's tracked files other than Markdown
 are listed and never rewritten. A name the rule flags that an exemption leaves
 is never silent: each such file and folder is listed under \fBskipped\fR with
 its reason (working area \fB+/\fR, working area \fB-/\fR, received material,
-chat export, chezmoi source tree, code source tree, graph folder and the like),
+chat export, chezmoi source tree, code source tree, graph folder, tn parking
+and the like),
 counted as \fBSKIPPED\fR in the summary, and carried as \fBexempt\fR in the
 JSON; it changes neither \fBREFUSED\fR nor the exit status.
 \fB--format json\fR prints the plan as \fBki/rename-files/v1\fR. It pushes nothing.
@@ -995,7 +1001,9 @@ in a \fB{{ }}\fR placeholder, and a link to a path a Markdown destination
 would misread (one with \fB#\fR, \fB?\fR, \fB<\fR, \fB>\fR, \fB|\fR or a
 percent escape). It converts the notes outside hidden folders,
 \fBnode_modules/\fR, the working areas \fB+/\fR and \fB-/\fR, folders of
-received material and any \fBsources-*\fR folder; it renames no file and
+received material, any \fBsources-*\fR folder and a folder named exactly
+\fBtn\fR and all below it (tn parking), and none in a repository in the
+\fBtn\fR territory; it renames no file and
 leaves every other byte of a note as it was. The dry run counts converted,
 already-broken, wrong-case, URL-scheme and in-code links, and \fB--sample\fR
 \fIcount\fR shows that many spread-out conversions as before and after, so one

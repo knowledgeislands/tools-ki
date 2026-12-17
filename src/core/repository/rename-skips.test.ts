@@ -4,6 +4,8 @@ import { describe, expect, test } from 'vitest'
 import { tempDir } from '../../tests/temp-dir.ts'
 import {
   directoryReason,
+  inTnParking,
+  inTnTerritory,
   linksLeftAlone,
   readDeclaration,
   receivedReason,
@@ -164,5 +166,35 @@ describe('the folders holding a chat export', () => {
       'WhatsApp Chat root.txt'
     ])
     expect(rules.chatExports).toEqual(['a', 'b', 'c', 'd/WhatsApp', ''])
+  })
+})
+
+describe('tn parking', () => {
+  const rules = { chezmoi: true, codeTrees: ['src'], graphs: [''], chatExports: [] }
+
+  test('reads a segment exactly tn, at and below the folder, and no other name', () => {
+    expect(inTnParking('tn/Foo.md')).toBe(true)
+    expect(inTnParking('knowledge/maturation/curated/tn/tn-principal/Some Name/Note.md')).toBe(true)
+    expect(inTnParking('a/tn')).toBe(true)
+    for (const path of ['tnx/Some Name.md', 'TN/Foo.md', 'a/tn-principal/Foo.md', 'a/ntn/Foo.md', 'Foo tn.md'])
+      expect(inTnParking(path)).toBe(false)
+  })
+
+  test('leaves files, folders and their links alone, ahead of any other reason', () => {
+    expect(skipReason('tn/Some Name.md', rules)).toBe('tn parking')
+    expect(skipReason('a/tn/b/Some Name.md', { ...rules, chezmoi: false })).toBe('tn parking')
+    expect(directoryReason('knowledge/tn/tn-principal/Some Name', rules)).toBe('tn parking')
+    expect(directoryReason('tn', rules)).toBe('tn parking')
+    expect(skipReason('tnx/Some Name.md', { ...rules, chezmoi: false, graphs: [] })).toBeUndefined()
+    expect(directoryReason('TN/Some Name', { ...rules, chezmoi: false })).toBeUndefined()
+    expect(linksLeftAlone('a/tn/Note.md', { ...rules, chezmoi: false })).toBe(true)
+    expect(linksLeftAlone('a/tnx/Note.md', { ...rules, chezmoi: false })).toBe(false)
+  })
+
+  test('finds a repository of the tn territory by its checkout folder or its declared prefix', () => {
+    expect(inTnTerritory('/Users/a/kis/tn/tn-principal', {})).toBe(true)
+    expect(inTnTerritory('/Users/a/kis/tnx/tn-principal', {})).toBe(false)
+    expect(inTnTerritory('/Users/a/kis/hnr/x', { skills: { 'ki-repo': { territory_prefix: 'tn' } } })).toBe(true)
+    expect(inTnTerritory('/Users/a/kis/hnr/x', { skills: { 'ki-repo': { territory_prefix: 'hnr' } } })).toBe(false)
   })
 })

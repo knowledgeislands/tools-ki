@@ -21,13 +21,13 @@ import {
   touch,
   waitForIndexLock
 } from './rename-scan.ts'
-import { linksLeftAlone, readDeclaration, skipRules } from './rename-skips.ts'
+import { inTnTerritory, linksLeftAlone, readDeclaration, skipRules } from './rename-skips.ts'
 
 export type { RenameFilesContext } from './rename-scan.ts'
 
 /**
  * Wikilink conversion (`ki repo convert-links`): one repository's notes have their `[[wikilinks]]` written as
- * note-relative Markdown links, `[text](<path.md>)`, one commit per zone (a top-level folder). A port of Lupin's
+ * note-relative Markdown links, `[text](<path.md>)`, one commit per zone (a top-level folder). A repository in the `tn` territory, and the notes in a folder `tn/` or below, are left as they are (tn parking). A port of Lupin's
  * converter, which converted personal-principal's 5,642 links. The command writes only inside the repository's root,
  * never renames a file and pushes nothing; every converted link is checked to resolve to the file it did before, and
  * a conversion that fails the check is never written.
@@ -86,6 +86,8 @@ export interface ConvertLinksPlan {
   readonly ahead: number
   readonly behind: number
   readonly skippedSources: number
+  /** The repository is in the `tn` territory (tn parking), so no note is converted. */
+  readonly tnTerritory: boolean
   /** Set by apply: each zone's commit. */
   readonly commits: readonly ZoneCommit[]
 }
@@ -147,7 +149,9 @@ const compute = async (
   const top = (await git(context, physical, ['rev-parse', '--show-toplevel'])).trim()
   if ((await realpath(top)) !== physical) throw new KiError(`${physical} is not the root of a Git working tree`, 1)
   const tracked = await trackedFiles(context, physical)
-  const rules = await skipRules(physical, await readDeclaration(physical), tracked)
+  const declaration = await readDeclaration(physical)
+  const tnTerritory = inTnTerritory(physical, declaration)
+  const rules = await skipRules(physical, declaration, tracked)
   const vault = await indexVault(physical)
   const index = indexNotes([...vault.files], (path) => readFile(join(physical, path), 'utf8'))
   const convert = { caseInsensitive: options.caseInsensitive }
@@ -160,7 +164,7 @@ const compute = async (
   const edits: NoteEdit[] = []
   for (const path of tracked.filter((name) => vault.files.has(name) && audited(name)).sort()) {
     if (options.zones.length > 0 && !options.zones.some((zone) => path.startsWith(zone))) continue
-    if (linksLeftAlone(path, rules)) continue
+    if (tnTerritory || linksLeftAlone(path, rules)) continue
     const bytes = await readFile(join(physical, path))
     const input = bytes.toString('utf8')
     if (!input.includes('[[')) continue
@@ -211,6 +215,7 @@ const compute = async (
       .map((entry) => entry.slice(3)),
     ...level,
     skippedSources: tracked.filter((path) => path.split('/').some((part) => SOURCES.test(part))).length,
+    tnTerritory,
     commits: []
   }
   return { plan, edits }

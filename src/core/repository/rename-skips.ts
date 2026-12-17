@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises'
-import { join, posix } from 'node:path'
+import { join, posix, sep } from 'node:path'
 import { parse } from 'smol-toml'
 import { isRecord } from '../configuration/declaration.ts'
 
@@ -27,6 +27,22 @@ export interface SkipRules {
    */
   readonly chatExports: readonly string[]
 }
+
+/** The reason a path at or below a folder named exactly `tn` is left as it stands. */
+export const TN_PARKING = 'tn parking'
+
+/**
+ * Whether a path has a segment exactly `tn`: parked True North material, at and below that folder, which the repository
+ * audit does not read either. `tnx`, `tn-*` and `TN` are ordinary names.
+ */
+export const inTnParking = (path: string): boolean => path.split('/').includes('tn')
+
+/**
+ * Whether a repository belongs to the `tn` territory: its checkout sits under a `tn` folder, as `~/kis/tn/<repository>`
+ * does, or it declares itself the Capital of the territory whose `territory_prefix` is `tn`. Nothing in it is renamed.
+ */
+export const inTnTerritory = (root: string, declaration: Record<string, unknown>): boolean =>
+  inTnParking(root.split(sep).join('/')) || skillTable(declaration, 'ki-repo')['territory_prefix'] === 'tn'
 
 /** Code source trees, whose names are a code convention. */
 const CODE_TREE_ROOTS = ['apps', 'packages', 'src']
@@ -154,11 +170,12 @@ export const inDigests = (path: string): boolean => {
 }
 
 /**
- * Whether a Markdown file's links are left as they arrived: in a delivery folder `-/` (bar its digests), a folder of
+ * Whether a Markdown file's links are left as they arrived: in a folder `tn/` or below, in a delivery folder `-/` (bar its digests), a folder of
  * received material, a chat export's folder or `+/watch/`. The rest of the intake folder `+/` is read, so a link there
  * to a renamed file is rewritten though the file's own name never is.
  */
 export const linksLeftAlone = (path: string, rules: SkipRules): boolean => {
+  if (inTnParking(path)) return true
   if (!receivedMaterial(path, rules)) return false
   const folders = path.split('/').slice(0, -1)
   return (
@@ -172,6 +189,7 @@ export const linksLeftAlone = (path: string, rules: SkipRules): boolean => {
 }
 
 export const skipReason = (path: string, rules: SkipRules): string | undefined => {
+  if (inTnParking(path)) return TN_PARKING
   if (rules.chezmoi) return 'chezmoi source tree'
   const received = receivedReason(path, rules)
   if (received !== undefined) return received
@@ -195,6 +213,7 @@ export const skipReason = (path: string, rules: SkipRules): string | undefined =
  * folder, a code source tree, a Homebrew tap's `Formula/` and `Casks/` and a record folder are left as they stand.
  */
 export const directoryReason = (directory: string, rules: SkipRules): string | undefined => {
+  if (inTnParking(directory)) return TN_PARKING
   if (rules.chezmoi) return 'chezmoi source tree'
   const received = receivedReason(`${directory}/x`, rules)
   if (received !== undefined) return received
