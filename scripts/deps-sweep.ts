@@ -242,6 +242,8 @@ function checkoutProblem(context: Context, path: string, dryRun: boolean): strin
 
 interface Audit {
   readonly available: boolean
+  /** True when the repository does not declare ki-engineering, so DEPS-1 cannot apply to it. */
+  readonly noEngineering?: boolean
   readonly rules: readonly string[]
   readonly ahead: readonly string[]
 }
@@ -254,7 +256,8 @@ function audit(context: Context, path: string, timeoutMs: number, aheadDays: num
   const text = `${result.stdout}\n${result.stderr}`
   const rules = failedRules(text)
   // Exit 0 is a pass; a non-zero exit with FAIL findings is a verdict; anything else did not run an audit.
-  return { available: result.code === 0 || rules.length > 0, rules, ahead: aheadOfWindow(text, aheadDays) }
+  const noEngineering = /--skill must name one declared resolved skill/.test(text)
+  return { available: result.code === 0 || rules.length > 0, noEngineering, rules, ahead: aheadOfWindow(text, aheadDays) }
 }
 
 function changedFiles(context: Context, path: string): string[] {
@@ -297,6 +300,7 @@ function sweepOne(context: Context, key: string, path: string, options: Options)
 
   const packageText = context.readPackage(path) as string
   const before = audit(context, path, left(), options.aheadDays)
+  if (before.noEngineering) return skipped('no ki-engineering profile declared (documents only), so DEPS-1 does not apply')
   if (!before.available) return skipped('audit did not run')
   const others = before.rules.filter((rule) => rule !== 'DEPS-1')
   if (!before.rules.includes('DEPS-1') && before.ahead.length === 0) return { key, status: 'level', otherFails: others }
