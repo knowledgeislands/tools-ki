@@ -4,6 +4,8 @@ This is the consolidated Pre-1.0 baseline for KI's current command surface and n
 
 ## Unreleased
 
+## 0.29.1 (17 December 2026)
+
 - Fix rename-files saying nothing about what an exemption holds back: every file and folder whose name the rule flags but an exemption leaves is now listed under `skipped` with its reason (`working area +/`, `working area -/`, `received material`, `chat export`, `chezmoi source tree`, `code source tree`, `graph folder` and the like), counted as `SKIPPED=n` in the summary and carried as `exempt` in the new `--format json` plan (`ki/rename-files/v1`); it changes neither `REFUSED` nor the exit status. A folder holding `_chat.txt`, a `WhatsApp Chat*.txt`, or WhatsApp attachments (`IMG-20200101-WA0001.jpg`) in a folder named `WhatsApp` is a chat export, so the folder, its sub-folders and its attachments are received material.
 - Fix rename-files commits: `--apply` lands one Conventional Commit per zone, a top-level folder or the root, as `chore(files): rename 12 files and 3 folders in <zone>`, with a `Links rewritten: n.` body and no trailer (none is prescribed for tool-written commits; convert-links writes `chore(links): ... in <zone>` the same way). Each commit holds the zone's renames and the links rewritten in the zone's own notes; the links rewritten in a zone nothing was renamed in, such as `.ki.toml` at the root, follow in one last `fix(links): rewrite n links to renamed files in other zones` commit, so every rewrite is committed.
 - Fix rename-files not rewriting `docs/diagrams/diagrams.toml`: its quoted paths are rewritten with a renamed file or folder, as `.ki.toml`'s are, and no longer listed as a reference left alone.
