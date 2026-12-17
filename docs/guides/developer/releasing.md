@@ -4,7 +4,7 @@ The `ki-repo-tools` release-readiness checklist owns common release checks; this
 
 ## When to release
 
-Release timing follows the `ki-repo-tools` [release-on-demand policy](https://github.com/knowledgeislands/ki-agent-backpack/blob/main/skills/repository/ki-repo-tools/references/standards-release-readiness.md#release-on-demand): hold releases by default and do not release after each change, and close delivered work without waiting for a release. The steps below apply only once a release is due under that policy. To use unreleased capability on your own machine, [rebuild the local `ki` from `main`](local-development.md#rebuild-the-local-ki-from-main) instead. For the whole cascade across the Knowledge Islands tooling projects - release, tap and website notification, each repository's `ki` pin, and the owner's machines - see Arcadia's [Release Cascade](https://github.com/knowledgeislands/ki-principal/blob/main/Admin/Operations/Processes/Release%20Cascade.md) overview.
+Release timing follows the `ki-repo-tools` [release-on-demand policy](https://github.com/knowledgeislands/ki-agent-backpack/blob/main/skills/repository/ki-repo-tools/references/standards-release-readiness.md#release-on-demand): hold releases by default and do not release after each change, and close delivered work without waiting for a release. The steps below apply only once a release is due under that policy. To use unreleased capability on your own machine, [rebuild the local `ki` from `main`](local-development.md#rebuild-the-local-ki-from-main) instead. For the whole cascade across the Knowledge Islands tooling projects - release, the tap formula and the website, each repository's `ki` pin, and the owner's machines - see Arcadia's [Release Cascade](https://github.com/knowledgeislands/ki-principal/blob/main/Admin/Operations/Processes/Release%20Cascade.md) overview.
 
 Each `ki` release carries one exact backpack commit, pinned with its archive digest in `src/core/storage/registry.ts`, and `ki bootstrap` installs that commit. A Backpack change, such as a new skill or a stricter rubric criterion, therefore reaches a repository's CI only after this pin moves, a release ships it, and that repository's `ki` pin moves to the release. Before releasing, bump the backpack pin in its own `fix(bootstrap)` commit if the backpack has moved since the last release.
 
@@ -107,9 +107,21 @@ Follow the shared release-readiness checklist's tap and website handoff procedur
 - the pinned invocation `curl -fsSL https://knowledgeislands.info/install/ki | sh -s -- vX.Y.Z`; and
 - confirmation that `https://knowledgeislands.info/projects/ki/` is the human-facing overview route.
 
-After publication, the release workflow's `Notify Homebrew tap` job sends a `tool-release-published` dispatch to `knowledgeislands/homebrew-tap` through the `ki-tools-release-bot` GitHub App; the tap then opens the exact formula pull request and squash-merges it automatically once its required checks pass. The job is skipped until the `KI_TOOLS_RELEASE_BOT_APP_ID` variable and `KI_TOOLS_RELEASE_BOT_PRIVATE_KEY` secret are available to this repository at organisation or repository level (not as `release`-environment secrets); the tap's daily scheduled intake still picks up a published immutable release without the dispatch.
+### Run the post-release sweep
 
-Read the tap CI run’s `Notify release consumers` job’s `Dispatch verified tool releases` step log with `gh run view <run-id> --repo knowledgeislands/homebrew-tap --log`. Each successful dispatch prints `Dispatched <tool> <version> to <consumer>` there and in the job summary.
+The release workflow runs on the built-in `GITHUB_TOKEN` alone and notifies no other repository. Once it has finished, the owner runs the local post-release script from this checkout, with `gh` signed in as themselves, first as a dry run:
+
+```sh
+scripts/post-release.ts --dry-run ki
+scripts/post-release.ts ki
+```
+
+The script takes the latest release of the tool's source repository, which must be immutable, or the exact tag given after the tool name, and does two steps in one sweep:
+
+1. **Tap formula.** In the local `homebrew-tap` checkout it writes the exact formula update with the tap's own `scripts/propose-tool-release.rb`, on a scratch worktree of the tap's `main`, and pushes it as `automation/formula-<tool>-<version>`. It opens that pull request, runs the tap's CI on the branch with `gh workflow run ci.yml --ref <branch> -f formula=<tool>`, waits for the run, and once it passes merges with `gh pr merge --squash --admin`: the tap's `main` requires a pull request and checks, and the owner's bypass is used only after CI has passed. A failed run leaves the pull request open and stops the sweep.
+2. **`ki` pins, for `ki` only.** For every checkout in the local KI registry that carries `.github/ki-version`, it moves the pin to the release where the remote default branch holds an older one, commits that file alone as `chore(ci): install ki vX.Y.Z`, and pushes it. A checkout that is dirty, off its default branch, or ahead of or diverged from its remote is skipped and reported; one that only trails its remote is fast-forwarded first. A registered repository that is not checked out on this machine is listed as not checked, so run the script again on a machine that has it.
+
+The script prints one line per action and finds each repository's path through `ki`, so it holds no paths of its own. What is already current is reported as such, so a second run is a no-op; exit status 1 means a line needs attention. The same command, `scripts/post-release.ts <tool> [vX.Y.Z]`, advances the tap after a `rig`, `mgit`, `techne` or `git-almanac` release; for those tools it moves no pins.
 
 ## Release-please assessment
 

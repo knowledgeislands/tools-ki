@@ -8,12 +8,13 @@ ki-purpose: corrective
 ki-priority: medium
 ki-size: s
 ki-assignee: work/ki.tools
-ki-status: triage
+ki-status: cancelled
+ki-resolution: obsolete
 ki-blocks: []
 ki-blocked-by: []
 ki-baseline-ref: null
 ki-created-at: 2026-12-10T01:10:00Z
-ki-updated-at: 2026-12-10T01:10:00Z
+ki-updated-at: 2026-12-17T09:06:48Z
 ---
 
 # KI-TOOL-KI-CLI-227: Signed tap pull requests
@@ -35,6 +36,10 @@ The tap's main-branch rule asks for extra approval on changes nobody is attribut
 - **Out:**
   - relaxing the tap's rule without Kris's decision;
   - the release workflow in tools-ki itself.
+
+## Cancelled
+
+Cancelled 17 December 2026 as obsolete, on Kris's decision RELEASE-LOCAL a (cairn.apex change 86), which retires the `ki-tools-release-bot` GitHub App. No App writes tap pull requests any more: tools-ki's `scripts/post-release.ts` opens the formula pull request as Kris, runs the tap's CI on its branch and merges it with Kris's admin bypass once that CI passes, the same override the tap's own guidance already used. The tap's branch rule is unchanged. Nothing is left outstanding here.
 
 ## Discussion
 

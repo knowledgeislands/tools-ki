@@ -17,8 +17,8 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install --yes mandoc zsh
       - run: bun install --frozen-lockfile
       - run: bun install --frozen-lockfile --cwd tooling/depcruise
-      # The released ki tag lives in .github/ki-version so that the
-      # update-ki-pin.yml receiver can propose its bump.
+      # The released ki tag lives in .github/ki-version, which the local
+      # post-release script (scripts/post-release.ts) moves after each release.
       - name: Read released KI pin
         run: |
           set -euo pipefail
