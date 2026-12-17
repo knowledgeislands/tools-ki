@@ -145,6 +145,17 @@ cd ~/kis/ki/tools-ki && bun scripts/deps-sweep.ts --json
 
 A dirty or mid-work checkout, `tools-ki` included, is skipped by name rather than touched.
 
+### Conform sweep
+
+When a skill changes a canonical file (for instance the pre-push hook) and `ki repo audit` warns in many repositories until `ki repo conform` runs, sweep the conform the same way. The hook is owned by `ki-repo`, so name that skill:
+
+```sh
+scripts/conform-sweep.ts --skill ki-repo --path .githooks/pre-push --dry-run
+scripts/conform-sweep.ts --skill ki-repo --path .githooks/pre-push [--message <subject>] [--only <name>]... [--exclude <name>]... [--json]
+```
+
+For each registered checkout, one at a time, it leaves the same excluded repositories alone and reports `absent` where a named path is not committed. It skips and names a checkout that is dirty, off `main`, ahead, diverged or mid-work, and fast-forwards one that only trails. `ki repo conform --dry-run --skill <skill>` is read first: no writes means `level`, and any write beyond the named paths (or a bind or command) is listed as `other-writes` and left untouched. Otherwise conform runs, any other path it changed is put back (never a file that was already untracked) and the repository is skipped, and the named paths are committed by explicit path with `--message` (default `chore(hooks): update pre-push for git lfs`), fast-forwarded and pushed to `main`. A second run is a no-op.
+
 ## Release-please assessment
 
 Do not introduce release-please before the V1 baseline has been released.
