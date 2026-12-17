@@ -1,0 +1,403 @@
+#!/usr/bin/env bun
+/**
+ * The estate-wide dependency sweep, run by the owner when `ki repo audit` fails DEPS-1 (a dependency has a newer release
+ * past the 14-day adoption window) in several repositories at once:
+ *
+ *   scripts/deps-sweep.ts [--dry-run] [--json] [--only <name>]... [--exclude <name>]...
+ *
+ * For each checkout in the local KI registry that has a `package.json`, one at a time (the machine stays light, and
+ * bun's own cache serves the installs):
+ *
+ * 1. Excluded repositories (the `tn` territory, the FHM sites, Techmedix, the data room, mystory) are left alone.
+ * 2. A checkout that is dirty, off `main`, ahead of or diverged from its remote, or mid-rebase/merge is skipped and
+ *    named, untouched. One that only trails `origin/main` is fast-forwarded first.
+ * 3. `ki repo audit --skill ki-engineering` decides whether DEPS-1 fails. A pass is reported as level and nothing runs.
+ * 4. Otherwise `bun run ki:deps:update` (never `bun update`, so declared holds in `.ki.toml` stay) runs, then the
+ *    repository's own checks: `self:typecheck`, `self:lint`, `self:check`, `typecheck`, `lint`, `check`, `test`, `build`,
+ *    whichever its `package.json` declares. Green checks commit the files the update changed, by explicit path, as
+ *    `chore(deps): update dependencies`, fast-forward and push. A failing check puts the changed files back and reports
+ *    "update breaks checks" with the check's name.
+ * 5. The audit runs again and the remaining FAILs other than DEPS-1 are recorded.
+ *
+ * Each repository has a ten-minute budget, and `tools-ki` itself goes last. `--dry-run` reads and audits but changes
+ * nothing. A second run finds the repositories level and does nothing.
+ */
+import { spawnSync } from 'node:child_process'
+import { existsSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
+
+export interface CommandResult {
+  readonly code: number
+  readonly stdout: string
+  readonly stderr: string
+}
+
+export interface CommandOptions {
+  readonly cwd?: string
+  /** Kill the command after this many milliseconds; it then fails with code 124. */
+  readonly timeoutMs?: number
+}
+
+export type Run = (command: readonly string[], options?: CommandOptions) => CommandResult
+
+export interface Options {
+  readonly dryRun: boolean
+  readonly json: boolean
+  readonly only: readonly string[]
+  readonly exclude: readonly string[]
+}
+
+export interface Context {
+  readonly run: Run
+  readonly log: (line: string) => void
+  readonly now: () => number
+  /** The `package.json` text of a checkout, or undefined when it has none. */
+  readonly readPackage: (path: string) => string | undefined
+  /** Milliseconds each repository may take, audits and checks included. */
+  readonly budgetMs: number
+}
+
+export type Status = 'updated' | 'level' | 'skipped' | 'failed'
+
+export interface Outcome {
+  readonly key: string
+  readonly status: Status
+  readonly reason?: string
+  /** Rule ids still failing after the sweep, other than DEPS-1. */
+  readonly otherFails: readonly string[]
+  /** True when DEPS-1 still fails afterwards (for instance a stale Bun runtime, which moves by hand). */
+  readonly deps1Remains?: boolean
+  readonly commit?: string
+}
+
+interface RegistryEntry {
+  readonly key: string
+  readonly state: string
+}
+
+export const USAGE = 'usage: scripts/deps-sweep.ts [--dry-run] [--json] [--only <name>]... [--exclude <name>]...'
+export const DEFAULT_EXCLUDES: readonly string[] = [
+  'tn-principal',
+  'tn-principal-legacy',
+  'tn-agent-backpack',
+  'apps-uk.me.kris.mystory',
+  'apps-uk.co.techmedix',
+  'apps-uk.co.techmedix.fhm',
+  'apps-uk.co.techmedix.preview-fhm',
+  'packages-dataroom'
+]
+export const CHECKS: readonly string[] = [
+  'self:typecheck',
+  'self:lint',
+  'self:check',
+  'typecheck',
+  'lint',
+  'check',
+  'test',
+  'build'
+]
+const LOCKFILES = ['bun.lock', 'bun.lockb', 'package-lock.json', 'pnpm-lock.yaml', 'yarn.lock']
+const SELF = 'tools-ki'
+const BRANCH = 'main'
+
+export class SweepError extends Error {}
+
+export const runProcess: Run = (command, options = {}) => {
+  const [program, ...rest] = command
+  if (!program) throw new SweepError('empty command')
+  const result = spawnSync(program, rest, {
+    cwd: options.cwd,
+    encoding: 'utf8',
+    timeout: options.timeoutMs,
+    maxBuffer: 64 * 1024 * 1024
+  })
+  if (result.error) {
+    const timedOut = (result.error as NodeJS.ErrnoException).code === 'ETIMEDOUT'
+    return { code: timedOut ? 124 : 127, stdout: result.stdout ?? '', stderr: result.error.message }
+  }
+  return { code: result.status ?? 1, stdout: result.stdout, stderr: result.stderr }
+}
+
+export function parseArgs(argv: readonly string[]): Options {
+  let dryRun = false
+  let json = false
+  const only: string[] = []
+  const exclude: string[] = []
+  for (let index = 0; index < argv.length; index++) {
+    const argument = argv[index] as string
+    if (argument === '--dry-run') dryRun = true
+    else if (argument === '--json') json = true
+    else if (argument === '--only' || argument === '--exclude') {
+      const value = argv[++index]
+      if (!value || value.startsWith('-')) throw new SweepError(`${argument} needs a repository name\n${USAGE}`)
+      ;(argument === '--only' ? only : exclude).push(value)
+    } else throw new SweepError(`unknown argument ${argument}\n${USAGE}`)
+  }
+  return { dryRun, json, only, exclude }
+}
+
+/** The rule ids of the FAIL findings in `ki repo audit` output, such as `DEPS-1`. */
+export function failedRules(output: string): string[] {
+  const plain = output.replace(/\u001b\[[0-9;]*m/g, '')
+  const rules: string[] = []
+  for (const line of plain.split('\n')) {
+    const match = /\bfail\s+\[[^\]]*\(([A-Z][A-Z0-9]*-\d+)\)\]/.exec(line)
+    if (match?.[1] && !rules.includes(match[1])) rules.push(match[1])
+  }
+  return rules
+}
+
+function scriptsOf(packageText: string): Record<string, string> {
+  return (JSON.parse(packageText) as { scripts?: Record<string, string> }).scripts ?? {}
+}
+
+/** The checks a package declares, in running order. */
+export function checksFor(packageText: string): string[] {
+  const scripts = scriptsOf(packageText)
+  return CHECKS.filter((name) => typeof scripts[name] === 'string')
+}
+
+export function hasUpdateScript(packageText: string): boolean {
+  return typeof scriptsOf(packageText)['ki:deps:update'] === 'string'
+}
+
+function readRegistry(context: Context): RegistryEntry[] {
+  const result = context.run(['ki', 'registry', 'list', '--format', 'json'])
+  let document: { schema?: string; repositories?: RegistryEntry[] } = {}
+  try {
+    document = JSON.parse(result.stdout) as typeof document
+  } catch {
+    // Reported below.
+  }
+  if (document.schema !== 'ki/registry/v1' || !Array.isArray(document.repositories))
+    throw new SweepError(`ki registry list gave no registry document: ${(result.stderr || result.stdout).trim()}`)
+  return document.repositories
+}
+
+function repositoryPath(context: Context, key: string): string | undefined {
+  const result = context.run(['ki', 'repo', 'path', key])
+  return result.code === 0 ? result.stdout.trim() : undefined
+}
+
+function git(context: Context, path: string, args: readonly string[]): CommandResult {
+  return context.run(['git', ...args], { cwd: path })
+}
+
+/** Why a checkout cannot take a commit on main, or undefined when it can. A checkout that only trails is fast-forwarded. */
+function checkoutProblem(context: Context, path: string, dryRun: boolean): string | undefined {
+  const current = git(context, path, ['symbolic-ref', '--short', 'HEAD'])
+  if (current.code !== 0 || current.stdout.trim() !== BRANCH) return `not on ${BRANCH}`
+  for (const marker of ['rebase-merge', 'rebase-apply', 'MERGE_HEAD', 'CHERRY_PICK_HEAD', 'REVERT_HEAD']) {
+    const where = git(context, path, ['rev-parse', '--path-format=absolute', '--git-path', marker])
+    if (where.code === 0 && existsSync(where.stdout.trim()))
+      return `mid-work (${marker.replace(/_HEAD$/, '').toLowerCase()} in progress)`
+  }
+  const status = git(context, path, ['status', '--porcelain', '--untracked-files=no'])
+  if (status.code !== 0) return 'git status failed'
+  if (status.stdout.trim()) return `dirty (${status.stdout.trim().split('\n').length} changed tracked file(s))`
+  if (git(context, path, ['fetch', '--quiet', 'origin']).code !== 0) return 'git fetch failed'
+  const counts = git(context, path, ['rev-list', '--left-right', '--count', `HEAD...origin/${BRANCH}`])
+  if (counts.code !== 0) return `no origin/${BRANCH}`
+  const [ahead, behind] = counts.stdout.trim().split(/\s+/).map(Number)
+  if (ahead) return behind ? `diverged from origin/${BRANCH}` : `${ahead} unpushed commit(s)`
+  if (behind && !dryRun && git(context, path, ['merge', '--ff-only', '--quiet', `origin/${BRANCH}`]).code !== 0)
+    return 'fast-forward failed'
+  return undefined
+}
+
+interface Audit {
+  readonly available: boolean
+  readonly rules: readonly string[]
+}
+
+function audit(context: Context, path: string, timeoutMs: number): Audit {
+  const result = context.run(
+    ['ki', 'repo', 'audit', '--skill', 'ki-engineering', '--reporter-levels', 'FAIL', '--progress', 'never'],
+    { cwd: path, timeoutMs }
+  )
+  const rules = failedRules(`${result.stdout}\n${result.stderr}`)
+  // Exit 0 is a pass; a non-zero exit with FAIL findings is a verdict; anything else did not run an audit.
+  return { available: result.code === 0 || rules.length > 0, rules }
+}
+
+function changedFiles(context: Context, path: string): string[] {
+  const tracked = git(context, path, ['diff', '--name-only']).stdout.split('\n').filter(Boolean)
+  const untracked = git(context, path, ['ls-files', '--others', '--exclude-standard'])
+    .stdout.split('\n')
+    .filter((file) => LOCKFILES.includes(file))
+  return [...tracked, ...untracked]
+}
+
+/** Puts the named tracked files back, then node_modules in step with the restored lockfile (best effort). */
+function revert(context: Context, path: string, files: readonly string[]): void {
+  const tracked = files.filter((file) => git(context, path, ['ls-files', '--error-unmatch', file]).code === 0)
+  if (tracked.length > 0) git(context, path, ['checkout', '--', ...tracked])
+  context.run(['bun', 'install', '--frozen-lockfile'], { cwd: path, timeoutMs: 300_000 })
+}
+
+function lastLines(result: CommandResult): string {
+  return (result.stderr || result.stdout).trim().split('\n').slice(-2).join(' / ')
+}
+
+function sweepOne(context: Context, key: string, path: string, options: Options): Outcome {
+  const deadline = context.now() + context.budgetMs
+  const left = () => Math.max(1000, deadline - context.now())
+  const skipped = (reason: string, otherFails: readonly string[] = []): Outcome => ({
+    key,
+    status: 'skipped',
+    reason,
+    otherFails
+  })
+  const failed = (reason: string, otherFails: readonly string[] = []): Outcome => ({
+    key,
+    status: 'failed',
+    reason,
+    otherFails
+  })
+
+  const problem = checkoutProblem(context, path, options.dryRun)
+  if (problem) return skipped(problem)
+
+  const packageText = context.readPackage(path) as string
+  const before = audit(context, path, left())
+  if (!before.available) return skipped('audit did not run')
+  const others = before.rules.filter((rule) => rule !== 'DEPS-1')
+  if (!before.rules.includes('DEPS-1')) return { key, status: 'level', otherFails: others }
+  if (!hasUpdateScript(packageText)) return skipped('no ki:deps:update script', others)
+  if (options.dryRun) return { key, status: 'updated', reason: 'would update', otherFails: others }
+
+  const update = context.run(['bun', 'run', 'ki:deps:update'], { cwd: path, timeoutMs: left() })
+  const files = changedFiles(context, path)
+  if (update.code !== 0) {
+    revert(context, path, files)
+    const why = update.code === 124 ? 'timed out' : lastLines(update)
+    return failed(`ki:deps:update failed: ${why}`, others)
+  }
+  if (files.length === 0)
+    return { key, status: 'level', reason: 'update changed nothing', otherFails: others, deps1Remains: true }
+
+  for (const check of checksFor(packageText)) {
+    const result = context.run(['bun', 'run', check], { cwd: path, timeoutMs: left() })
+    if (result.code !== 0) {
+      revert(context, path, [...files, ...changedFiles(context, path)])
+      const why = result.code === 124 ? 'timed out' : lastLines(result)
+      return failed(`update breaks checks: ${check}${why ? ` (${why})` : ''}`, others)
+    }
+  }
+  // A check that rewrote other tracked files leaves them out of the commit and puts them back.
+  const stray = changedFiles(context, path).filter((file) => !files.includes(file))
+  if (stray.length > 0) git(context, path, ['checkout', '--', ...stray])
+
+  for (const file of files) git(context, path, ['add', '-N', '--', file])
+  const committed = git(context, path, ['commit', '--quiet', '-m', 'chore(deps): update dependencies', '--', ...files])
+  if (committed.code !== 0) {
+    revert(context, path, files)
+    return failed(`commit refused: ${lastLines(committed)}`, others)
+  }
+  const sha = git(context, path, ['rev-parse', '--short', 'HEAD']).stdout.trim()
+  const pulled = git(context, path, ['pull', '--ff-only', '--quiet'])
+  const pushed =
+    pulled.code === 0 ? git(context, path, ['push', '--quiet', 'origin', `HEAD:refs/heads/${BRANCH}`]) : pulled
+  if (pushed.code !== 0) return failed(`committed ${sha} but the pull or push failed; push it by hand`, others)
+
+  const after = audit(context, path, left())
+  return {
+    key,
+    status: 'updated',
+    commit: sha,
+    otherFails: after.available ? after.rules.filter((rule) => rule !== 'DEPS-1') : others,
+    deps1Remains: after.rules.includes('DEPS-1')
+  }
+}
+
+function policyExclusion(key: string, path: string, options: Options): string | undefined {
+  if (options.exclude.includes(key)) return 'excluded (--exclude)'
+  if (DEFAULT_EXCLUDES.includes(key) || /\/kis\/tn\//.test(`${path}/`)) return 'excluded (estate policy)'
+  return undefined
+}
+
+export function sweep(context: Context, options: Options): Outcome[] {
+  const outcomes: Outcome[] = []
+  // tools-ki, which may be under edit, goes last.
+  const keys = readRegistry(context)
+    .filter((entry) => entry.state === 'available')
+    .map((entry) => entry.key)
+    .sort((a, b) => Number(a === SELF) - Number(b === SELF))
+  for (const key of keys) {
+    if (options.only.length > 0 && !options.only.includes(key)) continue
+    const path = repositoryPath(context, key)
+    if (!path || !context.readPackage(path)) continue
+    const excludedBecause = policyExclusion(key, path, options)
+    let outcome: Outcome
+    if (excludedBecause) outcome = { key, status: 'skipped', reason: excludedBecause, otherFails: [] }
+    else {
+      try {
+        outcome = sweepOne(context, key, path, options)
+      } catch (error) {
+        outcome = {
+          key,
+          status: 'failed',
+          reason: error instanceof Error ? error.message : String(error),
+          otherFails: []
+        }
+      }
+    }
+    outcomes.push(outcome)
+    const detail = outcome.reason ? ` (${outcome.reason})` : ''
+    context.log(`${key}: ${outcome.status}${detail}${outcome.commit ? ` ${outcome.commit}` : ''}`)
+  }
+  return outcomes
+}
+
+export function renderTable(outcomes: readonly Outcome[], dryRun: boolean): string {
+  const label = (status: Status) => (dryRun && status === 'updated' ? 'would update' : status)
+  const rows = outcomes.map((outcome) => [
+    outcome.key,
+    label(outcome.status),
+    outcome.reason ?? '',
+    outcome.otherFails.join(' ') || '-'
+  ])
+  const header = ['repository', 'result', 'detail', 'other FAILs']
+  const widths = header.map((title, column) =>
+    Math.max(title.length, ...rows.map((row) => (row[column] as string).length))
+  )
+  const line = (cells: readonly string[]) =>
+    cells
+      .map((cell, column) => cell.padEnd(widths[column] as number))
+      .join('  ')
+      .trimEnd()
+  const counts = (['updated', 'level', 'skipped', 'failed'] as const)
+    .map((status) => `${label(status)}=${outcomes.filter((outcome) => outcome.status === status).length}`)
+    .join(' ')
+  return [line(header), ...rows.map(line), '', counts].join('\n')
+}
+
+/** The process exit code: 1 when any repository failed. */
+export function exitCode(outcomes: readonly Outcome[]): number {
+  return outcomes.some((outcome) => outcome.status === 'failed') ? 1 : 0
+}
+
+if (import.meta.main) {
+  let options: Options
+  try {
+    options = parseArgs(process.argv.slice(2))
+  } catch (error) {
+    process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`)
+    process.exit(2)
+  }
+  const context: Context = {
+    run: runProcess,
+    log: (line) => process.stderr.write(`${line}\n`),
+    now: () => Date.now(),
+    readPackage: (path) =>
+      existsSync(join(path, 'package.json')) ? readFileSync(join(path, 'package.json'), 'utf8') : undefined,
+    budgetMs: 10 * 60 * 1000
+  }
+  const outcomes = sweep(context, options)
+  process.stdout.write(
+    options.json
+      ? `${JSON.stringify({ dryRun: options.dryRun, outcomes }, null, 2)}\n`
+      : `${renderTable(outcomes, options.dryRun)}\n`
+  )
+  process.exitCode = exitCode(outcomes)
+}

@@ -124,6 +124,17 @@ The script takes the latest release of the tool's source repository, which must 
 
 The script prints one line per action and finds each repository's path through `ki`, so it holds no paths of its own. What is already current is reported as such, so a second run is a no-op; exit status 1 means a line needs attention. The same command, `scripts/post-release.ts <tool> [vX.Y.Z]`, advances the tap and the website after a `rig`, `mgit`, `techne` or `git-almanac` release; for those tools it moves no pins. A failed tap step stops the sweep; a failed website step is reported and the pins still move.
 
+### Sweep dependencies across the estate
+
+When `ki repo audit` fails DEPS-1 in several repositories at once, for instance after a Biome release passes the 14-day adoption window, run the dependency sweep from this checkout instead of updating each repository by hand. Read the plan first:
+
+```sh
+scripts/deps-sweep.ts --dry-run
+scripts/deps-sweep.ts [--only <name>]... [--exclude <name>]... [--json]
+```
+
+For each registered checkout with a `package.json`, one at a time, it skips and names any that is dirty, off `main`, ahead of or diverged from its remote, or mid-rebase or merge; fast-forwards one that only trails; and leaves one whose DEPS-1 already passes as level. For the rest it runs `bun run ki:deps:update`, which keeps the holds in `.ki.toml`, then the repository's own `self:typecheck`, `self:lint`, `self:check`, `typecheck`, `lint`, `check`, `test` and `build` scripts. Green checks are committed by explicit path as `chore(deps): update dependencies` and pushed to `main`; a failing check puts the files back and reports the check's name. It ends with a table of updated, level, skipped and failed repositories and the FAILs other than DEPS-1 that remain. The `tn` territory, the FHM sites, Techmedix, the data room and mystory are excluded, `tools-ki` itself goes last (pass `--exclude tools-ki` while its checkout is under edit), and each repository has ten minutes. A second run is a no-op.
+
 ## Release-please assessment
 
 Do not introduce release-please before the V1 baseline has been released.
