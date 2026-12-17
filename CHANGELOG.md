@@ -2,6 +2,10 @@
 
 This is the consolidated Pre-1.0 baseline for KI's current command surface and notable changes. It is updated as the tool evolves rather than divided into 0.x release entries. Tags, GitHub releases, and commit history identify exact 0.x snapshots.
 
+## 0.27.4 (17 December 2026)
+
+- Backpack pin moved: the canonical backpack pin is now `ki-agent-backpack` `a3dad92cc`, up from `adb032d6a`, so FILES-10 reads `ki-engineering`'s `served_urls` as a data map. The archive digest is `29995a44658a`, checked against two fresh downloads. This is a pin move only.
+
 ## 0.27.3 (17 December 2026)
 
 - Backpack pin moved: the canonical backpack pin is now `ki-agent-backpack` `adb032d6a`, up from `bdd8b7f26`, so a bootstrapped installation carries the DESIGN-2 proof identified by what it runs with gitignored and vendored copies excluded, a delivered Review accepted on a cancelled record with a null baseline (ITEM-3), doubled quotes unescaped in single-quoted front matter titles (FM-6) and folder entries listing a generated set of design files (DESIGN-8). The archive digest is `c643fcf9db7e`, checked against two fresh downloads. This is a pin move only.
