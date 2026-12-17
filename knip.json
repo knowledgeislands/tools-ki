@@ -5,6 +5,7 @@
     "src/cli.ts",
     "src/**/*.test.ts",
     "scripts/generate-command-inventory.ts",
+    "scripts/post-release.ts",
     ".dependency-cruiser.ts",
     ".agents/skills/ki-self/scripts/rubric/items/index.ts"
   ],

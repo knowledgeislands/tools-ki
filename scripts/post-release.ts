@@ -1,0 +1,465 @@
+#!/usr/bin/env bun
+/**
+ * The local post-release sweep, run by the owner with `gh` as themselves after a tool's release workflow has published
+ * an immutable GitHub release:
+ *
+ *   scripts/post-release.ts [--dry-run] <tool> [<tag>]
+ *
+ * 1. Tap: advances `Formula/<tool>.rb` in the local homebrew-tap checkout with the tap's own
+ *    `scripts/propose-tool-release.rb`, opens the `automation/formula-<tool>-<tag>` pull request, runs the tap's CI on its
+ *    branch and squash-merges it with the owner's admin bypass once CI passes.
+ * 2. Pin, for `ki` only: moves `.github/ki-version` to the tag in every checkout in the local KI registry that carries
+ *    one, committing that path alone on the default branch and pushing it.
+ *
+ * The tool's source repository comes from its formula's release URLs, through the tap's
+ * `scripts/tool-release-events.rb`; repository paths come from the local KI registry through `ki`. The default tag is the
+ * source repository's latest release, which must be immutable. Every step reads before it writes, so a second run is a
+ * no-op, and `--dry-run` prints the same lines as "would" without writing anything.
+ */
+import { spawnSync } from 'node:child_process'
+import { existsSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+
+export interface CommandResult {
+  readonly code: number
+  readonly stdout: string
+  readonly stderr: string
+}
+
+export interface CommandOptions {
+  readonly cwd?: string
+  readonly input?: string
+}
+
+export type Run = (command: readonly string[], options?: CommandOptions) => CommandResult
+
+export interface Options {
+  readonly tool: string
+  readonly tag?: string
+  readonly dryRun: boolean
+}
+
+export interface Context {
+  readonly run: Run
+  readonly log: (line: string) => void
+  /** Pause between polls for the dispatched CI run, in milliseconds. */
+  readonly pollMs: number
+}
+
+interface RegistryEntry {
+  readonly key: string
+  readonly identity: string
+  readonly state: string
+}
+
+interface Release {
+  readonly tag_name: string
+  readonly draft: boolean
+  readonly prerelease: boolean
+  readonly immutable?: boolean
+}
+
+const TOOL = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
+const VERSION = /^v(\d+)\.(\d+)\.(\d+)$/
+const TAP = 'homebrew-tap'
+const PIN = '.github/ki-version'
+export const USAGE = 'usage: scripts/post-release.ts [--dry-run] <tool> [<tag>]'
+
+export class StepError extends Error {}
+
+export const runProcess: Run = (command, options = {}) => {
+  const [program, ...rest] = command
+  if (!program) throw new StepError('empty command')
+  const result = spawnSync(program, rest, { cwd: options.cwd, input: options.input, encoding: 'utf8' })
+  if (result.error) return { code: 127, stdout: '', stderr: result.error.message }
+  return { code: result.status ?? 1, stdout: result.stdout, stderr: result.stderr }
+}
+
+export function parseArgs(argv: readonly string[]): Options {
+  const dryRun = argv.includes('--dry-run')
+  const positional = argv.filter((argument) => argument !== '--dry-run')
+  const unknown = positional.find((argument) => argument.startsWith('-'))
+  if (unknown) throw new StepError(`unknown option ${unknown}\n${USAGE}`)
+  const [tool, tag, ...extra] = positional
+  if (!tool || extra.length > 0) throw new StepError(USAGE)
+  if (!TOOL.test(tool)) throw new StepError(`invalid tool name: ${tool}`)
+  if (tag !== undefined && !VERSION.test(tag)) throw new StepError(`tag must be an exact vX.Y.Z: ${tag}`)
+  return tag === undefined ? { tool, dryRun } : { tool, tag, dryRun }
+}
+
+/** Negative when `a` is older than `b`, zero when equal, positive when newer. */
+export function compareVersions(a: string, b: string): number {
+  const parse = (version: string): number[] => {
+    const match = VERSION.exec(version)
+    if (!match) throw new StepError(`not an exact vX.Y.Z version: ${version}`)
+    return match.slice(1).map(Number)
+  }
+  const left = parse(a)
+  const right = parse(b)
+  for (let index = 0; index < 3; index++) {
+    const difference = (left[index] ?? 0) - (right[index] ?? 0)
+    if (difference !== 0) return difference
+  }
+  return 0
+}
+
+function must(context: Context, command: readonly string[], options?: CommandOptions): string {
+  const result = context.run(command, options)
+  if (result.code !== 0) {
+    const detail = (result.stderr || result.stdout).trim().split('\n').slice(-3).join(' / ')
+    throw new StepError(`${command.slice(0, 3).join(' ')} failed${detail ? `: ${detail}` : ''}`)
+  }
+  return result.stdout
+}
+
+function readRegistry(context: Context): RegistryEntry[] {
+  const document = JSON.parse(must(context, ['ki', 'registry', 'list', '--format', 'json'])) as {
+    repositories?: RegistryEntry[]
+  }
+  return document.repositories ?? []
+}
+
+function repositoryPath(context: Context, key: string): string | undefined {
+  const result = context.run(['ki', 'repo', 'path', key])
+  return result.code === 0 ? result.stdout.trim() : undefined
+}
+
+function defaultBranch(context: Context, path: string): string {
+  const result = context.run(['git', 'symbolic-ref', '--short', 'refs/remotes/origin/HEAD'], { cwd: path })
+  return result.code === 0 ? result.stdout.trim().replace(/^origin\//, '') : 'main'
+}
+
+/**
+ * Why a checkout cannot take a commit on its default branch, or undefined when it can. A checkout that only trails its
+ * remote is fast-forwarded first (in a real run).
+ */
+function checkoutProblem(context: Context, path: string, branch: string, dryRun: boolean): string | undefined {
+  const current = context.run(['git', 'symbolic-ref', '--short', 'HEAD'], { cwd: path })
+  if (current.code !== 0 || current.stdout.trim() !== branch) return `not on ${branch}`
+  const dirty = must(context, ['git', 'status', '--porcelain', '--untracked-files=no'], { cwd: path }).trim()
+  if (dirty) return `dirty checkout (${dirty.split('\n').length} changed tracked file(s))`
+  const counts = must(context, ['git', 'rev-list', '--left-right', '--count', `HEAD...origin/${branch}`], { cwd: path })
+  const [ahead, behind] = counts.trim().split(/\s+/).map(Number)
+  if (ahead) return behind ? `diverged from origin/${branch}` : `${ahead} unpushed commit(s) on ${branch}`
+  if (behind && !dryRun) must(context, ['git', 'merge', '--ff-only', '--quiet', `origin/${branch}`], { cwd: path })
+  return undefined
+}
+
+function resolveRelease(context: Context, repository: string, tag: string | undefined): Release {
+  const endpoint = tag ? `repos/${repository}/releases/tags/${tag}` : `repos/${repository}/releases/latest`
+  const release = JSON.parse(must(context, ['gh', 'api', endpoint])) as Release
+  if (!VERSION.test(release.tag_name))
+    throw new StepError(`${repository}: release tag ${release.tag_name} is not vX.Y.Z`)
+  if (release.draft || release.prerelease || release.immutable !== true)
+    throw new StepError(`${repository} ${release.tag_name}: release is not published and immutable`)
+  return release
+}
+
+interface FormulaRelease {
+  readonly source_repository: string
+  readonly version: string
+}
+
+/** The source repository and version a formula's release URLs name, read by the tap's own extractor. */
+function formulaRelease(context: Context, tap: string, source: string): FormulaRelease {
+  const output = must(context, ['ruby', 'scripts/tool-release-events.rb', 'release', '/dev/stdin'], {
+    cwd: tap,
+    input: source
+  })
+  return JSON.parse(output) as FormulaRelease
+}
+
+interface PullRequest {
+  readonly number: number
+  readonly state: string
+}
+
+function findPullRequest(context: Context, repo: string, branch: string): PullRequest | undefined {
+  const output = must(context, [
+    'gh',
+    'pr',
+    'list',
+    '-R',
+    repo,
+    '--head',
+    branch,
+    '--state',
+    'all',
+    '--json',
+    'number,state'
+  ])
+  const pulls = JSON.parse(output) as PullRequest[]
+  return pulls.find((pull) => pull.state === 'OPEN') ?? pulls[0]
+}
+
+interface WorkflowRun {
+  readonly databaseId: number
+  readonly headSha: string
+  readonly status: string
+  readonly conclusion: string
+}
+
+function listRuns(context: Context, repo: string, branch: string): WorkflowRun[] {
+  const output = must(context, [
+    'gh',
+    'run',
+    'list',
+    '-R',
+    repo,
+    '--workflow',
+    'ci.yml',
+    '--branch',
+    branch,
+    '--event',
+    'workflow_dispatch',
+    '--limit',
+    '10',
+    '--json',
+    'databaseId,headSha,status,conclusion'
+  ])
+  return JSON.parse(output) as WorkflowRun[]
+}
+
+function sleep(ms: number): void {
+  if (ms > 0) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms)
+}
+
+/** Dispatches the tap's CI on the branch, unless a run for its head already passed or is running, and waits for it. */
+function passCi(context: Context, repo: string, branch: string, head: string, tool: string): void {
+  const forHead = () => listRuns(context, repo, branch).filter((run) => run.headSha === head)
+  let run = forHead().find((candidate) => candidate.conclusion === 'success' || candidate.status !== 'completed')
+  if (run?.conclusion === 'success') {
+    context.log(`tap: CI already passed on ${branch} (run ${run.databaseId})`)
+    return
+  }
+  if (!run) {
+    must(context, ['gh', 'workflow', 'run', 'ci.yml', '-R', repo, '--ref', branch, '-f', `formula=${tool}`])
+    for (let attempt = 0; attempt < 30 && !run; attempt++) {
+      sleep(context.pollMs)
+      run = forHead().find((candidate) => candidate.status !== 'completed' || candidate.conclusion === 'success')
+    }
+    if (!run) throw new StepError(`no CI run appeared on ${branch} after dispatch`)
+    context.log(`tap: dispatched CI on ${branch} (run ${run.databaseId})`)
+  }
+  const watched = context.run(['gh', 'run', 'watch', String(run.databaseId), '-R', repo, '--exit-status'])
+  if (watched.code !== 0)
+    throw new StepError(`CI run ${run.databaseId} on ${branch} failed; the pull request is left open`)
+  context.log(`tap: CI passed on ${branch} (run ${run.databaseId})`)
+}
+
+/** Writes the advanced formula on a detached worktree of origin/main and pushes it as the proposal branch. */
+function pushProposal(
+  context: Context,
+  tap: string,
+  formula: string,
+  release: Release,
+  branch: string,
+  base: string
+): void {
+  const worktree = must(context, ['git', 'rev-parse', '--path-format=absolute', '--git-path', 'ki-post-release'], {
+    cwd: tap
+  }).trim()
+  if (existsSync(worktree)) must(context, ['git', 'worktree', 'remove', '--force', worktree], { cwd: tap })
+  must(context, ['git', 'worktree', 'add', '--quiet', '--detach', worktree, `origin/${base}`], { cwd: tap })
+  try {
+    must(context, ['ruby', 'scripts/propose-tool-release.rb', formula, '/dev/stdin'], {
+      cwd: worktree,
+      input: JSON.stringify(release)
+    })
+    const tool = formula.slice('Formula/'.length, -'.rb'.length)
+    must(
+      context,
+      ['git', 'commit', '--quiet', '-m', `chore(formula): advance ${tool} to ${release.tag_name}`, '--', formula],
+      {
+        cwd: worktree
+      }
+    )
+    must(context, ['git', 'push', '--quiet', 'origin', `HEAD:refs/heads/${branch}`], { cwd: worktree })
+  } finally {
+    context.run(['git', 'worktree', 'remove', '--force', worktree], { cwd: tap })
+  }
+}
+
+/** Step 1: brings the tap's formula to the release through the formula pull request. */
+export function advanceTap(
+  context: Context,
+  options: Options,
+  registry: readonly RegistryEntry[]
+): Release | undefined {
+  const entry = registry.find((candidate) => candidate.key === TAP)
+  const tap = repositoryPath(context, TAP)
+  if (!entry || !tap) throw new StepError(`${TAP} is not checked out in the local KI registry`)
+  const repo = entry.identity
+  const formula = `Formula/${options.tool}.rb`
+  const base = defaultBranch(context, tap)
+  must(context, ['git', 'fetch', '--quiet', 'origin'], { cwd: tap })
+  const onMain = context.run(['git', 'show', `origin/${base}:${formula}`], { cwd: tap })
+  if (onMain.code !== 0) throw new StepError(`${repo} has no ${formula} on ${base}`)
+  const current = formulaRelease(context, tap, onMain.stdout)
+  const release = resolveRelease(context, current.source_repository, options.tag)
+  const tag = release.tag_name
+  const order = compareVersions(current.version, tag)
+  if (order === 0) {
+    context.log(`tap: ${formula} already at ${tag}`)
+    return release
+  }
+  if (order > 0) {
+    context.log(`tap: ${formula} at ${current.version} is newer than ${tag}; left as it is`)
+    return release
+  }
+  const branch = `automation/formula-${options.tool}-${tag}`
+  const pull = findPullRequest(context, repo, branch)
+  if (pull && pull.state !== 'OPEN')
+    throw new StepError(`pull request #${pull.number} for ${branch} is ${pull.state.toLowerCase()}; resolve it by hand`)
+  if (options.dryRun) {
+    if (pull) context.log(`tap: would run CI on open pull request #${pull.number} (${branch}) and merge it`)
+    else {
+      context.log(`tap: would advance ${formula} ${current.version} -> ${tag} on ${branch}`)
+      context.log(`tap: would open the pull request, run CI on ${branch} and merge it`)
+    }
+    return release
+  }
+  let number = pull?.number
+  if (number === undefined) {
+    const remote = context.run(['git', 'ls-remote', '--exit-code', '--heads', 'origin', branch], { cwd: tap })
+    if (remote.code === 0) throw new StepError(`branch ${branch} exists without a pull request; resolve it by hand`)
+    pushProposal(context, tap, formula, release, branch, base)
+    context.log(`tap: pushed ${branch} advancing ${formula} ${current.version} -> ${tag}`)
+    const url = must(context, [
+      'gh',
+      'pr',
+      'create',
+      '-R',
+      repo,
+      '--base',
+      base,
+      '--head',
+      branch,
+      '--title',
+      `Advance ${options.tool} to ${tag}`,
+      '--body',
+      `Exact formula update for immutable ${current.source_repository}@${tag}, proposed by the local post-release script (tools-ki scripts/post-release.ts). It merges by squash once the KI governance and Homebrew formula gates jobs pass on this branch.`
+    ]).trim()
+    number = Number(url.split('/').pop())
+    context.log(`tap: opened pull request #${number}`)
+  }
+  const head = must(context, [
+    'gh',
+    'pr',
+    'view',
+    String(number),
+    '-R',
+    repo,
+    '--json',
+    'headRefOid',
+    '--jq',
+    '.headRefOid'
+  ])
+  passCi(context, repo, branch, head.trim(), options.tool)
+  must(context, ['gh', 'pr', 'merge', String(number), '-R', repo, '--squash', '--admin'])
+  context.log(`tap: merged pull request #${number}`)
+  must(context, ['git', 'fetch', '--quiet', 'origin'], { cwd: tap })
+  const problem = checkoutProblem(context, tap, base, false)
+  context.log(
+    problem ? `tap: local checkout not fast-forwarded: ${problem}` : `tap: local checkout level with origin/${base}`
+  )
+  return release
+}
+
+/** Step 2, for `ki`: moves `.github/ki-version` in every registered checkout that carries one. Returns the skip count. */
+export function bumpPins(context: Context, tag: string, dryRun: boolean, registry: readonly RegistryEntry[]): number {
+  let attention = 0
+  const skip = (key: string, reason: string) => {
+    attention++
+    context.log(`pin ${key}: skipped, ${reason}`)
+  }
+  for (const entry of registry) {
+    const path = repositoryPath(context, entry.key)
+    if (!path) {
+      if (entry.state !== 'available') context.log(`pin ${entry.key}: not checked out on this machine; not checked`)
+      continue
+    }
+    if (!existsSync(join(path, PIN))) continue
+    try {
+      if (context.run(['git', 'fetch', '--quiet', 'origin'], { cwd: path }).code !== 0) {
+        skip(entry.key, 'fetch failed')
+        continue
+      }
+      const branch = defaultBranch(context, path)
+      const remote = context.run(['git', 'show', `origin/${branch}:${PIN}`], { cwd: path })
+      if (remote.code !== 0) {
+        skip(entry.key, `no ${PIN} on origin/${branch}`)
+        continue
+      }
+      const pin = remote.stdout.trim()
+      if (!VERSION.test(pin)) {
+        skip(entry.key, `${PIN} holds ${JSON.stringify(pin)}, not vX.Y.Z`)
+        continue
+      }
+      const order = compareVersions(pin, tag)
+      if (order === 0) {
+        context.log(`pin ${entry.key}: already at ${tag}`)
+        continue
+      }
+      if (order > 0) {
+        context.log(`pin ${entry.key}: at ${pin}, newer than ${tag}; left as it is`)
+        continue
+      }
+      const problem = checkoutProblem(context, path, branch, dryRun)
+      if (problem) {
+        skip(entry.key, problem)
+        continue
+      }
+      if (dryRun) {
+        context.log(`pin ${entry.key}: would move ${pin} -> ${tag}, commit and push`)
+        continue
+      }
+      writeFileSync(join(path, PIN), `${tag}\n`)
+      const commit = context.run(['git', 'commit', '--quiet', '-m', `chore(ci): install ki ${tag}`, '--', PIN], {
+        cwd: path
+      })
+      if (commit.code !== 0) {
+        context.run(['git', 'checkout', '--', PIN], { cwd: path })
+        skip(entry.key, `commit refused: ${(commit.stderr || commit.stdout).trim().split('\n').pop() ?? ''}`)
+        continue
+      }
+      if (context.run(['git', 'push', '--quiet', 'origin', `HEAD:refs/heads/${branch}`], { cwd: path }).code !== 0) {
+        skip(entry.key, `committed ${pin} -> ${tag} but the push failed; push it by hand`)
+        continue
+      }
+      context.log(`pin ${entry.key}: moved ${pin} -> ${tag}, pushed`)
+    } catch (error) {
+      skip(entry.key, error instanceof Error ? error.message : String(error))
+    }
+  }
+  return attention
+}
+
+/** Runs the sweep and returns the process exit code: 0 when everything is done or already current. */
+export function postRelease(context: Context, options: Options): number {
+  const registry = readRegistry(context)
+  let release: Release | undefined
+  try {
+    release = advanceTap(context, options, registry)
+  } catch (error) {
+    context.log(`tap: failed, ${error instanceof Error ? error.message : String(error)}`)
+    if (options.tool === 'ki') context.log('pin: not attempted, since the tap step did not finish')
+    return 1
+  }
+  if (options.tool !== 'ki' || !release) return 0
+  const attention = bumpPins(context, release.tag_name, options.dryRun, registry)
+  if (attention > 0) context.log(`post-release: ${attention} repository(ies) need attention`)
+  return attention > 0 ? 1 : 0
+}
+
+if (import.meta.main) {
+  let options: Options
+  try {
+    options = parseArgs(process.argv.slice(2))
+  } catch (error) {
+    process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`)
+    process.exit(2)
+  }
+  const context: Context = { run: runProcess, log: (line) => process.stdout.write(`${line}\n`), pollMs: 5000 }
+  process.exitCode = postRelease(context, options)
+}
