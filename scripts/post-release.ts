@@ -112,11 +112,21 @@ function must(context: Context, command: readonly string[], options?: CommandOpt
   return result.stdout
 }
 
+/**
+ * The local KI registry. `ki registry list` exits 1 while any entry is unavailable on this machine, but still prints the
+ * whole versioned document, so the document decides rather than the exit status.
+ */
 function readRegistry(context: Context): RegistryEntry[] {
-  const document = JSON.parse(must(context, ['ki', 'registry', 'list', '--format', 'json'])) as {
-    repositories?: RegistryEntry[]
+  const result = context.run(['ki', 'registry', 'list', '--format', 'json'])
+  let document: { schema?: string; repositories?: RegistryEntry[] } = {}
+  try {
+    document = JSON.parse(result.stdout) as typeof document
+  } catch {
+    // Reported below.
   }
-  return document.repositories ?? []
+  if (document.schema !== 'ki/registry/v1' || !Array.isArray(document.repositories))
+    throw new StepError(`ki registry list gave no registry document: ${(result.stderr || result.stdout).trim()}`)
+  return document.repositories
 }
 
 function repositoryPath(context: Context, key: string): string | undefined {
@@ -374,9 +384,9 @@ export function bumpPins(context: Context, tag: string, dryRun: boolean, registr
     context.log(`pin ${key}: skipped, ${reason}`)
   }
   for (const entry of registry) {
-    const path = repositoryPath(context, entry.key)
-    if (!path) {
-      if (entry.state !== 'available') context.log(`pin ${entry.key}: not checked out on this machine; not checked`)
+    const path = entry.state === 'available' ? repositoryPath(context, entry.key) : undefined
+    if (!path || !existsSync(path)) {
+      context.log(`pin ${entry.key}: not checked out on this machine; not checked`)
       continue
     }
     if (!existsSync(join(path, PIN))) continue
@@ -437,9 +447,10 @@ export function bumpPins(context: Context, tag: string, dryRun: boolean, registr
 
 /** Runs the sweep and returns the process exit code: 0 when everything is done or already current. */
 export function postRelease(context: Context, options: Options): number {
-  const registry = readRegistry(context)
+  let registry: RegistryEntry[]
   let release: Release | undefined
   try {
+    registry = readRegistry(context)
     release = advanceTap(context, options, registry)
   } catch (error) {
     context.log(`tap: failed, ${error instanceof Error ? error.message : String(error)}`)

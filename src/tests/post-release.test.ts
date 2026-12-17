@@ -103,13 +103,15 @@ function fakeRun(fakes: Fakes, calls: string[][]): Run {
     calls.push([...command])
     const [program, ...args] = command
     if (program === 'ki') {
-      if (args[0] === 'registry')
-        return ok(
-          JSON.stringify({
-            schema: 'ki/registry/v1',
-            repositories: fakes.registry.map(({ key, identity, state }) => ({ key, identity, state }))
-          })
-        )
+      if (args[0] === 'registry') {
+        const document = JSON.stringify({
+          schema: 'ki/registry/v1',
+          repositories: fakes.registry.map(({ key, identity, state }) => ({ key, identity, state }))
+        })
+        // Like the real command, exit 1 while an entry is unavailable but still print the document.
+        const unavailable = fakes.registry.some((entry) => entry.state !== 'available')
+        return { code: unavailable ? 1 : 0, stdout: document, stderr: '' }
+      }
       const entry = fakes.registry.find((candidate) => candidate.key === args[2])
       return entry?.path ? ok(`${entry.path}\n`) : fail('not registered')
     }
@@ -391,11 +393,16 @@ describe('tap', () => {
   })
 
   test('runs the pin sweep after a current tap and leaves a newer formula alone', () => {
-    const { tap, registry } = tapFixture('v0.27.4')
+    const fixture = tapFixture('v0.27.4')
+    const { tap } = fixture
+    const registry = [...fixture.registry, { key: 'away', identity: 'knowledgeislands/away', state: 'unavailable' }]
     const { gh } = github(tap, release('v0.27.4'))
     const lines: string[] = []
     expect(postRelease(context(fakeRun({ registry, gh }, []), lines), { tool: 'ki', dryRun: false })).toBe(0)
-    expect(lines).toEqual(['tap: Formula/ki.rb already at v0.27.4'])
+    expect(lines).toEqual([
+      'tap: Formula/ki.rb already at v0.27.4',
+      'pin away: not checked out on this machine; not checked'
+    ])
 
     const older = github(tap, release('v0.27.1'))
     lines.length = 0
@@ -406,6 +413,19 @@ describe('tap', () => {
         dryRun: false
       })
     ).toBe(0)
-    expect(lines).toEqual(['tap: Formula/ki.rb at v0.27.4 is newer than v0.27.1; left as it is'])
+    expect(lines).toEqual([
+      'tap: Formula/ki.rb at v0.27.4 is newer than v0.27.1; left as it is',
+      'pin away: not checked out on this machine; not checked'
+    ])
+  })
+
+  test('stops when the registry gives no document', () => {
+    const lines: string[] = []
+    const run: Run = (command) => (command[0] === 'ki' ? fail('no registry') : fail('not expected'))
+    expect(postRelease(context(run, lines), { tool: 'ki', dryRun: true })).toBe(1)
+    expect(lines).toEqual([
+      'tap: failed, ki registry list gave no registry document: no registry',
+      'pin: not attempted, since the tap step did not finish'
+    ])
   })
 })
