@@ -4,13 +4,13 @@ Run `ki territory list` to discover registered Capital handles. A Capital's expl
 
 ## Select and narrow
 
-Use `ki territory show -t knowledge-islands --verbose` for one territory, `ki territory show --estate` for the registered estate, or `ki territory show --principals` for the territory Capitals alone. Add `-f tools- -f apps-` to keep directory basenames starting with either literal prefix. Matching is case-sensitive; glob metacharacters are ordinary characters. An empty prefix or no matches fails.
+Use `ki territory show -t ki --verbose` for one territory, `ki territory show --estate` for the registered estate, or `ki territory show --principals` for the territory Capitals alone. Add `-f tools- -f apps-` to keep directory basenames starting with either literal prefix. Matching is case-sensitive; glob metacharacters are ordinary characters. An empty prefix or no matches fails.
 
-Supported repository commands use the same selectors, for example `ki repo -t knowledge-islands -f tools- audit`. Filter alone narrows the existing current-repository or mGit workspace default. Primary territory, estate and explicit repository scopes cannot be combined.
+Supported repository commands use the same selectors, for example `ki repo -t ki -f tools- audit`. Filter alone narrows the existing current-repository or mGit workspace default. Primary territory, estate and explicit repository scopes cannot be combined.
 
 ## Read island condition
 
-`ki territory show` gives each island's maturity and health on its row, for example `tools-ki · maturity settled · health in decline`. Maturity is what the island declares as `maturity` in `[skills.ki-repo]` of its `.ki.toml`: `founding`, `growing`, `settled` or `thriving`. Health comes from the latest whole-repository `ki repo audit` run on this machine: any failure, or an audit that could not complete, reads as in ruin; otherwise any warning reads as in decline; otherwise sound. Run `ki repo -t knowledge-islands audit` to refresh it; an audit narrowed with `--skill`, `--staged` or `--paths` leaves the last reading in place. An island with no valid declaration or no recorded audit shows unknown. Add `--verbose` for the declaration state and the audit's time and counts, or `--format json` for the versioned `ki/territory/v1` form that the Observatory reads.
+`ki territory show` gives each island's maturity and health on its row, for example `tools-ki · maturity settled · health in decline`. Maturity is what the island declares as `maturity` in `[skills.ki-repo]` of its `.ki.toml`: `founding`, `growing`, `settled` or `thriving`. Health comes from the latest whole-repository `ki repo audit` run on this machine: any failure, or an audit that could not complete, reads as in ruin; otherwise any warning reads as in decline; otherwise sound. Run `ki repo -t ki audit` to refresh it; an audit narrowed with `--skill`, `--staged` or `--paths` leaves the last reading in place. An island with no valid declaration or no recorded audit shows unknown. Add `--verbose` for the declaration state and the audit's time and counts, or `--format json` for the versioned `ki/territory/v1` form that the Observatory reads.
 
 ## Open the Principals
 
@@ -20,11 +20,11 @@ Use `ki territory open --principals --target zed` to open them in that order. Ze
 
 ## Consume roots safely
 
-Use `ki territory roots --null -t knowledge-islands -f tools-` for NUL-delimited absolute primary checkout roots. Buffer the complete output and check exit status before acting. This handles paths containing spaces or line feeds and gives no partial stdout on failure. A member that cannot be resolved is left out with a `ki: warning:` line on stderr, so read stderr too when every member matters.
+Use `ki territory roots --null -t ki -f tools-` for NUL-delimited absolute primary checkout roots. Buffer the complete output and check exit status before acting. This handles paths containing spaces or line feeds and gives no partial stdout on failure. A member that cannot be resolved is left out with a `ki: warning:` line on stderr, so read stderr too when every member matters.
 
 ## Verify and recover
 
-Use `ki territory audit -t knowledge-islands` to validate the selected territory. Each member it cannot resolve is a finding with its repair, and the other members are still checked:
+Use `ki territory audit -t ki` to validate the selected territory. Each member it cannot resolve is a finding with its repair, and the other members are still checked:
 
 | Condition | What it means | Repair |
 | --- | --- | --- |
@@ -36,7 +36,7 @@ Use `ki territory audit -t knowledge-islands` to validate the selected territory
 
 Other commands that take `--territory`, such as `ki repo audit`, still fail before operations on any of these. A registered unavailable root excluded by a filter does not block the remaining selection.
 
-Use `ki territory open -t knowledge-islands --target zed` to open local roots. For a read-only projection comparison, use `ki territory inspect -t knowledge-islands --target vscode --workspace <absolute-code-workspace-file>` or select an explicit Zed workspace ID. Legacy Agora membership, inclusions and reference association commands are retired; existing historical local files remain untouched.
+Use `ki territory open -t ki --target zed` to open local roots. For a read-only projection comparison, use `ki territory inspect -t ki --target vscode --workspace <absolute-code-workspace-file>` or select an explicit Zed workspace ID. Legacy Agora membership, inclusions and reference association commands are retired; existing historical local files remain untouched.
 
 ## Rank your territories
 

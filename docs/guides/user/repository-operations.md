@@ -16,7 +16,7 @@ Territory registration must be complete before filtering. Selected roots must be
 
 ```sh
 ki repo audit --repo .
-ki repo -t knowledge-islands --filter tools- audit --concise
+ki repo -t ki --filter tools- audit --concise
 ki repo audit --estate --concise
 ```
 
