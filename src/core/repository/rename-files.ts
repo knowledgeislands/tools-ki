@@ -26,6 +26,8 @@ import {
   type RenamedPath
 } from './rename-mentions.ts'
 import {
+  type ApplyJournal,
+  beginJournal,
   bodyCandidates,
   decoded,
   escapesRoot,
@@ -36,8 +38,11 @@ import {
   outsideReference,
   type PlannedRewrite,
   type RenameFilesContext,
+  recordCommit,
   rollBack,
   SOURCES,
+  touch,
+  touchFolder,
   waitForIndexLock
 } from './rename-scan.ts'
 import {
@@ -441,7 +446,9 @@ export const renameCommitMessage = (commit: Omit<RenameCommit, 'commit'>): strin
  * root. A zone's commit holds the renames of the paths that were in it and the links rewritten in its notes, whichever
  * zone the renamed target is in; the links rewritten in zones nothing was renamed in follow in one last `fix(links)`
  * commit, so no rewrite is left uncommitted. Refuses on a refusal, a dirty tree or an empty plan; the plan is read
- * again first so a stale one never lands. Nothing outside the root is written or committed.
+ * again first so a stale one never lands. Nothing outside the root is written or committed. A step that fails undoes
+ * only the apply's own commits and paths, and reports instead of undoing where another session's work has landed
+ * (`rollBack`); it never resets or cleans the whole tree.
  */
 export const applyFileRenames = async (
   context: RenameFilesContext,
@@ -459,18 +466,22 @@ export const applyFileRenames = async (
   if (plan.refusals.length > 0)
     throw new KiError(`refusing to rename: ${plan.refusals.join('; ')}`, 1, 'nothing was changed')
   if (plan.renames.length === 0 && plan.folderRenames.length === 0) return plan
-  // Nothing changes before the index lock is clear; a failure once changes begin puts the tree back as it was.
+  // Nothing changes before the index lock is clear; a failure once changes begin undoes only this apply's own work.
   await waitForIndexLock(context, plan.root)
-  const start = (await git(context, plan.root, ['rev-parse', 'HEAD'])).trim()
+  const journal = await beginJournal(context, plan.root)
   try {
-    return await executeRenames(context, plan)
+    return await executeRenames(context, plan, journal)
   } catch (error) {
-    return await rollBack(context, plan.root, start, error)
+    return await rollBack(context, plan.root, journal, error)
   }
 }
 
 /** The apply's changes: the renames, the rewrites and the commits of a plan already checked. */
-const executeRenames = async (context: RenameFilesContext, plan: FileRenamePlan): Promise<FileRenamePlan> => {
+const executeRenames = async (
+  context: RenameFilesContext,
+  plan: FileRenamePlan,
+  journal: ApplyJournal
+): Promise<FileRenamePlan> => {
   const renamed = new Map(plan.renames.map((rename) => [rename.from, rename.to]))
   const mapper = pathMapper(plan.folderRenames, renamed)
   const tracked = await trackedFiles(context, plan.root)
@@ -516,14 +527,23 @@ const executeRenames = async (context: RenameFilesContext, plan: FileRenamePlan)
       throw new KiError(`the index holds paths outside the rename (${stray.join(', ')}); nothing was committed`, 1)
     await git(context, plan.root, ['commit', '-q', '-m', renameCommitMessage({ zone, ...work })])
     const commit = (await git(context, plan.root, ['rev-parse', '--short', 'HEAD'])).trim()
+    await recordCommit(context, plan.root, journal)
     commits.push({ zone, commit, ...work })
   }
   for (const zone of zones) {
     const files = plan.renames.filter((rename) => zoneOf(rename.from) === zone)
     const folders = plan.folderRenames.filter((folder) => folderZone(folder.from) === zone)
+    const inZone = [...rewritten.keys()].filter((file) => zoneOf(file) === zone)
+    const expected = new Set<string>([
+      ...[...moved].filter(([from]) => zoneOf(from) === zone).flat(),
+      ...inZone.map((file) => mapper.finalPath(file))
+    ])
+    // Recorded before any of it changes, so a rollback knows which paths are the apply's own.
+    touch(journal, expected)
     for (const rename of files) {
       if (rename.caseOnly) {
         const temporary = posix.join(posix.dirname(rename.from), `.ki-rename-${counter++}-${posix.basename(rename.to)}`)
+        touch(journal, [temporary])
         await git(context, plan.root, ['mv', '--', rename.from, temporary])
         await git(context, plan.root, ['mv', '--', temporary, rename.to])
       } else await git(context, plan.root, ['mv', '--', rename.from, rename.to])
@@ -533,16 +553,12 @@ const executeRenames = async (context: RenameFilesContext, plan: FileRenamePlan)
       const to = posix.join(posix.dirname(folder.from), posix.basename(folder.to))
       if (folder.caseOnly) {
         const temporary = posix.join(posix.dirname(folder.from), `.ki-rename-${counter++}-${posix.basename(to)}`)
+        touchFolder(journal, temporary)
         await git(context, plan.root, ['mv', '--', folder.from, temporary])
         await git(context, plan.root, ['mv', '--', temporary, to])
       } else await git(context, plan.root, ['mv', '--', folder.from, to])
     }
-    const inZone = [...rewritten.keys()].filter((file) => zoneOf(file) === zone)
     for (const file of inZone) await writeFile(join(plan.root, mapper.finalPath(file)), rewritten.get(file) as string)
-    const expected = new Set<string>([
-      ...[...moved].filter(([from]) => zoneOf(from) === zone).flat(),
-      ...inZone.map((file) => mapper.finalPath(file))
-    ])
     await land(
       zone,
       {
@@ -555,6 +571,7 @@ const executeRenames = async (context: RenameFilesContext, plan: FileRenamePlan)
   }
   const left = [...rewritten.keys()].filter((file) => !zones.includes(zoneOf(file)))
   if (left.length > 0) {
+    touch(journal, left)
     for (const file of left) await writeFile(join(plan.root, file), rewritten.get(file) as string)
     await land(
       LINKS_ZONE,

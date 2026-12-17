@@ -958,6 +958,15 @@ chat export, chezmoi source tree, code source tree, graph folder and the like),
 counted as \fBSKIPPED\fR in the summary, and carried as \fBexempt\fR in the
 JSON; it changes neither \fBREFUSED\fR nor the exit status.
 \fB--format json\fR prints the plan as \fBki/rename-files/v1\fR. It pushes nothing.
+If a step fails part way, it undoes only its own work: it first checks that
+HEAD holds exactly the commits it made, on the branch it began on, and that
+the tree and index hold no change outside the paths it is working on; if so it
+moves the branch and index back to the starting commit with a mixed reset,
+deletes the files it created and restores the others from the starting commit
+by path, with no hard reset and no clean. If another session's commit, branch
+change, edited file or untracked file has appeared since the run began, it
+changes nothing further, exits non-zero and lists what it found, with its
+starting commit, its own commits and its paths, and how to restore by hand.
 .TP
 .B ki repo [repo-options] convert-links [--apply] [--zone <prefix>] [--case-insensitive] [--sample <count>] [--format <text|json>]
 Convert one repository's wikilinks to note-relative Markdown links, so a note
@@ -1001,6 +1010,15 @@ commit per zone, a zone being a top-level folder (or the root), each read back
 and staged by literal path. It refuses a dirty tree, a branch ahead of or
 behind its upstream (as already fetched; with no upstream it is not compared),
 and a repository under an OneDrive \fBsources-*\fR folder. It pushes nothing.
+If a step fails part way, it undoes only its own work: it first checks that
+HEAD holds exactly the commits it made, on the branch it began on, and that
+the tree and index hold no change outside the paths it is working on; if so it
+moves the branch and index back to the starting commit with a mixed reset,
+deletes the files it created and restores the others from the starting commit
+by path, with no hard reset and no clean. If another session's commit, branch
+change, edited file or untracked file has appeared since the run began, it
+changes nothing further, exits non-zero and lists what it found, with its
+starting commit, its own commits and its paths, and how to restore by hand.
 Converting before \fBki repo rename-files\fR, or after it, leaves every link
 resolving.
 .TP

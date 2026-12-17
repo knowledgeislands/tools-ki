@@ -5,7 +5,7 @@ import { tempDir } from '../../tests/temp-dir.ts'
 import { type Runner, runCommand } from '../runtime/runner.ts'
 import { applyConvertLinks } from './convert-links.ts'
 import { applyFileRenames } from './rename-files.ts'
-import { git, type RenameFilesContext, rollBack, waitForIndexLock } from './rename-scan.ts'
+import { beginJournal, git, type RenameFilesContext, rollBack, waitForIndexLock } from './rename-scan.ts'
 
 const identity = {
   GIT_AUTHOR_NAME: 'ki',
@@ -163,63 +163,275 @@ describe('a held index lock', () => {
   })
 })
 
-describe('a failure part way', () => {
-  const commitFails =
-    (root: string): Runner =>
-    (command, arguments_, environment, limits) =>
-      arguments_.includes('commit')
-        ? Promise.resolve({ exitCode: 1, output: `fatal: commit refused in ${root}` })
-        : runCommand(command, arguments_, environment, limits)
+/** Two zones and a folder to rename, so an apply makes several commits and moves a folder. */
+const wide = async (): Promise<{ root: string; lock: string }> => {
+  const { root, lock } = await fixture()
+  const run = (...arguments_: string[]) => runCommand('git', ['-C', root, ...arguments_], identity)
+  await mkdir(join(root, 'Big Folder'), { recursive: true })
+  await writeFile(join(root, 'Big Folder/Inner Note.md'), '# Inner\n')
+  await writeFile(join(root, 'Root Note.md'), '[inner](Big%20Folder/Inner%20Note.md)\n')
+  await run('add', '--all')
+  await run('commit', '-q', '-m', 'wide')
+  return { root, lock }
+}
 
+const status = async (root: string): Promise<string> =>
+  (await runCommand('git', ['-C', root, 'status', '--porcelain'], identity)).output
+
+const gitIn = (root: string, ...arguments_: string[]) => runCommand('git', ['-C', root, ...arguments_], identity)
+
+/** A runner that, on its `nth` commit, does `meanwhile` as another session would and then fails the commit. */
+const failingCommit =
+  (nth: number, meanwhile: () => Promise<unknown>): Runner =>
+  async (command, arguments_, environment, limits) => {
+    if (arguments_.includes('commit') && --nth === 0) {
+      await meanwhile()
+      return { exitCode: 1, output: 'fatal: commit refused' }
+    }
+    return runCommand(command, arguments_, environment, limits)
+  }
+
+const options = { skip: [] }
+
+describe('a failure part way', () => {
   test('a rename that cannot commit is rolled back, renames and rewrites both', async () => {
     const { root, lock } = await fixture()
     const before = await head(root)
-    const { context: run } = context(lock, undefined, commitFails(root))
-    await expect(applyFileRenames(run, root, undefined, { skip: [] })).rejects.toThrow('commit refused')
+    const { context: run } = context(
+      lock,
+      undefined,
+      failingCommit(1, () => Promise.resolve())
+    )
+    const error = (await applyFileRenames(run, root, undefined, options).catch((caught: unknown) => caught)) as Error
+    expect(error.message).toBe('git commit failed in ' + root + '\nfatal: commit refused')
+    expect(String((error as { next?: string }).next)).toContain(`repository is at ${before}`)
     expect(await exists(join(root, 'docs/My Notes.md'))).toBe(true)
     expect(await exists(join(root, 'docs/my-notes.md'))).toBe(false)
     expect(await readFile(join(root, 'docs/index.md'), 'utf8')).toContain('(My%20Notes.md)')
     expect(await head(root)).toBe(before)
-    expect((await runCommand('git', ['-C', root, 'status', '--porcelain'], identity)).output).toBe('')
+    expect(await status(root)).toBe('')
+  })
+
+  test('commits and a moved folder already made are undone by path, the tree otherwise as it was', async () => {
+    const { root, lock } = await wide()
+    const before = await head(root)
+    const { context: run } = context(
+      lock,
+      undefined,
+      failingCommit(2, () => Promise.resolve())
+    )
+    await expect(applyFileRenames(run, root, undefined, options)).rejects.toThrow('commit refused')
+    expect(await head(root)).toBe(before)
+    expect(await status(root)).toBe('')
+    expect(await exists(join(root, 'Big Folder/Inner Note.md'))).toBe(true)
+    expect(await exists(join(root, 'big-folder'))).toBe(false)
+    expect(await exists(join(root, 'root-note.md'))).toBe(false)
+    expect(await readFile(join(root, 'Root Note.md'), 'utf8')).toContain('Big%20Folder/Inner%20Note.md')
+  })
+
+  test('a folder renamed only in case, caught between its two moves, is put back', async () => {
+    const { root, lock } = await fixture()
+    await mkdir(join(root, 'Archive'), { recursive: true })
+    await writeFile(join(root, 'Archive/note.md'), '# Note\n')
+    await gitIn(root, 'add', '--all')
+    await gitIn(root, 'commit', '-q', '-m', 'archive')
+    const before = await head(root)
+    let moves = 0
+    const stopping: Runner = (command, arguments_, environment, limits) => {
+      if (arguments_.includes('mv') && arguments_.includes('Archive') && ++moves === 1)
+        return runCommand(command, arguments_, environment, limits).then(() => ({
+          exitCode: 1,
+          output: 'fatal: cut off'
+        }))
+      return runCommand(command, arguments_, environment, limits)
+    }
+    // The second move is never made: the failure comes straight after the first.
+    const { context: run } = context(lock, undefined, stopping)
+    await expect(applyFileRenames(run, root, undefined, options)).rejects.toThrow('cut off')
+    expect(await head(root)).toBe(before)
+    expect(await status(root)).toBe('')
+    expect(await exists(join(root, 'Archive/note.md'))).toBe(true)
   })
 
   test('a conversion that cannot commit is rolled back', async () => {
     const { root, lock } = await fixture()
-    const { context: run } = context(lock, undefined, commitFails(root))
+    const { context: run } = context(
+      lock,
+      undefined,
+      failingCommit(1, () => Promise.resolve())
+    )
     await expect(applyConvertLinks(run, root, { zones: [], caseInsensitive: false, sample: 0 })).rejects.toThrow(
       'commit refused'
     )
     expect(await readFile(join(root, 'docs/index.md'), 'utf8')).toContain('[[Plan]]')
-    expect((await runCommand('git', ['-C', root, 'status', '--porcelain'], identity)).output).toBe('')
+    expect(await status(root)).toBe('')
+  })
+
+  test('a file another session creates mid-run stops the rollback, and nothing is reset or cleaned', async () => {
+    const { root, lock } = await wide()
+    const { context: run } = context(
+      lock,
+      undefined,
+      failingCommit(2, () => writeFile(join(root, 'foreign.txt'), 'theirs\n'))
+    )
+    const start = await head(root)
+    const error = (await applyFileRenames(run, root, undefined, options).catch((caught: unknown) => caught)) as Error
+    expect(error.message).toContain('nothing was rolled back')
+    expect(error.message).toContain('foreign.txt (untracked)')
+    expect(error.message).toContain(`started at ${start}`)
+    expect(error.message).toContain('made 1 commit (')
+    expect(error.message).toContain('root-note.md')
+    expect(String((error as { next?: string }).next)).toContain(`git reset -q ${start}`)
+    expect(await readFile(join(root, 'foreign.txt'), 'utf8')).toBe('theirs\n')
+    expect(await head(root)).not.toBe(start)
+    expect(await exists(join(root, 'root-note.md'))).toBe(true)
+  })
+
+  test('a tracked file another session edits mid-run stops the rollback and keeps the edit', async () => {
+    const { root, lock } = await fixture()
+    await writeFile(join(root, 'keep.txt'), 'mine\n')
+    await gitIn(root, 'add', '--all')
+    await gitIn(root, 'commit', '-q', '-m', 'keep')
+    const { context: run } = context(
+      lock,
+      undefined,
+      failingCommit(1, () => writeFile(join(root, 'keep.txt'), 'edited elsewhere\n'))
+    )
+    const error = (await applyFileRenames(run, root, undefined, options).catch((caught: unknown) => caught)) as Error
+    expect(error.message).toContain('keep.txt (status  M)')
+    expect(error.message).toContain('made 0 commits')
+    expect(await readFile(join(root, 'keep.txt'), 'utf8')).toBe('edited elsewhere\n')
+    expect(await exists(join(root, 'docs/my-notes.md'))).toBe(true)
+  })
+
+  test('a file the apply committed that another session edits afterwards is theirs', async () => {
+    const { root, lock } = await wide()
+    const { context: run } = context(
+      lock,
+      undefined,
+      failingCommit(2, () => writeFile(join(root, 'root-note.md'), 'edited elsewhere\n'))
+    )
+    const error = (await applyFileRenames(run, root, undefined, options).catch((caught: unknown) => caught)) as Error
+    expect(error.message).toContain('root-note.md (status  M)')
+    expect(await readFile(join(root, 'root-note.md'), 'utf8')).toBe('edited elsewhere\n')
+  })
+
+  test('a commit another session makes mid-run stops the rollback', async () => {
+    const { root, lock } = await fixture()
+    const { context: run } = context(
+      lock,
+      undefined,
+      failingCommit(1, () => gitIn(root, 'commit', '-q', '--allow-empty', '-m', 'theirs'))
+    )
+    const error = (await applyFileRenames(run, root, undefined, options).catch((caught: unknown) => caught)) as Error
+    const theirs = await head(root)
+    expect(error.message).toContain(`commits that are not the apply's: ${theirs}`)
+    expect(await exists(join(root, 'docs/my-notes.md'))).toBe(true)
+  })
+
+  test('a branch another session switches to mid-run stops the rollback', async () => {
+    const { root, lock } = await fixture()
+    const { context: run } = context(
+      lock,
+      undefined,
+      failingCommit(1, () => gitIn(root, 'checkout', '-q', '-b', 'elsewhere'))
+    )
+    const error = (await applyFileRenames(run, root, undefined, options).catch((caught: unknown) => caught)) as Error
+    expect(error.message).toContain('the checked-out branch is refs/heads/elsewhere, not refs/heads/main')
+  })
+
+  test('a conversion meets another session the same way', async () => {
+    const { root, lock } = await fixture()
+    const { context: run } = context(
+      lock,
+      undefined,
+      failingCommit(1, () => writeFile(join(root, 'foreign.txt'), 'theirs\n'))
+    )
+    const error = (await applyConvertLinks(run, root, { zones: [], caseInsensitive: false, sample: 0 }).catch(
+      (caught: unknown) => caught
+    )) as Error
+    expect(error.message).toContain('foreign.txt (untracked)')
+    expect(await readFile(join(root, 'docs/index.md'), 'utf8')).not.toContain('[[Plan]]')
+  })
+
+  test('commits lost from or reordered on HEAD are reported', async () => {
+    const { root, lock } = await fixture()
+    const { context: run } = context(lock, undefined)
+    const start = await head(root)
+    await gitIn(root, 'commit', '-q', '--allow-empty', '-m', 'one')
+    const one = await head(root)
+    await gitIn(root, 'commit', '-q', '--allow-empty', '-m', 'two')
+    const two = await head(root)
+    const journal = (commits: string[]) => ({
+      start,
+      branch: 'refs/heads/main',
+      commits,
+      settled: new Set<string>(),
+      pending: new Set<string>(),
+      pendingFolders: new Set<string>()
+    })
+    const lost = await rollBack(run, root, journal([one, two, 'f'.repeat(40)]), 'boom').catch(
+      (c: unknown) => c as Error
+    )
+    expect(lost.message).toContain(`no longer on HEAD: ${'f'.repeat(40)}`)
+    const reordered = await rollBack(run, root, journal([two, one]), 'boom').catch((c: unknown) => c as Error)
+    expect(reordered.message).toContain('no longer in the order')
+    expect(await head(root)).toBe(two)
+  })
+
+  test('a failure before anything changed leaves everything as it was', async () => {
+    const { root, lock } = await fixture()
+    const before = await head(root)
+    const { context: run } = context(lock, undefined)
+    const journal = await beginJournal(run, root)
+    const error = await rollBack(run, root, journal, new Error('early')).catch((caught: unknown) => caught as Error)
+    expect(error.message).toBe('early')
+    expect(await head(root)).toBe(before)
+    expect(await status(root)).toBe('')
   })
 
   test('a rollback that fails too says how to restore by hand', async () => {
     const { root, lock } = await fixture()
-    const start = await head(root)
     const refusing: Runner = (command, arguments_, environment, limits) =>
-      arguments_.includes('reset') ? Promise.reject('no reset') : runCommand(command, arguments_, environment, limits)
+      arguments_.includes('status') ? Promise.reject('no status') : runCommand(command, arguments_, environment, limits)
     const { context: run } = context(lock, undefined, refusing)
-    const error = await rollBack(run, root, start, 'boom').catch((caught: unknown) => caught as Error)
+    const journal = await beginJournal(run, root)
+    const error = await rollBack(run, root, journal, 'boom').catch((caught: unknown) => caught as Error)
     expect(error.message).toContain('boom')
-    expect(error.message).toContain('rolling back failed too: no reset')
-    expect(String((error as { next?: string }).next)).toContain(`git reset --hard ${start}`)
+    expect(error.message).toContain('rolling back failed too: no status')
+    expect(String((error as { next?: string }).next)).toContain(`git reset -q ${journal.start}`)
+    expect(String((error as { next?: string }).next)).not.toContain('git reset --hard')
   })
 
   test('a rollback whose git call fails names that failure', async () => {
-    const { root, lock } = await fixture()
-    const start = await head(root)
+    const { root, lock } = await wide()
     const refusing: Runner = (command, arguments_, environment, limits) =>
       arguments_.includes('reset')
         ? Promise.resolve({ exitCode: 1, output: 'fatal: reset refused' })
         : runCommand(command, arguments_, environment, limits)
     const { context: run } = context(lock, undefined, refusing)
-    await expect(rollBack(run, root, start, new Error('first'))).rejects.toThrow('reset refused')
+    await expect(applyFileRenames(run, root, undefined, options)).resolves.toBeDefined()
+    const journal = await beginJournal(run, root)
+    journal.pending.add('Root Note.md')
+    await expect(rollBack(run, root, journal, new Error('first'))).rejects.toThrow('reset refused')
   })
 
   test('a rollback reports a failure that is not an Error as text', async () => {
     const { root, lock } = await fixture()
     const { context: run } = context(lock, undefined)
-    const error = await rollBack(run, root, await head(root), 42).catch((caught: unknown) => caught as Error)
+    const error = await rollBack(run, root, await beginJournal(run, root), 42).catch(
+      (caught: unknown) => caught as Error
+    )
     expect(error.message).toBe('42')
+  })
+
+  test('a long account of the apply is cut short', async () => {
+    const { root, lock } = await fixture()
+    const { context: run } = context(lock, undefined)
+    const journal = await beginJournal(run, root)
+    for (let index = 0; index < 25; index++) journal.settled.add(`n${index}.md`)
+    await writeFile(join(root, 'foreign.txt'), 'x')
+    const error = await rollBack(run, root, journal, 'boom').catch((caught: unknown) => caught as Error)
+    expect(error.message).toContain('and 5 more')
   })
 })

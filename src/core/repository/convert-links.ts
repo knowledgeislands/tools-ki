@@ -10,7 +10,17 @@ import {
   type LinkEvent,
   resolutionMismatches
 } from './convert-links-note.ts'
-import { git, type RenameFilesContext, rollBack, SOURCES, waitForIndexLock } from './rename-scan.ts'
+import {
+  type ApplyJournal,
+  beginJournal,
+  git,
+  type RenameFilesContext,
+  recordCommit,
+  rollBack,
+  SOURCES,
+  touch,
+  waitForIndexLock
+} from './rename-scan.ts'
 import { linksLeftAlone, readDeclaration, skipRules } from './rename-skips.ts'
 
 export type { RenameFilesContext } from './rename-scan.ts'
@@ -241,7 +251,9 @@ const CHUNK = 200
 /**
  * Applies a plan: each zone's notes are written, read back, staged by literal path and committed on their own, so a
  * zone is one commit to review or revert. Refuses on a dirty tree, a branch ahead of or behind its upstream, and a
- * conversion whose links would resolve differently; the plan is read again first so a stale one never lands.
+ * conversion whose links would resolve differently; the plan is read again first so a stale one never lands. A step that
+ * fails undoes only the zones' own commits and notes, and reports instead of undoing where another session's work has
+ * landed (`rollBack`).
  */
 export const applyConvertLinks = async (
   context: RenameFilesContext,
@@ -267,26 +279,29 @@ export const applyConvertLinks = async (
       1,
       'nothing was changed'
     )
-  // Nothing changes before the index lock is clear; a failure once changes begin puts the tree back as it was.
+  // Nothing changes before the index lock is clear; a failure once changes begin undoes only this apply's own work.
   await waitForIndexLock(context, plan.root)
-  const start = (await git(context, plan.root, ['rev-parse', 'HEAD'])).trim()
+  const journal = await beginJournal(context, plan.root)
   try {
-    return await convertZones(context, plan, edits)
+    return await convertZones(context, plan, edits, journal)
   } catch (error) {
-    return await rollBack(context, plan.root, start, error)
+    return await rollBack(context, plan.root, journal, error)
   }
 }
 
 const convertZones = async (
   context: RenameFilesContext,
   plan: ConvertLinksPlan,
-  edits: Awaited<ReturnType<typeof compute>>['edits']
+  edits: Awaited<ReturnType<typeof compute>>['edits'],
+  journal: ApplyJournal
 ): Promise<ConvertLinksPlan> => {
   const commits: ZoneCommit[] = []
   for (const summary of plan.zones.filter((zone) => zone.notes > 0)) {
     const zoneEdits = edits.filter((edit) => edit.zone === summary.zone)
-    for (const edit of zoneEdits) await writeFile(join(plan.root, edit.path), edit.output)
     const paths = zoneEdits.map((edit) => edit.path)
+    // Recorded before any is written, so a rollback knows which paths are the apply's own.
+    touch(journal, paths)
+    for (const edit of zoneEdits) await writeFile(join(plan.root, edit.path), edit.output)
     // Read back before anything is staged: a note that is not what was planned is put back, and nothing lands.
     /* v8 ignore next 4 -- a write that reads back differently is a failing disk, which a fixture cannot make */
     for (const edit of zoneEdits)
@@ -304,6 +319,7 @@ const convertZones = async (
     if (stray.length > 0)
       throw new KiError(`the index holds paths outside the conversion (${stray.join(', ')}); nothing was committed`, 1)
     await git(context, plan.root, ['commit', '-q', '-m', convertCommitMessage(summary.zone, summary)])
+    await recordCommit(context, plan.root, journal)
     commits.push({
       zone: summary.zone,
       commit: (await git(context, plan.root, ['rev-parse', '--short', 'HEAD'])).trim(),

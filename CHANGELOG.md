@@ -4,6 +4,8 @@ This is the consolidated Pre-1.0 baseline for KI's current command surface and n
 
 ## Unreleased
 
+- Fix `ki repo rename-files --apply` and `ki repo convert-links --apply` throwing away other sessions' work when a step fails: the rollback no longer runs `git reset --hard` and `git clean -fd` over the whole tree. Each apply now records its starting commit and branch, the SHAs of its own commits and the paths it renames, rewrites or creates; on failure it first checks that `HEAD` holds only those commits on that branch and that the tree and index hold no change outside those paths, and if so undoes just its own work (a mixed reset, its created files deleted by path, the rest restored from the starting commit by path). If another session's commit, branch change, edited file or untracked file has appeared, it changes nothing further, exits non-zero and lists what it found with the starting commit, its own commits and its paths, and how to restore by hand. The index-lock wait before any change is unchanged.
+
 ## 0.29.2 (17 December 2026)
 
 - Fix `ki repo rename-files --apply` and `ki repo convert-links --apply` leaving a tree half done when Git's index is locked: each now waits up to about five seconds for the worktree's `index.lock` to clear before changing anything, and stops with a non-zero exit and a clear error, nothing changed, if it stays held; any Git call that meets a lock file during the apply is tried again the same way; and if a step still fails once changes have begun, the repository is restored to the commit the apply started from (renames, rewrites and the commits it made), so a tree never ends with renames but no link rewrites.

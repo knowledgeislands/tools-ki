@@ -1,5 +1,5 @@
-import { access } from 'node:fs/promises'
-import { posix, resolve } from 'node:path'
+import { access, rm, rmdir } from 'node:fs/promises'
+import { join, posix, resolve } from 'node:path'
 import { KiError } from '../errors.ts'
 import type { Scan } from '../markdown/scan.ts'
 import type { Environment } from '../paths.ts'
@@ -117,28 +117,168 @@ export const waitForIndexLock = async (context: RenameFilesContext, root: string
 }
 
 /**
- * Puts a repository back to the commit an apply started from, after a step failed part way: the commits it made, its
- * renames and its rewrites go, so a tree never holds renames without their link rewrites. The tree was clean when the
- * apply began, so a hard reset and a clean of untracked files undo only its own work.
+ * What an apply has done to a repository, kept as it goes: the commit it started from and the branch, the commits it
+ * made (full SHAs, in order) and the paths it changed. A rollback undoes exactly this and nothing else.
+ */
+export interface ApplyJournal {
+  readonly start: string
+  /** The branch checked out when the apply began, `HEAD` where none was. */
+  readonly branch: string
+  readonly commits: string[]
+  /** Paths the apply changed and committed: clean now, so a change to one is another session's. */
+  readonly settled: Set<string>
+  /** Paths the apply has changed and not yet committed. */
+  readonly pending: Set<string>
+  /** Temporary folders the apply is moving files through, uncommitted. */
+  readonly pendingFolders: Set<string>
+}
+
+export const beginJournal = async (context: RenameFilesContext, root: string): Promise<ApplyJournal> => ({
+  start: (await git(context, root, ['rev-parse', 'HEAD'])).trim(),
+  branch: (await git(context, root, ['rev-parse', '--symbolic-full-name', 'HEAD'])).trim(),
+  commits: [],
+  settled: new Set(),
+  pending: new Set(),
+  pendingFolders: new Set()
+})
+
+/** Records the paths the apply is about to change, before it changes them. */
+export const touch = (journal: ApplyJournal, paths: Iterable<string>): void => {
+  for (const path of paths) journal.pending.add(path)
+}
+
+/** Records a temporary folder the apply is about to move files through. */
+export const touchFolder = (journal: ApplyJournal, path: string): void => {
+  journal.pendingFolders.add(path)
+}
+
+/** Records the commit the apply has just made; what it changed is committed, so no longer pending. */
+export const recordCommit = async (context: RenameFilesContext, root: string, journal: ApplyJournal): Promise<void> => {
+  journal.commits.push((await git(context, root, ['rev-parse', 'HEAD'])).trim())
+  for (const path of journal.pending) journal.settled.add(path)
+  journal.pending.clear()
+  journal.pendingFolders.clear()
+}
+
+const CHUNK_PATHS = 200
+
+const inChunks = async (paths: readonly string[], each: (chunk: string[]) => Promise<void>): Promise<void> => {
+  for (let from = 0; from < paths.length; from += CHUNK_PATHS) await each(paths.slice(from, from + CHUNK_PATHS))
+}
+
+const listed = (items: readonly string[]): string =>
+  items.length > 20 ? `${items.slice(0, 20).join(', ')}, and ${items.length - 20} more` : items.join(', ')
+
+/** What the apply did, for a report: its start, its commits and its paths. */
+const accountOf = (journal: ApplyJournal): string => {
+  const paths = [...new Set([...journal.settled, ...journal.pending])].sort()
+  return [
+    `the apply started at ${journal.start} on ${journal.branch}`,
+    `it made ${journal.commits.length} commit${journal.commits.length === 1 ? '' : 's'}${journal.commits.length > 0 ? ` (${journal.commits.join(', ')})` : ''}`,
+    `it renamed, rewrote or created ${paths.length === 0 ? 'no paths' : listed(paths)}`
+  ].join('; ')
+}
+
+/** What has landed in the repository since the apply began that the apply did not do; none where it is all its own. */
+const foreignChanges = async (context: RenameFilesContext, root: string, journal: ApplyJournal): Promise<string[]> => {
+  const found: string[] = []
+  const branch = (await git(context, root, ['rev-parse', '--symbolic-full-name', 'HEAD'])).trim()
+  if (branch !== journal.branch) found.push(`the checked-out branch is ${branch}, not ${journal.branch}`)
+  const chain = (await git(context, root, ['rev-list', '--reverse', `${journal.start}..HEAD`]))
+    .split('\n')
+    .filter(Boolean)
+  const foreign = chain.filter((commit) => !journal.commits.includes(commit))
+  const missing = journal.commits.filter((commit) => !chain.includes(commit))
+  if (foreign.length > 0) found.push(`commits that are not the apply's: ${foreign.join(', ')}`)
+  if (missing.length > 0) found.push(`the apply's commits are no longer on HEAD: ${missing.join(', ')}`)
+  if (foreign.length === 0 && missing.length === 0 && chain.join() !== journal.commits.join())
+    found.push("the apply's commits are no longer in the order it made them")
+  const entries = (
+    await git(context, root, ['status', '--porcelain=v1', '-z', '--no-renames', '--untracked-files=all'])
+  )
+    .split('\0')
+    .filter(Boolean)
+  const own = (path: string): boolean =>
+    journal.pending.has(path) || [...journal.pendingFolders].some((folder) => path.startsWith(`${folder}/`))
+  const stray = entries.filter((entry) => !own(entry.slice(3)))
+  if (stray.length > 0)
+    found.push(
+      `changes the apply did not make: ${listed(stray.map((entry) => `${entry.slice(3)} (${entry.slice(0, 2).trim() === '??' ? 'untracked' : `status ${entry.slice(0, 2)}`})`))}`
+    )
+  return found
+}
+
+/** Undoes the apply's own commits and paths, on a repository checked to hold nothing else. */
+const undoOwnWork = async (context: RenameFilesContext, root: string, journal: ApplyJournal): Promise<void> => {
+  const entries = (
+    await git(context, root, ['status', '--porcelain=v1', '-z', '--no-renames', '--untracked-files=all'])
+  )
+    .split('\0')
+    .filter(Boolean)
+    .map((entry) => entry.slice(3))
+  const candidates = [...new Set([...journal.settled, ...journal.pending, ...entries])]
+  if (journal.commits.length === 0 && candidates.length === 0) return
+  // A mixed reset moves the branch and the index back and leaves the working tree as it is.
+  await git(context, root, ['reset', '-q', journal.start])
+  const existing = new Set<string>()
+  await inChunks(candidates, async (chunk) => {
+    const output = await git(context, root, ['ls-tree', '-r', '-z', '--name-only', journal.start, '--', ...chunk])
+    for (const path of output.split('\0').filter(Boolean)) existing.add(path)
+  })
+  // Files the apply created go first, so a case-only rename restores the old spelling afterwards.
+  const created = candidates.filter((path) => !existing.has(path))
+  for (const path of created) await rm(join(root, path), { force: true })
+  await inChunks([...existing], (chunk) =>
+    git(context, root, ['restore', `--source=${journal.start}`, '--worktree', '--', ...chunk]).then(() => undefined)
+  )
+  // Folders the renames created are empty now; each goes, and the empty folders above it, but never one holding files.
+  for (const path of created) {
+    for (let folder = posix.dirname(path); folder !== '.'; folder = posix.dirname(folder)) {
+      if (
+        !(await rmdir(join(root, folder)).then(
+          () => true,
+          () => false
+        ))
+      )
+        break
+    }
+  }
+}
+
+/**
+ * Undoes a failed apply, and only the apply: its own commits and its own paths, never another session's work. First it
+ * checks that HEAD's commits since the start are exactly the ones the apply made, on the branch it began on, and that
+ * the working tree and index hold no change outside the paths the apply is working on. If anything else has landed it
+ * stops, changes nothing further and reports what it found, what the apply had done and how to restore by hand. If it
+ * is all the apply's own, a mixed reset returns the branch and index to the start, the files the apply created are
+ * deleted by their recorded paths and the others are restored from the start commit by path: no hard reset, no clean.
  */
 export const rollBack = async (
   context: RenameFilesContext,
   root: string,
-  start: string,
+  journal: ApplyJournal,
   failure: unknown
 ): Promise<never> => {
   const reason = failure instanceof Error ? failure.message : String(failure)
+  const manual = `to restore by hand: git reset -q ${journal.start} (moves the branch back and keeps the working tree), delete the files the apply created, and git restore --source=${journal.start} --worktree -- <its paths>; do not use reset --hard or clean over a tree that holds other work`
+  let found: string[]
   try {
-    await git(context, root, ['reset', '-q', '--hard', start])
-    await git(context, root, ['clean', '-q', '-fd'])
+    found = await foreignChanges(context, root, journal)
+    if (found.length === 0) await undoOwnWork(context, root, journal)
   } catch (error) {
     throw new KiError(
-      `${reason}\nrolling back failed too: ${error instanceof Error ? error.message : String(error)}`,
+      `${reason}\nrolling back failed too: ${error instanceof Error ? error.message : String(error)}\n${accountOf(journal)}`,
       1,
-      `the repository may hold part of the rename; restore it with git reset --hard ${start} && git clean -fd`
+      `the repository may hold part of the apply; ${manual}`
     )
   }
-  throw new KiError(reason, 1, `the repository was restored to ${start}; nothing was changed`)
+  if (found.length > 0)
+    throw new KiError(
+      `${reason}\nthe apply failed and nothing was rolled back, because the repository holds more than the apply's own work: ${found.join('; ')}\n${accountOf(journal)}`,
+      1,
+      manual
+    )
+  throw new KiError(reason, 1, `the apply's own changes were undone; the repository is at ${journal.start}`)
 }
 
 /**
