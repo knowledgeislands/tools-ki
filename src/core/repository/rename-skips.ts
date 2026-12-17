@@ -33,7 +33,7 @@ const OUTSIDE_TOOL_FOLDERS = new Set(['Formula', 'Casks'])
 /** The folders a root `_graph.md` leaves plain: the working areas and `docs/`. */
 const ROOT_GRAPH_PLAIN = new Set(['+', '-', 'docs'])
 /** Folders of received material, by name in any case, whose files keep the names they arrived under. */
-const RECEIVED_FOLDERS = new Set(['received', 'inbound', 'attachments', 'media'])
+const RECEIVED_FOLDERS = new Set(['received', 'inbound', 'attachments'])
 /** The source-state attributes chezmoi reads from a name's prefix; a name carrying one is chezmoi's, not ours. */
 const CHEZMOI_PREFIX =
   /^(?:dot|private|executable|readonly|empty|encrypted|exact|literal|create|modify|remove|run|symlink|external)_/
@@ -114,7 +114,7 @@ const insideGraph = (path: string, root: string): boolean =>
 /**
  * Whether a tracked file is received material, kept byte for byte under the name it arrived or leaves under: anything
  * in a working area `+/` or `-/` at any depth, bar the digests in `-/_digests/` (in any case), which FOLDER-2 reads, in a folder of received material (`received/`, `inbound/`,
- * `attachments/` or `media/`, in any case), or in a folder holding a chat export's `_chat.txt`.
+ * or `attachments/`, in any case), or in a folder holding a chat export's `_chat.txt`.
  */
 export const receivedMaterial = (path: string, rules: SkipRules): boolean => {
   const folders = path.split('/').slice(0, -1)

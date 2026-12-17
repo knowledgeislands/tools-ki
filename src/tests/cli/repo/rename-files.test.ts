@@ -323,7 +323,9 @@ describe('[ki repo rename-files] skips what FOLDER-2 does not read', () => {
       'people/Ann/WhatsApp/_chat.txt',
       'people/Ann/WhatsApp/00000034-PHOTO-2026-02-08-23-45-49.jpg',
       'resources/Attachments/Pasted Image.png',
-      'work/Media/Clip One.mp4',
+      'work/Attachments/Clip One.mp4',
+      'work/Media/Chat Export/_chat.txt',
+      'work/Media/Chat Export/Clip Two.mp4',
       'work/received/Some File.pdf',
       'work/Inbound/Other File.pdf',
       '5GE-PRINCIPAL-012.md',
@@ -1173,7 +1175,7 @@ describe('[ki repo rename-files] renaming folders', () => {
       '-/Out Dir/a.md': '# a\n',
       'x/-/Out Dir/a.md': '# a\n',
       'work/Received/Sub Dir/a.md': '# a\n',
-      'work/Media/Clip Dir/a.mp4': '',
+      'work/Attachments/Clip Dir/a.mp4': '',
       'src/My Code/a.ts': '',
       'tools/My Tool/a.ts': '',
       'Formula/Sub Dir/a.rb': '',
@@ -1209,6 +1211,30 @@ describe('[ki repo rename-files] renaming folders', () => {
     expect(skipped.stdout).toContain('left out by --skip')
     expect(skipped.stdout).toContain('KeepMe/')
     expect(skipped.stdout).toContain('Take Me/ -> take-me/')
+  })
+
+  test('renames notes under a Media/ category folder, the folder itself and links through it, but not a chat export inside', async () => {
+    const { box, root } = await repositoryOf({
+      '.ki.toml': declaration,
+      'Media/Some Note.md': '# Note\n',
+      'Media/Chat Export/_chat.txt': 'x\n',
+      'Media/Chat Export/Clip Two.mp4': '',
+      'Media/Attachments/Pic One.png': '',
+      'docs/Index.md': '[note](../Media/Some%20Note.md)\n'
+    })
+    const result = await run(box, root)
+    expect(result.exitCode).toBe(0)
+    expect(result.stdout).toContain('Media/Some Note.md -> Media/some-note.md')
+    expect(result.stdout).toContain('Media/ -> media/')
+    expect(result.stdout).not.toContain('Clip Two.mp4 ->')
+    expect(result.stdout).not.toContain('Pic One.png ->')
+    expect(result.stdout).not.toContain('Chat Export/ ->')
+    const applied = await run(box, root, true)
+    expect(applied.exitCode).toBe(0)
+    expect(await readFile(`${root}/media/some-note.md`, 'utf8')).toBe('# Note\n')
+    expect(await readFile(`${root}/docs/index.md`, 'utf8')).toBe('[note](../media/some-note.md)\n')
+    expect(await readFile(`${root}/media/Chat Export/Clip Two.mp4`, 'utf8')).toBe('')
+    expect(await readFile(`${root}/media/Attachments/Pic One.png`, 'utf8')).toBe('')
   })
 
   test('a graph folder keeps its file names but its folders are renamed', async () => {

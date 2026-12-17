@@ -42,10 +42,10 @@ describe('the folders rename-files leaves alone', () => {
     '-/Out Dir',
     'x/-/Out Dir',
     'work/Received/Sub Dir',
-    'work/Media',
     'a/Attachments',
     'people/Ann/WhatsApp',
     'people/Ann/WhatsApp/Media',
+    'work/Received/Media',
     'src/My Code',
     'tools/My Tool',
     'Formula/Sub Dir',
@@ -63,7 +63,8 @@ describe('the folders rename-files leaves alone', () => {
     'cards/Deep',
     'people/Ann',
     'docs/Guides',
-    'App Stuff'
+    'App Stuff',
+    'work/Media'
   ])('reads %s, a graph folder included', (folder) => {
     expect(skippedDirectory(folder, rules)).toBe(false)
   })
@@ -80,7 +81,9 @@ describe('the folders rename-files leaves alone', () => {
     expect(linksLeftAlone('+/watch/Note.md', rules)).toBe(true)
     expect(linksLeftAlone('-/Note.md', rules)).toBe(true)
     expect(linksLeftAlone('x/-/y/Note.md', rules)).toBe(true)
-    expect(linksLeftAlone('work/Media/Note.md', rules)).toBe(true)
+    expect(linksLeftAlone('work/Media/Note.md', rules)).toBe(false)
+    expect(linksLeftAlone('work/Attachments/Note.md', rules)).toBe(true)
+    expect(linksLeftAlone('people/Ann/WhatsApp/Media/Note.md', rules)).toBe(true)
     expect(linksLeftAlone('+/received/Note.md', rules)).toBe(true)
     expect(linksLeftAlone('people/Ann/WhatsApp/Note.md', rules)).toBe(true)
   })
