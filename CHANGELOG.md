@@ -2,6 +2,11 @@
 
 This is the consolidated Pre-1.0 baseline for KI's current command surface and notable changes. It is updated as the tool evolves rather than divided into 0.x release entries. Tags, GitHub releases, and commit history identify exact 0.x snapshots.
 
+## 0.27.2 (17 December 2026)
+
+- Rename-files reads camel-case word boundaries and plus-sign extensions: `GraphRepresentations.py` becomes `graph-representations.py` and `HTMLParser.ts` becomes `html-parser.ts`, and an extension such as `.c++` is kept, so `uni1.c++` is no longer planned as `uni1-c`. This replaces 0.27.1's `DsArcadia.dc.html` to `dsarcadia.dc.html`, which now becomes `ds-arcadia.dc.html`.
+- Backpack pin moved: the canonical backpack pin is now `ki-agent-backpack` `bdd8b7f26`, up from `7198f9566`, so a bootstrapped installation carries the current rubric fixes, among them the WCF-23 and WCF-24 exceptions, wrangler configs, `served_urls`, `script_exclusions` and DESIGN-2. The archive digest is `2e039e6ea6bc`, checked against two fresh downloads.
+
 ## 0.27.1 (16 December 2026)
 
 - Rename-files keeps Claude Design boards' `.dc.html` whole: `.dc.html` joins the compound extensions a name keeps, so `DsArcadia.dc.html` becomes `dsarcadia.dc.html` rather than `dsarcadia-dc.html`, the form FOLDER-2 already accepts.
