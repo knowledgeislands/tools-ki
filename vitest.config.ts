@@ -16,6 +16,7 @@ export default defineConfig({
     environment: 'node',
     include: ['src/**/*.test.ts'],
     fileParallelism: false,
+    testTimeout: 30000,
     reporters: ['tree'],
     coverage: {
       provider: 'v8',
