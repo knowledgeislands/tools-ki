@@ -29,7 +29,7 @@ This standard records the repository-specific engineering goals that make `tools
 
 A release candidate follows `ki-repo-tools` release readiness and the repository's release guide. It is not ready merely because local tests pass: the candidate build, help, completions, manual, installer, version markers, packaging matrix, immutable publication, and clean-install proof must agree. Coverage remains a pre-publication engineering gate; publication evidence remains a release gate.
 
-Before V1, `CHANGELOG.md` keeps one consolidated Pre-1.0 baseline of the current command surface and notable behaviours and changes, without per-release 0.x entries. The CLI help and manual own exact command grammar; the changelog inventory must stay aligned with them. The version marker and Git tag identify each shipped 0.x release, while tags, GitHub releases, and commit history retain its exact per-release record. From V1 onward, the changelog uses dated release entries.
+Before V1, `CHANGELOG.md` keeps one consolidated Pre-1.0 baseline of the current command surface and notable behaviours and changes, without per-release 0.x entries. The CLI help and manual own exact command grammar; the changelog inventory must stay aligned with them. The version marker and Git tag identify each shipped 0.x release, while tags, GitHub releases, and commit history retain its exact per-release record. A 0.x release commit therefore changes only the `package.json` version and the baseline text, never a version heading, a date or an `Unreleased` section. From V1 onward, the changelog uses dated release entries.
 
 ## Knowledge routing
 

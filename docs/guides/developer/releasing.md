@@ -71,6 +71,8 @@ A separate GitHub account controlled by the same person can add a small operatio
 
 Complete the `ki-repo-tools` release-readiness checklist and the [local definition of done](definition-of-done.md). KI's candidate version comes from `package.json`; check both the source launcher and compiled archive against it. The release workflow verifies GitHub immutability after publication.
 
+Before `1.0.0`, a release commit changes only the version in `package.json` and the Pre-1.0 baseline text in `CHANGELOG.md`, which is updated to describe the current command surface and behaviour. Do not add a per-release 0.x heading, a date or an `Unreleased` section; the tag, the GitHub release and the commit history hold each 0.x snapshot, and the release workflow checks only that the tag matches `package.json`. From `1.0.0`, the release commit adds a dated Keep a Changelog entry for the version.
+
 The release workflow is manually dispatched from protected `main`, then checks out the exact requested release tag. Create and push an exact semantic version tag only after the intended release commit is on `main`:
 
 ```sh
