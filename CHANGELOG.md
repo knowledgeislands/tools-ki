@@ -4,6 +4,8 @@ This is the consolidated Pre-1.0 baseline for KI's current command surface and n
 
 ## Unreleased
 
+## 0.29.2 (17 December 2026)
+
 - Fix `ki repo rename-files --apply` and `ki repo convert-links --apply` leaving a tree half done when Git's index is locked: each now waits up to about five seconds for the worktree's `index.lock` to clear before changing anything, and stops with a non-zero exit and a clear error, nothing changed, if it stays held; any Git call that meets a lock file during the apply is tried again the same way; and if a step still fails once changes have begun, the repository is restored to the commit the apply started from (renames, rewrites and the commits it made), so a tree never ends with renames but no link rewrites.
 - Fix rename-files splitting a number from the letters straight after it: `Beyond 6G` became `beyond-6-g` and is now `beyond-6g`, and `3D`, `4K`, `5G`, `2FA` and `10GB` stay one word likewise. Camel-case splitting is unchanged (`GraphRepresentations`, `HTMLParser`, `GenAI` still split), as is the form of letters then digits (`Uni1`, `Doc2`).
 
