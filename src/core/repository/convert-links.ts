@@ -10,7 +10,7 @@ import {
   type LinkEvent,
   resolutionMismatches
 } from './convert-links-note.ts'
-import { git, type RenameFilesContext, SOURCES } from './rename-scan.ts'
+import { git, type RenameFilesContext, rollBack, SOURCES, waitForIndexLock } from './rename-scan.ts'
 import { linksLeftAlone, readDeclaration, skipRules } from './rename-skips.ts'
 
 export type { RenameFilesContext } from './rename-scan.ts'
@@ -267,6 +267,21 @@ export const applyConvertLinks = async (
       1,
       'nothing was changed'
     )
+  // Nothing changes before the index lock is clear; a failure once changes begin puts the tree back as it was.
+  await waitForIndexLock(context, plan.root)
+  const start = (await git(context, plan.root, ['rev-parse', 'HEAD'])).trim()
+  try {
+    return await convertZones(context, plan, edits)
+  } catch (error) {
+    return await rollBack(context, plan.root, start, error)
+  }
+}
+
+const convertZones = async (
+  context: RenameFilesContext,
+  plan: ConvertLinksPlan,
+  edits: Awaited<ReturnType<typeof compute>>['edits']
+): Promise<ConvertLinksPlan> => {
   const commits: ZoneCommit[] = []
   for (const summary of plan.zones.filter((zone) => zone.notes > 0)) {
     const zoneEdits = edits.filter((edit) => edit.zone === summary.zone)

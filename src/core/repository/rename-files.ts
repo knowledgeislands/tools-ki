@@ -36,7 +36,9 @@ import {
   outsideReference,
   type PlannedRewrite,
   type RenameFilesContext,
-  SOURCES
+  rollBack,
+  SOURCES,
+  waitForIndexLock
 } from './rename-scan.ts'
 import {
   inDigests,
@@ -457,6 +459,18 @@ export const applyFileRenames = async (
   if (plan.refusals.length > 0)
     throw new KiError(`refusing to rename: ${plan.refusals.join('; ')}`, 1, 'nothing was changed')
   if (plan.renames.length === 0 && plan.folderRenames.length === 0) return plan
+  // Nothing changes before the index lock is clear; a failure once changes begin puts the tree back as it was.
+  await waitForIndexLock(context, plan.root)
+  const start = (await git(context, plan.root, ['rev-parse', 'HEAD'])).trim()
+  try {
+    return await executeRenames(context, plan)
+  } catch (error) {
+    return await rollBack(context, plan.root, start, error)
+  }
+}
+
+/** The apply's changes: the renames, the rewrites and the commits of a plan already checked. */
+const executeRenames = async (context: RenameFilesContext, plan: FileRenamePlan): Promise<FileRenamePlan> => {
   const renamed = new Map(plan.renames.map((rename) => [rename.from, rename.to]))
   const mapper = pathMapper(plan.folderRenames, renamed)
   const tracked = await trackedFiles(context, plan.root)

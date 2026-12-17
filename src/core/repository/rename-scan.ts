@@ -1,4 +1,5 @@
-import { posix } from 'node:path'
+import { access } from 'node:fs/promises'
+import { posix, resolve } from 'node:path'
 import { KiError } from '../errors.ts'
 import type { Scan } from '../markdown/scan.ts'
 import type { Environment } from '../paths.ts'
@@ -50,26 +51,94 @@ export interface RenameFilesContext {
   readonly environment: Environment
   /** The rig's Cairn store, where one is configured; its references to renamed files are listed, never rewritten. */
   readonly store?: string | undefined
+  /** Waits between tries at a locked index; a test stands in for the clock. */
+  readonly sleep?: ((milliseconds: number) => Promise<void>) | undefined
 }
 
 export const SOURCES = /^sources-/
 export const MARKDOWN = /\.md$/i
 
-export const git = async (
-  context: RenameFilesContext,
-  root: string,
-  arguments_: readonly string[]
-): Promise<string> => {
-  const result = await context.runner(
+/** Pauses before each new try at a locked index, about five seconds in all. */
+const LOCK_BACKOFF_MS: readonly number[] = [50, 100, 200, 400, 800, 1000, 1000, 1000, 1000]
+
+const pause = (context: RenameFilesContext, milliseconds: number): Promise<void> =>
+  (context.sleep ?? ((ms) => new Promise<void>((done) => setTimeout(done, ms))))(milliseconds)
+
+/** Whether git's failure is a held lock file, as `Unable to create '.git/index.lock': File exists`. */
+const lockFailure = (output: string): boolean => /\.lock'?: File exists|another git process/.test(output)
+
+const runGit = (context: RenameFilesContext, root: string, arguments_: readonly string[]) =>
+  context.runner(
     'git',
     ['--literal-pathspecs', '-C', root, ...arguments_],
     scrubbedGitEnvironment(context.environment),
     // Bounded, so the runner reports standard output apart from standard error.
     { timeoutMs: 120_000, maxBytes: 64 * 1024 * 1024, platform: process.platform }
   )
+
+/** Runs git, trying again for about five seconds where another process holds a lock file. */
+export const git = async (
+  context: RenameFilesContext,
+  root: string,
+  arguments_: readonly string[]
+): Promise<string> => {
+  let result = await runGit(context, root, arguments_)
+  for (const delay of LOCK_BACKOFF_MS) {
+    if (result.exitCode === 0 || !lockFailure(result.output)) break
+    await pause(context, delay)
+    result = await runGit(context, root, arguments_)
+  }
   if (result.exitCode !== 0) throw new KiError(`git ${arguments_[0]} failed in ${root}\n${result.output.trim()}`, 1)
   /* v8 ignore next -- a bounded run always reports standard output */
   return result.stdout ?? result.output
+}
+
+/**
+ * Waits for the repository's index lock, the one for this worktree, to clear, for about five seconds. A lock still
+ * held stops the run before anything has changed, so an apply never starts what it cannot finish.
+ */
+export const waitForIndexLock = async (context: RenameFilesContext, root: string): Promise<void> => {
+  const lock = resolve(root, (await git(context, root, ['rev-parse', '--git-path', 'index.lock'])).trim())
+  const held = (): Promise<boolean> =>
+    access(lock).then(
+      () => true,
+      () => false
+    )
+  for (const delay of LOCK_BACKOFF_MS) {
+    if (!(await held())) return
+    await pause(context, delay)
+  }
+  if (await held())
+    throw new KiError(
+      `${lock} is held by another git process`,
+      1,
+      'nothing was changed; wait for it to finish (or remove it if none is running), then run again'
+    )
+}
+
+/**
+ * Puts a repository back to the commit an apply started from, after a step failed part way: the commits it made, its
+ * renames and its rewrites go, so a tree never holds renames without their link rewrites. The tree was clean when the
+ * apply began, so a hard reset and a clean of untracked files undo only its own work.
+ */
+export const rollBack = async (
+  context: RenameFilesContext,
+  root: string,
+  start: string,
+  failure: unknown
+): Promise<never> => {
+  const reason = failure instanceof Error ? failure.message : String(failure)
+  try {
+    await git(context, root, ['reset', '-q', '--hard', start])
+    await git(context, root, ['clean', '-q', '-fd'])
+  } catch (error) {
+    throw new KiError(
+      `${reason}\nrolling back failed too: ${error instanceof Error ? error.message : String(error)}`,
+      1,
+      `the repository may hold part of the rename; restore it with git reset --hard ${start} && git clean -fd`
+    )
+  }
+  throw new KiError(reason, 1, `the repository was restored to ${start}; nothing was changed`)
 }
 
 /**
