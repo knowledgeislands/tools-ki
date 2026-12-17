@@ -4,6 +4,8 @@ This is the consolidated Pre-1.0 baseline for KI's current command surface and n
 
 ## Unreleased
 
+- Fix rename-files splitting a number from the letters straight after it: `Beyond 6G` became `beyond-6-g` and is now `beyond-6g`, and `3D`, `4K`, `5G`, `2FA` and `10GB` stay one word likewise. Camel-case splitting is unchanged (`GraphRepresentations`, `HTMLParser`, `GenAI` still split), as is the form of letters then digits (`Uni1`, `Doc2`).
+
 ## 0.29.1 (17 December 2026)
 
 - Fix rename-files saying nothing about what an exemption holds back: every file and folder whose name the rule flags but an exemption leaves is now listed under `skipped` with its reason (`working area +/`, `working area -/`, `received material`, `chat export`, `chezmoi source tree`, `code source tree`, `graph folder` and the like), counted as `SKIPPED=n` in the summary and carried as `exempt` in the new `--format json` plan (`ki/rename-files/v1`); it changes neither `REFUSED` nor the exit status. A folder holding `_chat.txt`, a `WhatsApp Chat*.txt`, or WhatsApp attachments (`IMG-20200101-WA0001.jpg`) in a folder named `WhatsApp` is a chat export, so the folder, its sub-folders and its attachments are received material.

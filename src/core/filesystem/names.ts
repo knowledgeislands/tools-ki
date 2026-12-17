@@ -136,12 +136,15 @@ const BRAND_PATTERN = new RegExp(
 
 /**
  * Puts a space at each camel-case word boundary, so `GraphRepresentations` and `HTMLParser` slug as two words; a brand
- * in {@link CAMEL_CASE_BRANDS} is one word, lowercased and set apart from its neighbours.
+ * in {@link CAMEL_CASE_BRANDS} is one word, lowercased and set apart from its neighbours. A number and the capitals
+ * straight after it stay one word, as `6G`, `3D`, `4K` and `10GB`; only a capitalised word after digits, as the `Lists`
+ * of `Top10Lists`, starts a new one.
  */
 const splitWords = (text: string): string =>
   text
     .replace(BRAND_PATTERN, (brand) => ` ${brand.toLowerCase()} `)
-    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .replace(/([a-z])([A-Z])/g, '$1 $2')
+    .replace(/(\d)([A-Z][a-z])/g, '$1 $2')
     .replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2')
 
 /** An extension: letters, digits and single hyphens, holding a letter and optionally ending in plus signs, as `md`, `change`, `mp3` or `c++`; `7 and 18` is not. */
