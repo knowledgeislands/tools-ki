@@ -64,7 +64,7 @@ export const exemptName = (name: string): boolean =>
 /** An ISO 8601 basic timestamp anywhere in a name, which FOLDER-2 reads as it stands. */
 const BASIC_TIMESTAMP = /\d{8}T\d{4,6}Z/g
 /** Lowercase kebab-case with any extensions, as FOLDER-2 reads it: `change-format.change.md`. */
-const KEBAB_FILE_NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*(?:\.[a-z0-9]+(?:-[a-z0-9]+)*)*$/
+const KEBAB_FILE_NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*(?:\.[a-z0-9]+(?:-[a-z0-9]+)*\+*)*$/
 
 /**
  * Whether `ki-repo`'s FOLDER-2 reads a file name as lowercase kebab-case, a leading underscore and ISO 8601 basic
@@ -88,8 +88,12 @@ export const digestName = (name: string): string | undefined => {
   return `${year}${month}${day}T${time}Z${slug === '' ? '' : `-${slug}`}.md`
 }
 
-/** An extension: letters, digits and single hyphens, holding a letter, as `md`, `change` or `mp3`; `7 and 18` is not. */
-const EXTENSION = /^(?=[a-z0-9-]*[a-z])[a-z0-9]+(?:-[a-z0-9]+)*$/i
+/** Puts a space at each camel-case word boundary, so `GraphRepresentations` and `HTMLParser` slug as two words. */
+const splitWords = (text: string): string =>
+  text.replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2')
+
+/** An extension: letters, digits and single hyphens, holding a letter and optionally ending in plus signs, as `md`, `change`, `mp3` or `c++`; `7 and 18` is not. */
+const EXTENSION = /^(?=[a-z0-9-]*[a-z])[a-z0-9]+(?:-[a-z0-9]+)*\+*$/i
 
 /** The compound extensions kept whole, as `.change.md` and `.tar.gz`; any other dot before the last is a hyphen. */
 const COMPOUND_EXTENSIONS: ReadonlySet<string> = new Set([
@@ -130,7 +134,7 @@ export const kebabName = (name: string): string => {
     )
   )
     first -= 1
-  const stem = slugTitle(segments.slice(0, first).join('.'))
+  const stem = slugTitle(splitWords(segments.slice(0, first).join('.')))
   if (stem === '') return name
   const extensions = segments.slice(first)
   return extensions.length === 0 ? stem : `${stem}.${extensions.join('.').toLowerCase()}`

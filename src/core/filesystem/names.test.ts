@@ -65,7 +65,10 @@ describe('kebab-case names', () => {
     ['Price 275.00.xlsx', 'price-275-00.xlsx'],
     ['Backup.tar.GZ', 'backup.tar.gz'],
     ['Site Plan.drawio.svg', 'site-plan.drawio.svg'],
-    ['DsArcadia.dc.html', 'dsarcadia.dc.html'],
+    ['DsArcadia.dc.html', 'ds-arcadia.dc.html'],
+    ['GraphRepresentations.py', 'graph-representations.py'],
+    ['HTMLParser.ts', 'html-parser.ts'],
+    ['Uni1.C++', 'uni1.c++'],
     ['Obs Panel.DC.html', 'obs-panel.dc.html'],
     ['Board.Excalidraw.md', 'board.excalidraw.md'],
     ['Draft One.Change.md', 'draft-one.change.md'],
@@ -73,6 +76,7 @@ describe('kebab-case names', () => {
     // A name FOLDER-2 already accepts keeps its dots.
     ['quote-acme.co.uk.md', 'quote-acme.co.uk.md'],
     ['backup.tar.gz', 'backup.tar.gz'],
+    ['uni1.c++', 'uni1.c++'],
     ['v1.1', 'v1.1'],
     ['275.00', '275.00']
   ])('%s becomes %s', (name, kebab) => {
