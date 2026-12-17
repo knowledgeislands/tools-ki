@@ -108,7 +108,7 @@ describe('[ki repo rename-files]', () => {
     const result = await run(box, root, true)
     expect(result.output).not.toContain('error')
     expect(result.exitCode).toBe(0)
-    expect(await box.project.git(['rev-list', '--count', 'HEAD'])).toBe('2')
+    expect(await box.project.git(['rev-list', '--count', 'HEAD'])).toBe('3')
     expect(await box.project.git(['status', '--porcelain'])).toBe('')
     const tracked = (await box.project.git(['ls-files'])).split('\n')
     expect(tracked).toEqual(
@@ -134,8 +134,12 @@ describe('[ki repo rename-files]', () => {
     expect(index).toContain('https://github.com/example/other/blob/main/docs/My%20Notes.md')
     expect(index).toContain('[code](My Notes.md)')
     expect(await box.project.read('sources-x/Big File.md')).toContain('../docs/My%20Notes.md')
-    const message = await box.project.git(['log', '-1', '--format=%s'])
-    expect(message).toBe('chore(files): rename 5 files to kebab-case')
+    // One commit per zone, a top-level folder, in path order, each a Conventional Commit naming its zone and no trailer.
+    expect(await box.project.git(['log', '-2', '--format=%s'])).toBe(
+      'chore(files): rename 4 files in docs\nchore(files): rename 1 file in data'
+    )
+    const body = await box.project.git(['log', '-1', '--format=%b'])
+    expect(body).toBe('Links rewritten: 13.\nStandard: repository 4.1.4, File names.')
     const changed = await box.project.git(['show', '--stat', '--format=', '--name-status', 'HEAD'])
     expect(changed).not.toContain('sources-x')
   })
@@ -237,7 +241,7 @@ describe('[ki repo rename-files]', () => {
     await box.project.git(['commit', '-q', '-m', 'x'])
     const result = await run(box, await realpath(box.project.path), true)
     expect(result.exitCode).toBe(0)
-    expect(await box.project.git(['log', '-1', '--format=%s'])).toBe('chore(files): rename 1 file to kebab-case')
+    expect(await box.project.git(['log', '-1', '--format=%s'])).toBe('chore(files): rename 1 file in the root')
   })
 
   test('does not read blob links where the repository declares no identity', async () => {
@@ -292,6 +296,129 @@ const repositoryOf = async (files: Record<string, string>): Promise<{ box: Sandb
   await box.project.git(['commit', '-q', '-m', 'fixture'])
   return { box, root: await realpath(box.project.path) }
 }
+
+describe('[ki repo rename-files] reporting what an exemption holds back', () => {
+  const files = {
+    '.ki.toml': declaration,
+    'docs/Real One.md': '# Real\n',
+    'people/Ann/WhatsApp/WhatsApp Chat with Ann.txt': 'x\n',
+    'people/Ann/WhatsApp/IMG-20200101-WA0001.jpg': '',
+    'people/Ann/WhatsApp/Photos One/Pic Two.jpg': '',
+    'people/Bea/WhatsApp/_chat.txt': 'x\n',
+    'people/Bea/WhatsApp/Clip One.mp4': '',
+    'people/Cy/WhatsApp/IMG-20200101-WA0001.jpg': '',
+    'people/Cy/Other/IMG-20200101-WA0002.jpg': '',
+    'people/Di/Photos/Plain File.jpg': '',
+    '+/Intake File.md': '# i\n',
+    'received/Some File.pdf': ''
+  }
+
+  test('lists each exempt file and folder with its reason, counts them as SKIPPED and leaves REFUSED alone', async () => {
+    const { box, root } = await repositoryOf(files)
+    const result = await run(box, root)
+    expect(result.exitCode).toBe(0)
+    expect(result.stdout).toContain('skipped: exempt from renaming though the rule flags the name (')
+    expect(result.stdout).toContain('people/Ann/WhatsApp/WhatsApp Chat with Ann.txt (chat export)')
+    expect(result.stdout).toContain('people/Ann/WhatsApp/Photos One/ (chat export)')
+    expect(result.stdout).toContain('people/Ann/WhatsApp/Photos One/Pic Two.jpg (chat export)')
+    expect(result.stdout).toContain('people/Bea/WhatsApp/Clip One.mp4 (chat export)')
+    expect(result.stdout).toContain('people/Cy/WhatsApp/ (chat export)')
+    expect(result.stdout).toContain('+/Intake File.md (working area +/)')
+    expect(result.stdout).toContain('received/Some File.pdf (received material)')
+    // A WhatsApp-style attachment elsewhere does not make its folder a chat export.
+    expect(result.stdout).toContain('people/Cy/Other/ -> people/cy/other/')
+    expect(result.stdout).toContain('people/Di/Photos/Plain File.jpg -> people/Di/Photos/plain-file.jpg')
+    expect(result.stdout).toMatch(/REFUSED=0 SKIPPED=\d+ /)
+    expect(result.stdout).not.toContain('SKIPPED=0')
+    // The folders named WhatsApp are not renamed, as the rule would have it, and are not silent.
+    expect(result.stdout).not.toMatch(/WhatsApp\/ ->/)
+  })
+
+  test('--format json carries the exempt entries and the zone commits', async () => {
+    const { box, root } = await repositoryOf(files)
+    const dry = JSON.parse((await box.run(`ki repo --repo ${root} rename-files --format json`)).stdout)
+    expect(dry.schema).toBe('ki/rename-files/v1')
+    expect(dry.mode).toBe('dry-run')
+    expect(dry.exempt).toEqual(
+      expect.arrayContaining([
+        { path: 'people/Bea/WhatsApp/Clip One.mp4', reason: 'chat export' },
+        { path: '+/Intake File.md', reason: 'working area +/' }
+      ])
+    )
+    expect(dry.refusals).toEqual([])
+    const applied = JSON.parse((await box.run(`ki repo --repo ${root} rename-files --format json --apply`)).stdout)
+    expect(applied.mode).toBe('apply')
+    expect(applied.commits.map((commit: { zone: string }) => commit.zone)).toEqual(['docs', 'people'])
+    expect((await box.run(`ki repo --repo ${root} rename-files --format xml`)).output).toContain(
+      '--format must be text or json'
+    )
+    expect(await box.project.git(['ls-files'])).toContain('people/bea/WhatsApp/Clip One.mp4')
+    expect(await box.project.git(['ls-files'])).toContain('+/Intake File.md')
+  })
+
+  test('says each zone commit in the apply output and commits the links of an unrenamed zone last', async () => {
+    const { box, root } = await repositoryOf({
+      '.ki.toml': declaration,
+      'Top Note.md': '# Top\n',
+      'Big Zone/Inner Note.md': '[top](../Top%20Note.md)\n',
+      'quiet/Index.md': '[n](../Big%20Zone/Inner%20Note.md) [t](../Top%20Note.md)\n',
+      'quiet/other.md': '# other\n',
+      'last/Note.md': '[[Top Note]]\n'
+    })
+    const result = await run(box, root, true)
+    expect(result.exitCode).toBe(0)
+    expect(result.stdout).toMatch(/zone \(root\): commit [0-9a-f]+ \(1 files, 0 folders, 0 links\)/)
+    expect(result.stdout).toMatch(/zone Big Zone: commit [0-9a-f]+ \(1 files, 1 folders, 1 links\)/)
+    expect(result.stdout).toMatch(/zone last: commit/)
+    expect(await box.project.git(['log', '--format=%s', '-4'])).toBe(
+      [
+        'chore(files): rename 1 file in quiet',
+        'chore(files): rename 1 file in last',
+        'chore(files): rename 1 file and 1 folder in Big Zone',
+        'chore(files): rename 1 file in the root'
+      ].join('\n')
+    )
+    expect(await box.project.git(['status', '--porcelain'])).toBe('')
+    expect(await box.project.read('quiet/index.md')).toBe('[n](../big-zone/inner-note.md) [t](../top-note.md)\n')
+  })
+
+  test('closes with a fix(links) commit for the links held in a zone nothing was renamed in', async () => {
+    const { box, root } = await repositoryOf({
+      '.ki.toml': declaration,
+      'Big Zone/Inner Note.md': '# inner\n',
+      'quiet/index.md': '[n](../Big%20Zone/Inner%20Note.md)\n'
+    })
+    expect((await run(box, root, true)).exitCode).toBe(0)
+    expect(await box.project.git(['log', '--format=%s', '-2'])).toBe(
+      'fix(links): rewrite 1 link to renamed files in other zones\nchore(files): rename 1 file and 1 folder in Big Zone'
+    )
+    expect(await box.project.git(['log', '-1', '--format=%b'])).toBe('Standard: repository 4.1.4, File names.')
+    expect(await box.project.git(['status', '--porcelain'])).toBe('')
+  })
+
+  test('rewrites the quoted paths of docs/diagrams/diagrams.toml with a rename', async () => {
+    const { box, root } = await repositoryOf({
+      '.ki.toml': declaration,
+      'docs/diagrams/diagrams.toml':
+        '[[diagram]]\nslug = "flow"\nsource = "docs/diagrams/Flow Chart.drawio"\nimage = \'./docs/Image Dir/flow.png\'\nnote = "Flow Chart"\n# "docs/Image Dir/x.png"\n',
+      'docs/diagrams/Flow Chart.drawio': '<x/>',
+      'docs/Image Dir/flow.png': ''
+    })
+    const dry = await run(box, root)
+    expect(dry.stdout).toContain(
+      'docs/diagrams/diagrams.toml:3 [setting] docs/diagrams/Flow Chart.drawio -> docs/diagrams/flow-chart.drawio'
+    )
+    // Only the comment is listed, never rewritten, as in .ki.toml.
+    expect(dry.stdout).toContain('NON-MARKDOWN=1')
+    expect((await run(box, root, true)).exitCode).toBe(0)
+    const manifest = await box.project.read('docs/diagrams/diagrams.toml')
+    expect(manifest).toContain('source = "docs/diagrams/flow-chart.drawio"')
+    expect(manifest).toContain("image = './docs/image-dir/flow.png'")
+    expect(manifest).toContain('note = "Flow Chart"')
+    expect(manifest).toContain('# "docs/Image Dir/x.png"')
+    expect(await box.project.git(['status', '--porcelain'])).toBe('')
+  })
+})
 
 describe('[ki repo rename-files] skips what FOLDER-2 does not read', () => {
   test('plans no rename in the working areas, graph folders, code trees, tap folders, record folders or fixed names', async () => {
@@ -685,9 +812,9 @@ describe('[ki repo rename-files] in a knowledge base', () => {
     const result = await run(box, root, true)
     expect(result.output).not.toContain('error')
     expect(result.exitCode).toBe(0)
-    expect(await box.project.git(['rev-list', '--count', 'HEAD'])).toBe('2')
+    expect(await box.project.git(['rev-list', '--count', 'HEAD'])).toBe('3')
     expect(await box.project.git(['status', '--porcelain'])).toBe('')
-    const changed = (await box.project.git(['show', '--name-only', '--format=', 'HEAD'])).split('\n')
+    const changed = (await box.project.git(['log', '-2', '--name-only', '--format='])).split('\n')
     expect(changed).toEqual(expect.arrayContaining(['.ki.toml', 'AGENTS.md', 'admin/governance/index.md']))
     expect(await box.project.read('.ki.toml')).toContain(
       '# The Enactment Process note, under its old name while names migrate.\nprocess_note = "admin/operations/processes/enactment-process.md"\n'
@@ -880,10 +1007,10 @@ describe('[ki repo rename-files] with a Cairn store', () => {
     expect(result.output).not.toContain('error')
     expect(result.exitCode).toBe(0)
     expect(result.stdout).toContain('outside references (outside the repository; listed, never edited) (')
-    expect(result.stdout).toMatch(/repository commit [0-9a-f]+ in /)
+    expect(result.stdout).toMatch(/zone \S+: commit [0-9a-f]+ \(/)
     expect(result.stdout).toContain('nothing is pushed')
     expect(result.stdout).not.toContain('store commit')
-    expect(await box.project.git(['rev-list', '--count', 'HEAD'])).toBe('2')
+    expect(await box.project.git(['rev-list', '--count', 'HEAD'])).toBe('3')
     expect(await box.root.git(['rev-list', '--count', 'HEAD'], 'store')).toBe('1')
     expect(await box.root.git(['status', '--porcelain'], 'store')).toBe('M STORE.md')
     expect(await storeSnapshot(box)).toBe(before)
@@ -903,7 +1030,7 @@ describe('[ki repo rename-files] with a Cairn store', () => {
     expect(result.exitCode).toBe(0)
     expect(result.stdout).toContain('OUTSIDE=0 ')
     expect(await box.root.git(['rev-list', '--count', 'HEAD'], 'store')).toBe('1')
-    expect(await box.project.git(['rev-list', '--count', 'HEAD'])).toBe('2')
+    expect(await box.project.git(['rev-list', '--count', 'HEAD'])).toBe('3')
   })
 
   test('leaves a store alone where nothing is renamed', async () => {
@@ -951,8 +1078,8 @@ describe('[ki repo rename-files] with a Cairn store', () => {
     expect(dry.stdout).toContain('its references are not listed')
     const result = await run(box, root, true)
     expect(result.exitCode).toBe(0)
-    expect(result.stdout).toMatch(/repository commit [0-9a-f]+ in /)
-    expect(await box.project.git(['rev-list', '--count', 'HEAD'])).toBe('2')
+    expect(result.stdout).toMatch(/zone \S+: commit [0-9a-f]+ \(/)
+    expect(await box.project.git(['rev-list', '--count', 'HEAD'])).toBe('3')
   })
 
   test('says why a configured store cannot be used', async () => {
@@ -1046,10 +1173,11 @@ describe('[ki repo rename-files] renaming folders', () => {
     const result = await run(box, root, true)
     expect(result.output).not.toContain('error')
     expect(result.exitCode).toBe(0)
-    expect(await box.project.git(['rev-list', '--count', 'HEAD'])).toBe('2')
+    expect(await box.project.git(['rev-list', '--count', 'HEAD'])).toBe('3')
     expect(await box.project.git(['status', '--porcelain'])).toBe('')
-    expect(await box.project.git(['log', '-1', '--format=%s'])).toBe(
-      'chore(files): rename 4 files and 4 folders to kebab-case'
+    // Links rewritten in the root, where nothing was renamed, follow in a last commit.
+    expect(await box.project.git(['log', '-2', '--format=%s'])).toBe(
+      'fix(links): rewrite 13 links to renamed files in other zones\nchore(files): rename 4 files and 4 folders in pillars'
     )
     expect((await box.project.git(['ls-files'])).split('\n')).toEqual(
       expect.arrayContaining([
@@ -1129,7 +1257,7 @@ describe('[ki repo rename-files] renaming folders', () => {
     const again = await run(box, root, true)
     expect(again.exitCode).toBe(0)
     expect(again.stdout).toContain('nothing to rename')
-    expect(await box.project.git(['rev-list', '--count', 'HEAD'])).toBe('2')
+    expect(await box.project.git(['rev-list', '--count', 'HEAD'])).toBe('3')
   })
 
   test('reports a collision and merges nothing, while the rest of the plan stands', async () => {

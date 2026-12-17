@@ -28,6 +28,11 @@ export interface CodeMention {
 }
 
 const DECLARATION = '.ki.toml'
+/**
+ * The repository's own configuration files whose quoted paths are references, rewritten with a rename: the declaration,
+ * and the diagram manifest (`docs/diagrams/diagrams.toml`), which names each diagram's source and committed forms.
+ */
+export const PATH_CONFIGURATIONS: readonly string[] = [DECLARATION, 'docs/diagrams/diagrams.toml']
 const PROCESS_NOTE = /^([ \t]*process_note[ \t]*=[ \t]*)(?:"([^"\\\n]*)"|'([^'\n]*)')/
 const HEADER = /^[ \t]*\[([^[\]]+)\][ \t]*(?:#.*)?$/
 
@@ -229,8 +234,8 @@ export const folderMentions = (
 const QUOTED = /"([^"\\\n]*)"|'([^'\n]*)'/g
 
 /**
- * The paths a declaration names in a quoted string, as `kb_root = "pillars/Photography"`: a string with a folder
- * separator that names a moved file, a renamed folder or a path inside one is rewritten, a leading `./` and a trailing
+ * The paths a configuration file (the declaration by default) names in a quoted string, as
+ * `kb_root = "pillars/Photography"`: a string with a folder separator that names a moved file, a renamed folder or a path inside one is rewritten, a leading `./` and a trailing
  * `/` kept. A string spelt with escapes cannot be matched against the text and is left to the listing of other files.
  * A start `taken` already holds a rewrite.
  */
@@ -238,9 +243,10 @@ export const declarationRewrites = async (
   root: string,
   files: readonly RenamedPath[],
   folders: readonly RenamedPath[],
-  taken: ReadonlySet<number>
+  taken: ReadonlySet<number>,
+  configuration: string = DECLARATION
 ): Promise<PlannedRewrite[]> => {
-  const text = await readFile(join(root, DECLARATION), 'utf8').catch(() => undefined)
+  const text = await readFile(join(root, configuration), 'utf8').catch(() => undefined)
   if (text === undefined) return []
   const byFile = new Map(files.map((rename) => [rename.from, rename.to]))
   const longest = [...folders].sort((left, right) => right.from.length - left.from.length)
@@ -263,7 +269,7 @@ export const declarationRewrites = async (
         byFile.get(path) ?? (folder === undefined ? undefined : `${folder.to}${path.slice(folder.from.length)}`)
       if (to === undefined) continue
       rewrites.push({
-        file: DECLARATION,
+        file: configuration,
         line: index + 1,
         form: 'setting',
         from: value,

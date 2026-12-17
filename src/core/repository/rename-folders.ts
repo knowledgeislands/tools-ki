@@ -2,7 +2,7 @@ import { readdir } from 'node:fs/promises'
 import { join, posix } from 'node:path'
 import { exemptFolderName, kebabFolderName } from '../filesystem/names.ts'
 import { decoded, withName } from './rename-scan.ts'
-import { type SkipRules, skippedDirectory } from './rename-skips.ts'
+import { directoryReason, type SkipRules } from './rename-skips.ts'
 
 /**
  * Folder names (FOLDERS-KEBAB a): a folder holding tracked files whose name is not lowercase kebab-case is planned for
@@ -40,10 +40,20 @@ export const trackedFolders = (tracked: readonly string[]): string[] => {
 const entriesOf = async (directory: string): Promise<ReadonlySet<string>> =>
   new Set(await readdir(directory).catch(() => [] as string[]))
 
+/** A file or folder whose name the rule flags and an exemption leaves as it stands. */
+export interface ExemptPath {
+  /** The path, a folder's with a trailing `/`. */
+  readonly path: string
+  /** Why the name is left: `received material`, `chat export`, `working area +/` and the like. */
+  readonly reason: string
+}
+
 export interface FolderPlan {
   readonly folderRenames: PlannedFolderRename[]
   readonly refusals: string[]
   readonly skipped: string[]
+  /** Folders the rule would rename that an exemption leaves, each with its reason. */
+  readonly exempt: ExemptPath[]
 }
 
 /**
@@ -56,11 +66,12 @@ export const planFolderRenames = async (
   folders: readonly string[],
   rules: SkipRules,
   skip: readonly string[],
-  exempt: (folder: string) => boolean
+  isExempt: (folder: string) => boolean
 ): Promise<FolderPlan> => {
   const folderRenames: PlannedFolderRename[] = []
   const refusals: string[] = []
   const skipped: string[] = []
+  const exempt: ExemptPath[] = []
   const finals = new Map<string, string>()
   const claims = new Map<string, string>()
   const levels = new Map<number, string[]>()
@@ -74,8 +85,13 @@ export const planFolderRenames = async (
     const wanted = new Map<string, string>()
     for (const folder of level) {
       const name = posix.basename(folder)
-      const kebab =
-        exempt(folder) || exemptFolderName(name) || skippedDirectory(folder, rules) ? name : kebabFolderName(name)
+      const reason = directoryReason(folder, rules)
+      let kebab = isExempt(folder) || exemptFolderName(name) ? name : kebabFolderName(name)
+      // An exemption that holds back a rename the rule asks for is reported, never silent.
+      if (reason !== undefined && kebab !== name) {
+        exempt.push({ path: `${folder}/`, reason })
+        kebab = name
+      }
       wanted.set(folder, kebab)
       if (kebab === name) {
         const kept = posix.join(parentFinal(folder), name)
@@ -115,7 +131,7 @@ export const planFolderRenames = async (
   folderRenames.sort(
     (left, right) => right.from.split('/').length - left.from.split('/').length || left.from.localeCompare(right.from)
   )
-  return { folderRenames, refusals, skipped }
+  return { folderRenames, refusals, skipped, exempt }
 }
 
 /** Where a path stands once the file and folder renames land. */

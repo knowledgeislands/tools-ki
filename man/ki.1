@@ -156,7 +156,7 @@ Run registered native repository audits.
 Record the selected physical KI repository roots locally, then apply
 registered native repository repairs.
 .TP
-.B ki repo [repo-options] rename-files [--apply] [--skip <path>]
+.B ki repo [repo-options] rename-files [--apply] [--skip <path>] [--format <text|json>]
 Plan, or with \fB--apply\fR perform, the rename of non-kebab-case
 file and folder names in one repository.
 .TP
@@ -866,7 +866,7 @@ A whole-repository audit, with no \fB--skill\fR, \fB--staged\fR or
 could not complete. \fBki territory show\fR reads that record as the island's
 health; a narrowed audit records nothing.
 .TP
-.B ki repo [repo-options] rename-files [--apply] [--skip <path>]
+.B ki repo [repo-options] rename-files [--apply] [--skip <path>] [--format <text|json>]
 Migrate one repository's tracked file and folder names to lowercase kebab-case
 (ki.apex change 70). The default is a dry run that lists each rename, each link
 it would rewrite (relative links, wiki-links, \fBki-inputs\fR and
@@ -880,7 +880,10 @@ and every other dot becomes a hyphen, so \fBQuote Acme.co.uk.md\fR becomes
 \fBGitHub Notes.md\fR becomes \fBgithub-notes.md\fR. It never renames received
 material: anything in \fB+/\fR or \fB-/\fR at any depth, in a \fBreceived/\fR,
 \fBinbound/\fR or \fBattachments/\fR folder, or beside a chat
-export's \fB_chat.txt\fR. Links in \fB-/\fR, in those folders, beside a chat
+export, a folder holding a \fB_chat.txt\fR or a \fBWhatsApp Chat*.txt\fR, or one
+named \fBWhatsApp\fR holding WhatsApp attachments such as
+\fBIMG-20200101-WA0001.jpg\fR, whatever the folder is called, its sub-folders
+and attachments included. Links in \fB-/\fR, in those folders, beside a chat
 export and in \fB+/watch/\fR are not rewritten either; links in the rest of
 \fB+/\fR are. A folder whose name is not kebab-case is renamed too, so
 \fBpillars/Engineering Practice/\fR becomes \fBpillars/engineering-practice/\fR:
@@ -888,7 +891,8 @@ folders are planned from the top, so a nested folder's path is computed against
 its renamed parents, listed deepest first under \fBwould rename folders\fR and
 applied deepest first with \fBgit mv\fR, and every link through a renamed
 folder, into it, out of it or inside it, is rewritten in the forms below, as is
-a quoted path in \fB.ki.toml\fR and a path in a code span. A folder whose new
+a quoted path in \fB.ki.toml\fR and in
+\fBdocs/diagrams/diagrams.toml\fR and a path in a code span. A folder whose new
 name is taken by another entry, or by another folder's new name, is refused like
 a file and never merged. A graph folder's files keep their names but its folders
 are renamed. Hidden and underscore folders, \fBnode_modules/\fR, folders of
@@ -923,7 +927,17 @@ file exactly, from the repository root or from the file, is rewritten; any
 other mention of a renamed name in Markdown code, a bare name or one in a
 fenced block, is listed and never rewritten. With \fB--apply\fR it
 renames with \fBgit mv\fR (a case-only rename through a temporary name),
-rewrites the links, the setting and the code paths and lands one commit. It
+rewrites the links, the setting and the code paths and lands one commit per
+zone, a zone being a top-level folder as it was named before the renames, or the
+root: \fBchore(files): rename 12 files and 3 folders in\fR \fI<zone>\fR, each
+holding that zone's renames and the links rewritten in that zone's own notes,
+whichever zone the renamed target is in, with the body \fBLinks rewritten:\fR
+\fI<n>\fB.\fR and the line \fBStandard: repository 4.1.4, File names.\fR, and no
+trailer. The links rewritten in a zone nothing was renamed in, a root
+\fB.ki.toml\fR or a note in a folder that stays, follow in one last commit,
+\fBfix(links): rewrite\fR \fI<n>\fR \fBlinks to renamed files in other zones\fR,
+so every rewrite is committed and a zone's commit can be reverted by itself,
+though the tree between commits can hold a link not yet rewritten. It
 refuses a rename whose target
 exists, a dirty tree, and a repository under an OneDrive \fBsources-*\fR folder,
 and never touches files there.
@@ -937,7 +951,13 @@ in the rig's \fBcairn/config.toml\fR), whose tracked Markdown is read for
 running text, \fBmain\fR blob links and relative links that reach the
 checkout. A link pinned to a commit stays as it is and is not listed. The names
 of renamed files found in the repository's tracked files other than Markdown
-are listed and never rewritten. It pushes nothing.
+are listed and never rewritten. A name the rule flags that an exemption leaves
+is never silent: each such file and folder is listed under \fBskipped\fR with
+its reason (working area \fB+/\fR, working area \fB-/\fR, received material,
+chat export, chezmoi source tree, code source tree, graph folder and the like),
+counted as \fBSKIPPED\fR in the summary, and carried as \fBexempt\fR in the
+JSON; it changes neither \fBREFUSED\fR nor the exit status.
+\fB--format json\fR prints the plan as \fBki/rename-files/v1\fR. It pushes nothing.
 .TP
 .B ki repo [repo-options] convert-links [--apply] [--zone <prefix>] [--case-insensitive] [--sample <count>] [--format <text|json>]
 Convert one repository's wikilinks to note-relative Markdown links, so a note

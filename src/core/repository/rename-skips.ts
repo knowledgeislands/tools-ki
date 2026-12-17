@@ -20,7 +20,11 @@ export interface SkipRules {
   readonly codeTrees: readonly string[]
   /** Every folder holding a tracked `_graph.md`, the repository root as `''`. */
   readonly graphs: readonly string[]
-  /** Every folder holding a chat export's `_chat.txt`, whose attachments it names as they arrived. */
+  /**
+   * Every folder holding a chat export, whose attachments it names as they arrived: one holding `_chat.txt` or a
+   * `WhatsApp Chat*.txt`, or a folder named `WhatsApp` (in any case) holding a file named as a WhatsApp attachment,
+   * as `IMG-20200101-WA0001.jpg`.
+   */
   readonly chatExports: readonly string[]
 }
 
@@ -83,8 +87,16 @@ export const skillTable = (declaration: Record<string, unknown>, name: string): 
   return isRecord(table) ? table : {}
 }
 
-const foldersHolding = (tracked: readonly string[], name: string): string[] =>
-  tracked.filter((path) => posix.basename(path) === name).map((path) => posix.dirname(path).replace(/^\.$/, ''))
+const foldersHolding = (tracked: readonly string[], holds: (path: string) => boolean): string[] =>
+  tracked.filter(holds).map((path) => posix.dirname(path).replace(/^\.$/, ''))
+
+/** A file naming a chat export: the `_chat.txt` of one, or a `WhatsApp Chat with ....txt`. */
+const CHAT_EXPORT_FILE = /^(?:_chat\.txt|WhatsApp Chat.*\.txt)$/i
+/** A file named as WhatsApp names an attachment, `IMG-20200101-WA0001.jpg` or `PTT-20200101-WA0002.opus`. */
+const WHATSAPP_ATTACHMENT = /-WA\d{4}\./
+const isChatExportFile = (path: string): boolean => CHAT_EXPORT_FILE.test(posix.basename(path))
+const isWhatsAppAttachment = (path: string): boolean =>
+  posix.basename(posix.dirname(path)).toLowerCase() === 'whatsapp' && WHATSAPP_ATTACHMENT.test(posix.basename(path))
 
 /** Whether the repository's root marks it as a chezmoi source tree. */
 const chezmoiRoot = (declaration: Record<string, unknown>, tracked: readonly string[]): boolean =>
@@ -102,8 +114,8 @@ export const skipRules = async (
 ): Promise<SkipRules> => ({
   chezmoi: chezmoiRoot(declaration, tracked),
   codeTrees: [...CODE_TREE_ROOTS, ...(await workspaceRoots(root))],
-  graphs: foldersHolding(tracked, '_graph.md'),
-  chatExports: foldersHolding(tracked, '_chat.txt')
+  graphs: foldersHolding(tracked, (path) => posix.basename(path) === '_graph.md'),
+  chatExports: foldersHolding(tracked, (path) => isChatExportFile(path) || isWhatsAppAttachment(path))
 })
 
 const insideTree = (path: string, root: string): boolean => root === '' || path === root || path.startsWith(`${root}/`)
@@ -116,14 +128,18 @@ const insideGraph = (path: string, root: string): boolean =>
  * in a working area `+/` or `-/` at any depth, bar the digests in `-/_digests/` (in any case), which FOLDER-2 reads, in a folder of received material (`received/`, `inbound/`,
  * or `attachments/`, in any case), or in a folder holding a chat export's `_chat.txt`.
  */
-export const receivedMaterial = (path: string, rules: SkipRules): boolean => {
+export const receivedReason = (path: string, rules: SkipRules): string | undefined => {
   const folders = path.split('/').slice(0, -1)
-  const working = folders.some(
+  const area = folders.find(
     (part, index) => part === '+' || (part === '-' && folders[index + 1]?.toLowerCase() !== '_digests')
   )
-  if (working || folders.some((part) => RECEIVED_FOLDERS.has(part.toLowerCase()))) return true
-  return rules.chatExports.some((root) => insideTree(path, root))
+  if (area !== undefined) return `working area ${area}/`
+  if (folders.some((part) => RECEIVED_FOLDERS.has(part.toLowerCase()))) return 'received material'
+  return rules.chatExports.some((root) => insideTree(path, root)) ? 'chat export' : undefined
 }
+
+/** Whether a tracked file is received material; see `receivedReason`. */
+export const receivedMaterial = (path: string, rules: SkipRules): boolean => receivedReason(path, rules) !== undefined
 
 /**
  * Whether a tracked file's name is out of the rename: received material; a name chezmoi reads, in a chezmoi source
@@ -155,18 +171,20 @@ export const linksLeftAlone = (path: string, rules: SkipRules): boolean => {
   )
 }
 
-export const skippedFolder = (path: string, rules: SkipRules): boolean => {
-  if (rules.chezmoi || receivedMaterial(path, rules)) return true
+export const skipReason = (path: string, rules: SkipRules): string | undefined => {
+  if (rules.chezmoi) return 'chezmoi source tree'
+  const received = receivedReason(path, rules)
+  if (received !== undefined) return received
   const segments = path.split('/')
-  if (segments.some((part) => CHEZMOI_PREFIX.test(part)) || path.endsWith('.tmpl')) return true
+  if (segments.some((part) => CHEZMOI_PREFIX.test(part)) || path.endsWith('.tmpl')) return 'chezmoi name'
   const folders = segments.slice(0, -1)
   const [top] = folders
-  if (top === undefined) return rules.graphs.includes('')
-  if (folders.some((part) => part.startsWith('.') || part === 'node_modules')) return true
-  if (rules.codeTrees.some((root) => insideTree(path, root))) return true
-  if (rules.graphs.some((root) => insideGraph(path, root))) return true
-  if (OUTSIDE_TOOL_FOLDERS.has(top)) return true
-  return RECORD_FOLDERS.some((root) => insideTree(path, root))
+  if (top === undefined) return rules.graphs.includes('') ? 'graph folder' : undefined
+  if (folders.some((part) => part.startsWith('.') || part === 'node_modules')) return 'hidden folder or node_modules'
+  if (rules.codeTrees.some((root) => insideTree(path, root))) return 'code source tree'
+  if (rules.graphs.some((root) => insideGraph(path, root))) return 'graph folder'
+  if (OUTSIDE_TOOL_FOLDERS.has(top)) return "Homebrew tap's Formula/ or Casks/"
+  return RECORD_FOLDERS.some((root) => insideTree(path, root)) ? 'record folder' : undefined
 }
 
 /**
@@ -176,11 +194,14 @@ export const skippedFolder = (path: string, rules: SkipRules): boolean => {
  * folder of received material or anything inside one, a chat export's folder (`receivedMaterial` reads it), a chezmoi source tree or a chezmoi-named
  * folder, a code source tree, a Homebrew tap's `Formula/` and `Casks/` and a record folder are left as they stand.
  */
-export const skippedDirectory = (directory: string, rules: SkipRules): boolean => {
-  if (rules.chezmoi || receivedMaterial(`${directory}/x`, rules)) return true
+export const directoryReason = (directory: string, rules: SkipRules): string | undefined => {
+  if (rules.chezmoi) return 'chezmoi source tree'
+  const received = receivedReason(`${directory}/x`, rules)
+  if (received !== undefined) return received
   const segments = directory.split('/')
-  if (segments.some((part) => CHEZMOI_PREFIX.test(part) || part.startsWith('.') || part === 'node_modules')) return true
-  if (rules.codeTrees.some((root) => insideTree(directory, root))) return true
-  if (OUTSIDE_TOOL_FOLDERS.has(segments[0] as string)) return true
-  return RECORD_FOLDERS.some((root) => insideTree(directory, root))
+  if (segments.some((part) => CHEZMOI_PREFIX.test(part))) return 'chezmoi name'
+  if (segments.some((part) => part.startsWith('.') || part === 'node_modules')) return 'hidden folder or node_modules'
+  if (rules.codeTrees.some((root) => insideTree(directory, root))) return 'code source tree'
+  if (OUTSIDE_TOOL_FOLDERS.has(segments[0] as string)) return "Homebrew tap's Formula/ or Casks/"
+  return RECORD_FOLDERS.some((root) => insideTree(directory, root)) ? 'record folder' : undefined
 }

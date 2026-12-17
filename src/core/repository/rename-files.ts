@@ -7,6 +7,7 @@ import { scanMarkdown } from '../markdown/scan.ts'
 import { indexVault } from '../markdown/vault.ts'
 import {
   besideSource,
+  type ExemptPath,
   type PathMapper,
   type PlannedFolderRename,
   pathMapper,
@@ -20,6 +21,7 @@ import {
   codeMentions,
   declarationRewrites,
   folderMentions,
+  PATH_CONFIGURATIONS,
   processNoteRewrite,
   type RenamedPath
 } from './rename-mentions.ts'
@@ -42,7 +44,7 @@ import {
   readDeclaration,
   receivedMaterial,
   type SkipRules,
-  skippedFolder,
+  skipReason,
   skipRules
 } from './rename-skips.ts'
 import {
@@ -53,7 +55,7 @@ import {
 } from './rename-store.ts'
 import { type AmbiguousLink, planWiki, vaultAfter } from './rename-wiki.ts'
 
-export type { PlannedFolderRename } from './rename-folders.ts'
+export type { ExemptPath, PlannedFolderRename } from './rename-folders.ts'
 export type { CodeMention } from './rename-mentions.ts'
 export type { OutsideReference } from './rename-scan.ts'
 export type { NonMarkdownReference, StoreState } from './rename-store.ts'
@@ -94,6 +96,11 @@ export interface FileRenamePlan {
   readonly refusals: readonly string[]
   /** Planned renames, files and folders (written with a trailing `/`), left out because `--skip` names them or a folder holding them. */
   readonly skipped: readonly string[]
+  /**
+   * Files and folders the rule flags whose rename an exemption holds back (received material, a chat export, a working
+   * area `+/` or `-/`, a code source tree and the like), each with its reason. Never a refusal: apply goes on.
+   */
+  readonly exempt: readonly ExemptPath[]
   /** Tracked files under an OneDrive `sources-*` folder, which are never touched. */
   readonly skippedSources: number
   /** Paths git reports as changed or untracked; apply refuses while any stands. */
@@ -108,8 +115,17 @@ export interface FileRenamePlan {
   readonly nonMarkdown: readonly NonMarkdownReference[]
   /** Names of renamed files found in Markdown code that is not an exact path in a one-line span; listed, never rewritten. */
   readonly codeMentions: readonly CodeMention[]
-  /** Set by apply: the repository's commit. */
-  readonly commit?: string
+  /** Set by apply: the repository's commits, one per zone and a last for the links of zones nothing was renamed in. */
+  readonly commits?: readonly RenameCommit[]
+}
+
+export interface RenameCommit {
+  /** The zone, a top-level folder as it was named before the renames, `(root)` for the root, or `(links)`. */
+  readonly zone: string
+  readonly commit: string
+  readonly files: number
+  readonly folders: number
+  readonly links: number
 }
 
 export interface RenameOptions {
@@ -141,20 +157,27 @@ const planRenames = async (
   tracked: readonly string[],
   rules: SkipRules,
   skip: readonly string[]
-): Promise<{ renames: PlannedRename[]; refusals: string[]; skipped: string[] }> => {
+): Promise<{ renames: PlannedRename[]; refusals: string[]; skipped: string[]; exempt: ExemptPath[] }> => {
   const renames: PlannedRename[] = []
   const refusals: string[] = []
   const skipped: string[] = []
+  const exempt: ExemptPath[] = []
   const left = skippedPaths(skip)
   const trackedSet = new Set(tracked)
   const targets = new Map<string, string>()
   for (const path of [...tracked].sort()) {
-    if (inSources(path) || skippedFolder(path, rules)) continue
+    if (inSources(path)) continue
     const name = posix.basename(path)
     if (exemptName(name)) continue
     // A digest keeps its timestamp's capitals, which a plain lowercase rename would lose (ZONE-9).
     const kebab = (inDigests(path) ? digestName(name) : undefined) ?? kebabName(name)
     if (kebab === name) continue
+    // A name the rule flags but an exemption keeps is reported, never silent.
+    const reason = skipReason(path, rules)
+    if (reason !== undefined) {
+      exempt.push({ path, reason })
+      continue
+    }
     if (left.some((given) => path === given || path.startsWith(`${given}/`))) {
       skipped.push(path)
       continue
@@ -174,7 +197,7 @@ const planRenames = async (
     }
     renames.push({ from: path, to, caseOnly: to.toLowerCase() === path.toLowerCase() })
   }
-  return { renames, refusals, skipped }
+  return { renames, refusals, skipped, exempt }
 }
 
 /**
@@ -340,7 +363,14 @@ export const planFileRenames = async (
   const setting = await processNoteRewrite(physical, declaration, moves)
   const declared = [
     ...(setting === undefined ? [] : [setting]),
-    ...(await declarationRewrites(physical, moves, folderMoves, new Set(setting === undefined ? [] : [setting.start])))
+    ...(await declarationRewrites(physical, moves, folderMoves, new Set(setting === undefined ? [] : [setting.start]))),
+    ...(
+      await Promise.all(
+        PATH_CONFIGURATIONS.slice(1).map((file) =>
+          declarationRewrites(physical, moves, folderMoves, new Set<number>(), file)
+        )
+      )
+    ).flat()
   ]
   const rewrites = [...declared, ...links.rewrites]
   const status = await git(context, physical, ['status', '--porcelain=v1', '-z', '--untracked-files=all'])
@@ -370,28 +400,46 @@ export const planFileRenames = async (
     nonMarkdown,
     refusals,
     skipped,
+    exempt: [...files.exempt, ...folderPlan.exempt].sort((left, right) => left.path.localeCompare(right.path)),
     skippedSources: tracked.filter(inSources).length,
     dirty
   }
 }
 
-const subjectOf = (plan: FileRenamePlan): string => {
-  const count = (number: number, noun: string): string => `${number} ${noun}${number === 1 ? '' : 's'}`
-  const parts = [
-    ...(plan.renames.length > 0 || plan.folderRenames.length === 0 ? [count(plan.renames.length, 'file')] : []),
-    ...(plan.folderRenames.length > 0 ? [count(plan.folderRenames.length, 'folder')] : [])
-  ]
-  return `chore(files): rename ${parts.join(' and ')} to kebab-case`
-}
+const ROOT_ZONE = '(root)'
+const LINKS_ZONE = '(links)'
 
-/** The commit message: counts only, as the paths are in the commit itself. */
-export const renameCommitMessage = (plan: FileRenamePlan): string =>
-  `${subjectOf(plan)}\n\nLinks rewritten: ${plan.rewrites.length}.\nStandard: repository 4.1.4, File names.`
+/** The zone of a path as it stands before the renames: its top-level folder, or the root for a file there. */
+const zoneOf = (path: string): string => (path.includes('/') ? (path.split('/')[0] as string) : ROOT_ZONE)
+
+/** The zone of a folder: its top-level folder, itself where it is one. */
+const folderZone = (path: string): string => path.split('/')[0] as string
+
+const count = (number: number, noun: string): string => `${number} ${noun}${number === 1 ? '' : 's'}`
 
 /**
- * Applies a plan: `git mv` for each rename (a case-only one through a temporary name), the link rewrites, then one
- * commit by literal paths, all inside the repository's root. Refuses on a refusal, a dirty tree or an empty plan; the
- * plan is read again first so a stale one never lands. Nothing outside the root is written or committed.
+ * The commit message of one zone, `chore(files): rename 12 files and 3 folders in <zone>`: counts only, as the paths are
+ * in the commit itself. `(links)` is the closing commit of the links held in zones nothing was renamed in, a `fix(links)`.
+ */
+export const renameCommitMessage = (commit: Omit<RenameCommit, 'commit'>): string => {
+  const standard = 'Standard: repository 4.1.4, File names.'
+  if (commit.zone === LINKS_ZONE)
+    return `fix(links): rewrite ${count(commit.links, 'link')} to renamed files in other zones\n\n${standard}`
+  const parts = [
+    ...(commit.files > 0 || commit.folders === 0 ? [count(commit.files, 'file')] : []),
+    ...(commit.folders > 0 ? [count(commit.folders, 'folder')] : [])
+  ]
+  const where = commit.zone === ROOT_ZONE ? 'the root' : commit.zone
+  return `chore(files): rename ${parts.join(' and ')} in ${where}\n\nLinks rewritten: ${commit.links}.\n${standard}`
+}
+
+/**
+ * Applies a plan: `git mv` for each rename (a case-only one through a temporary name), the link rewrites, and one
+ * commit per zone, a zone being a top-level folder (or the root), each by literal paths, all inside the repository's
+ * root. A zone's commit holds the renames of the paths that were in it and the links rewritten in its notes, whichever
+ * zone the renamed target is in; the links rewritten in zones nothing was renamed in follow in one last `fix(links)`
+ * commit, so no rewrite is left uncommitted. Refuses on a refusal, a dirty tree or an empty plan; the plan is read
+ * again first so a stale one never lands. Nothing outside the root is written or committed.
  */
 export const applyFileRenames = async (
   context: RenameFilesContext,
@@ -422,45 +470,83 @@ export const applyFileRenames = async (
       text = `${text.slice(0, edit.start)}${edit.to}${text.slice(edit.end)}`
     rewritten.set(file, text)
   }
-  let counter = 0
-  for (const rename of plan.renames) {
-    if (rename.caseOnly) {
-      const temporary = posix.join(posix.dirname(rename.from), `.ki-rename-${counter++}-${posix.basename(rename.to)}`)
-      await git(context, plan.root, ['mv', '--', rename.from, temporary])
-      await git(context, plan.root, ['mv', '--', temporary, rename.to])
-    } else await git(context, plan.root, ['mv', '--', rename.from, rename.to])
-  }
-  // Folders last and deepest first, so each is still where the plan read it; a case-only one goes through a temporary name.
-  for (const folder of plan.folderRenames) {
-    const to = posix.join(posix.dirname(folder.from), posix.basename(folder.to))
-    if (folder.caseOnly) {
-      const temporary = posix.join(posix.dirname(folder.from), `.ki-rename-${counter++}-${posix.basename(to)}`)
-      await git(context, plan.root, ['mv', '--', folder.from, temporary])
-      await git(context, plan.root, ['mv', '--', temporary, to])
-    } else await git(context, plan.root, ['mv', '--', folder.from, to])
-  }
-  for (const [file, text] of rewritten) await writeFile(join(plan.root, mapper.finalPath(file)), text)
   const moved = new Map(
     tracked.flatMap((path): [string, string][] =>
       mapper.finalPath(path) === path ? [] : [[path, mapper.finalPath(path)]]
     )
   )
-  const expected = new Set([
-    ...[...moved].flat(),
-    ...[...rewritten.keys()].map((file) => mapper.finalPath(file))
-  ] as string[])
-  // Each path is staged by its literal name. A case-insensitive index holds one entry for both spellings of a
-  // case-only rename, so Git refuses the old spelling as a pathspec there; the commit then takes the index, after
-  // proving it holds only these paths.
-  await git(context, plan.root, ['add', '--', ...[...expected].filter((path) => !moved.has(path))])
-  const staged = (await git(context, plan.root, ['diff', '--cached', '--name-only', '--no-renames', '-z']))
-    .split('\0')
-    .filter(Boolean)
-  const stray = staged.filter((path) => !expected.has(path))
-  /* v8 ignore next 2 -- the tree was verified clean moments before, so only a racing session reaches this */
-  if (stray.length > 0)
-    throw new KiError(`the index holds paths outside the rename (${stray.join(', ')}); nothing was committed`, 1)
-  await git(context, plan.root, ['commit', '-q', '-m', renameCommitMessage(plan)])
-  const commit = (await git(context, plan.root, ['rev-parse', '--short', 'HEAD'])).trim()
-  return { ...plan, commit }
+  // Each commit's work: the zones renames fall in, in path order with the root first, then the links left over.
+  const zones = [
+    ...new Set([
+      ...plan.renames.map((rename) => zoneOf(rename.from)),
+      ...plan.folderRenames.map((folder) => folderZone(folder.from))
+    ])
+  ].sort((left, right) => (left === ROOT_ZONE ? -1 : right === ROOT_ZONE ? 1 : left.localeCompare(right)))
+  const commits: RenameCommit[] = []
+  let counter = 0
+  const land = async (
+    zone: string,
+    work: Omit<RenameCommit, 'commit' | 'zone'>,
+    expected: Set<string>
+  ): Promise<void> => {
+    // Each path is staged by its literal name. A case-insensitive index holds one entry for both spellings of a
+    // case-only rename, so Git refuses the old spelling as a pathspec there; the commit then takes the index, after
+    // proving it holds only these paths.
+    await git(context, plan.root, ['add', '--', ...[...expected].filter((path) => !moved.has(path))])
+    const staged = (await git(context, plan.root, ['diff', '--cached', '--name-only', '--no-renames', '-z']))
+      .split('\0')
+      .filter(Boolean)
+    const stray = staged.filter((path) => !expected.has(path))
+    /* v8 ignore next 2 -- the tree was verified clean moments before, so only a racing session reaches this */
+    if (stray.length > 0)
+      throw new KiError(`the index holds paths outside the rename (${stray.join(', ')}); nothing was committed`, 1)
+    await git(context, plan.root, ['commit', '-q', '-m', renameCommitMessage({ zone, ...work })])
+    const commit = (await git(context, plan.root, ['rev-parse', '--short', 'HEAD'])).trim()
+    commits.push({ zone, commit, ...work })
+  }
+  for (const zone of zones) {
+    const files = plan.renames.filter((rename) => zoneOf(rename.from) === zone)
+    const folders = plan.folderRenames.filter((folder) => folderZone(folder.from) === zone)
+    for (const rename of files) {
+      if (rename.caseOnly) {
+        const temporary = posix.join(posix.dirname(rename.from), `.ki-rename-${counter++}-${posix.basename(rename.to)}`)
+        await git(context, plan.root, ['mv', '--', rename.from, temporary])
+        await git(context, plan.root, ['mv', '--', temporary, rename.to])
+      } else await git(context, plan.root, ['mv', '--', rename.from, rename.to])
+    }
+    // Folders last and deepest first, so each is still where the plan read it; a case-only one goes through a temporary name.
+    for (const folder of folders) {
+      const to = posix.join(posix.dirname(folder.from), posix.basename(folder.to))
+      if (folder.caseOnly) {
+        const temporary = posix.join(posix.dirname(folder.from), `.ki-rename-${counter++}-${posix.basename(to)}`)
+        await git(context, plan.root, ['mv', '--', folder.from, temporary])
+        await git(context, plan.root, ['mv', '--', temporary, to])
+      } else await git(context, plan.root, ['mv', '--', folder.from, to])
+    }
+    const inZone = [...rewritten.keys()].filter((file) => zoneOf(file) === zone)
+    for (const file of inZone) await writeFile(join(plan.root, mapper.finalPath(file)), rewritten.get(file) as string)
+    const expected = new Set<string>([
+      ...[...moved].filter(([from]) => zoneOf(from) === zone).flat(),
+      ...inZone.map((file) => mapper.finalPath(file))
+    ])
+    await land(
+      zone,
+      {
+        files: files.length,
+        folders: folders.length,
+        links: plan.rewrites.filter((rewrite) => zoneOf(rewrite.file) === zone).length
+      },
+      expected
+    )
+  }
+  const left = [...rewritten.keys()].filter((file) => !zones.includes(zoneOf(file)))
+  if (left.length > 0) {
+    for (const file of left) await writeFile(join(plan.root, file), rewritten.get(file) as string)
+    await land(
+      LINKS_ZONE,
+      { files: 0, folders: 0, links: plan.rewrites.filter((rewrite) => left.includes(rewrite.file)).length },
+      new Set(left)
+    )
+  }
+  return { ...plan, commits }
 }

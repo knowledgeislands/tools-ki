@@ -78,7 +78,7 @@ describe('planning folder renames', () => {
 
   test('leaves out what --skip names, a folder holding it and the exempt', async () => {
     const root = await treeOf(['Skip Me/Inner Dir/x.md', 'Keep Going/y.md', 'src/Code Dir/z.ts', 'Sub/in sources/w.md'])
-    const { folderRenames, skipped } = await planFolderRenames(
+    const { folderRenames, skipped, exempt } = await planFolderRenames(
       root,
       trackedFolders(['Skip Me/Inner Dir/x.md', 'Keep Going/y.md', 'src/Code Dir/z.ts', 'Sub/in sources/w.md']),
       rules,
@@ -86,6 +86,8 @@ describe('planning folder renames', () => {
       (folder) => folder.endsWith('in sources')
     )
     expect(skipped).toEqual(['Skip Me/', 'Skip Me/Inner Dir/'])
+    // An exemption that holds back a rename the rule asks for is reported with its reason; a kebab name never is.
+    expect(exempt).toEqual([{ path: 'src/Code Dir/', reason: 'code source tree' }])
     expect(folderRenames.map((folder) => folder.from)).toEqual(['Keep Going', 'Sub'])
   })
 })
@@ -193,5 +195,18 @@ describe('writing a link to a moved file', () => {
     expect(retargetBlob(blob, 'Dir One/Note.md', 'Dir One/note.md')).toBe(
       'https://github.com/o/r/blob/main/Dir%20One/note.md'
     )
+  })
+
+  test('plans a tracked folder missing from the working tree, whose listing reads as empty', async () => {
+    const root = tempDir('ki-rename-folders-')
+    const { folderRenames, refusals } = await planFolderRenames(
+      root,
+      ['Gone Dir', 'Gone Dir/Sub Dir'],
+      rules,
+      [],
+      () => false
+    )
+    expect(refusals).toEqual([])
+    expect(folderRenames.map((folder) => folder.to)).toEqual(['gone-dir/sub-dir', 'gone-dir'])
   })
 })

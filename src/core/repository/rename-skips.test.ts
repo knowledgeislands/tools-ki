@@ -2,7 +2,15 @@ import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { describe, expect, test } from 'vitest'
 import { tempDir } from '../../tests/temp-dir.ts'
-import { linksLeftAlone, readDeclaration, skippedDirectory, skipRules } from './rename-skips.ts'
+import {
+  directoryReason,
+  linksLeftAlone,
+  readDeclaration,
+  receivedReason,
+  type SkipRules,
+  skipReason,
+  skipRules
+} from './rename-skips.ts'
 
 describe('reading the declaration rename-files skips by', () => {
   test('an absent or unreadable .ki.toml declares nothing', async () => {
@@ -25,6 +33,8 @@ describe('reading the declaration rename-files skips by', () => {
     expect(await trees([])).toEqual(['apps', 'packages', 'src'])
   })
 })
+
+const skippedDirectory = (folder: string, rules: SkipRules): boolean => directoryReason(folder, rules) !== undefined
 
 describe('the folders rename-files leaves alone', () => {
   const rules = {
@@ -86,5 +96,73 @@ describe('the folders rename-files leaves alone', () => {
     expect(linksLeftAlone('people/Ann/WhatsApp/Media/Note.md', rules)).toBe(true)
     expect(linksLeftAlone('+/received/Note.md', rules)).toBe(true)
     expect(linksLeftAlone('people/Ann/WhatsApp/Note.md', rules)).toBe(true)
+  })
+})
+
+describe('why rename-files leaves a name alone', () => {
+  const rules = {
+    chezmoi: false,
+    codeTrees: ['apps', 'src'],
+    graphs: ['', 'cards'],
+    chatExports: ['people/Ann/WhatsApp']
+  }
+
+  test.each([
+    ['+/Intake File.md', 'working area +/'],
+    ['x/-/Out File.md', 'working area -/'],
+    ['work/Received/A File.md', 'received material'],
+    ['people/Ann/WhatsApp/Media/A File.jpg', 'chat export'],
+    ['config/private_Key File', 'chezmoi name'],
+    ['templates/One.md.tmpl', 'chezmoi name'],
+    ['.github/Workflow File.yaml', 'hidden folder or node_modules'],
+    ['src/My Code/A File.ts', 'code source tree'],
+    ['Formula/A Tool.rb', "Homebrew tap's Formula/ or Casks/"],
+    ['docs/decisions/A Record.md', 'record folder'],
+    ['cards/Deep/A Card.md', 'graph folder']
+  ])('names the reason for %s', (path, reason) => {
+    expect(skipReason(path, { ...rules, graphs: ['cards'] })).toBe(reason)
+  })
+
+  test('names a root graph folder, a chezmoi tree and the absence of a reason', () => {
+    expect(skipReason('Top Note.md', rules)).toBe('graph folder')
+    expect(skipReason('Top Note.md', { ...rules, graphs: [] })).toBeUndefined()
+    expect(skipReason('docs/Real One.md', { ...rules, graphs: [] })).toBeUndefined()
+    expect(skipReason('docs/Real One.md', { ...rules, chezmoi: true })).toBe('chezmoi source tree')
+    expect(receivedReason('-/_digests/A Digest.md', rules)).toBeUndefined()
+  })
+
+  test.each([
+    ['+/Intake Dir', 'working area +/'],
+    ['work/Received/Sub', 'received material'],
+    ['people/Ann/WhatsApp', 'chat export'],
+    ['a/dot_config', 'chezmoi name'],
+    ['.Hidden Dir', 'hidden folder or node_modules'],
+    ['src/My Code', 'code source tree'],
+    ['Casks/Sub Dir', "Homebrew tap's Formula/ or Casks/"],
+    ['docs/housekeeping/Sub Dir', 'record folder']
+  ])('names the reason for the folder %s', (folder, reason) => {
+    expect(directoryReason(folder, rules)).toBe(reason)
+  })
+
+  test('names no reason for a folder read, and a chezmoi tree for every folder', () => {
+    expect(directoryReason('pillars/Photography', rules)).toBeUndefined()
+    expect(directoryReason('pillars/Photography', { ...rules, chezmoi: true })).toBe('chezmoi source tree')
+  })
+})
+
+describe('the folders holding a chat export', () => {
+  test('are those with a _chat.txt, a WhatsApp Chat*.txt, or WhatsApp attachments in a folder named WhatsApp', async () => {
+    const root = tempDir('ki-rename-skips-')
+    const rules = await skipRules(root, {}, [
+      'a/_chat.txt',
+      'b/WhatsApp Chat with Bea.txt',
+      'c/whatsapp chat - Cy.TXT',
+      'd/WhatsApp/IMG-20200101-WA0001.jpg',
+      'e/Other/IMG-20200101-WA0001.jpg',
+      'f/WhatsApp/Notes.md',
+      'g/Other Chat.txt',
+      'WhatsApp Chat root.txt'
+    ])
+    expect(rules.chatExports).toEqual(['a', 'b', 'c', 'd/WhatsApp', ''])
   })
 })

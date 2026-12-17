@@ -1,7 +1,7 @@
 import { Command } from 'commander'
 import type { KiContext } from '../../context.ts'
 import { declaredRepositoryIdentity, readRepositoryDeclaration } from '../../core/configuration/index.ts'
-import { KiError } from '../../core/errors.ts'
+import { grammarError, KiError } from '../../core/errors.ts'
 import {
   applyFileRenames,
   type FileRenamePlan,
@@ -31,6 +31,7 @@ const ambiguity = (link: FileRenamePlan['ambiguous'][number]): string =>
 
 const renderPlan = (plan: FileRenamePlan, apply: boolean): string => {
   const entries: TreeEntry[] = [
+    ...(plan.renames.length === 0 && plan.folderRenames.length === 0 ? [{ label: 'nothing to rename' }] : []),
     ...section(
       apply ? 'renamed' : 'would rename',
       plan.renames.map(
@@ -75,21 +76,33 @@ const renderPlan = (plan: FileRenamePlan, apply: boolean): string => {
       plan.outOfRepository.map((reference) => `${reference.file}:${reference.line} ${reference.target}`)
     ),
     ...section('left out by --skip', plan.skipped),
+    ...section(
+      'skipped: exempt from renaming though the rule flags the name',
+      plan.exempt.map((entry) => `${entry.path} (${entry.reason})`)
+    ),
     ...section('refused', plan.refusals)
   ]
   const notes = [
     storeNote(plan),
-    ...(plan.commit === undefined ? [] : [`repository commit ${plan.commit} in ${plan.root}`, 'nothing is pushed']),
+    ...(plan.commits === undefined
+      ? []
+      : [
+          ...plan.commits.map(
+            (commit) =>
+              `zone ${commit.zone}: commit ${commit.commit} (${commit.files} files, ${commit.folders} folders, ${commit.links} links)`
+          ),
+          'nothing is pushed'
+        ]),
     ...(plan.skippedSources ? [`${plan.skippedSources} tracked files under sources-* never touched`] : []),
     ...(!apply && plan.dirty.length ? [`working tree is dirty (${plan.dirty.length} paths); --apply would refuse`] : [])
   ]
   return `${renderTree({
     title: apply ? 'KI REPO RENAME-FILES' : 'KI REPO RENAME-FILES (dry run)',
     entries: [
-      { label: plan.root, children: entries.length ? entries : [{ label: 'nothing to rename' }] },
+      { label: plan.root, children: entries },
       ...notes.map((label) => ({ label })),
       {
-        label: `summary: RENAMES=${plan.renames.length} LINKS=${plan.rewrites.length} AMBIGUOUS=${plan.ambiguous.length} OUTSIDE=${plan.outside.length} NON-MARKDOWN=${plan.nonMarkdown.length} CODE=${plan.codeMentions.length} REFUSED=${plan.refusals.length} OUT-OF-REPOSITORY=${plan.outOfRepository.length} FOLDERS=${plan.folderRenames.length}`
+        label: `summary: RENAMES=${plan.renames.length} LINKS=${plan.rewrites.length} AMBIGUOUS=${plan.ambiguous.length} OUTSIDE=${plan.outside.length} NON-MARKDOWN=${plan.nonMarkdown.length} CODE=${plan.codeMentions.length} REFUSED=${plan.refusals.length} SKIPPED=${plan.exempt.length} OUT-OF-REPOSITORY=${plan.outOfRepository.length} FOLDERS=${plan.folderRenames.length}`
       }
     ]
   }).join('\n')}\n`
@@ -98,14 +111,17 @@ const renderPlan = (plan: FileRenamePlan, apply: boolean): string => {
 export const createRepoRenameFilesCommand = (context: KiContext, selectedRepositories: SelectRepositories): Command =>
   new Command('rename-files')
     .description('plan, or with --apply perform, the rename of non-kebab-case file and folder names in one repository')
-    .option('--apply', 'rename with git mv, rewrite links and commit once; the default is a dry run')
+    .option('--apply', 'rename with git mv, rewrite links and commit once per zone; the default is a dry run')
+    .option('--format <text|json>', 'render the plan as text or JSON', 'text')
     .option(
       '--skip <path>',
       'leave out the planned renames of a file or folder, and of everything in a folder; repeatable',
       (path: string, paths: string[]) => [...paths, path],
       [] as string[]
     )
-    .action(async (options: { apply?: boolean; skip: string[] }) => {
+    .action(async (options: { apply?: boolean; skip: string[]; format: string }) => {
+      if (options.format !== 'text' && options.format !== 'json')
+        throw grammarError('repo rename-files --format must be text or json')
       const repositories = await resolveRepositoryTargets({
         ...selectedRepositories(),
         configurationDirectory: context.paths.config,
@@ -128,5 +144,9 @@ export const createRepoRenameFilesCommand = (context: KiContext, selectedReposit
       const plan = options.apply
         ? await applyFileRenames(runContext, repository.root, identity, { skip: options.skip })
         : await planFileRenames(runContext, repository.root, identity, { skip: options.skip })
-      context.stdout.write(renderPlan(plan, Boolean(options.apply)))
+      context.stdout.write(
+        options.format === 'json'
+          ? `${JSON.stringify({ schema: 'ki/rename-files/v1', mode: options.apply ? 'apply' : 'dry-run', ...plan })}\n`
+          : renderPlan(plan, Boolean(options.apply))
+      )
     })
