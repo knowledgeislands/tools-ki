@@ -17,8 +17,10 @@
  * 4. Otherwise `bun run ki:deps:update` (never `bun update`, so declared holds in `.ki.toml` stay) runs, then the
  *    repository's own checks: `self:typecheck`, `self:lint`, `self:check`, `typecheck`, `lint`, `check`, `test`, `build`,
  *    whichever its `package.json` declares. Green checks commit the files the update changed, by explicit path, as
- *    `chore(deps): update dependencies`, fast-forward and push. A failing check puts the changed files back and reports
- *    "update breaks checks" with the check's name.
+ *    `chore(deps): update dependencies`, fast-forward and push. A failing check puts the changed files back and runs
+ *    that check on the untouched baseline: only a check that passes without the update is blamed ("update breaks
+ *    checks", reverted, nothing left on main); one that is red either way is recorded as `baselineRed` and the update
+ *    is committed.
  * 5. The audit runs again and the remaining FAILs other than DEPS-1 are recorded, with any dependency still within
  *    `--ahead-days` of the window. `ki:deps:update` runs under the repository's `bunfig.toml` release age of 14 days, so
  *    it cannot take a release younger than the window: such a dependency is reported as `ahead`, not forced.
@@ -77,6 +79,10 @@ export interface Outcome {
   /** Dependencies within `--ahead-days` of the window that `ki:deps:update` cannot yet take. */
   readonly ahead?: readonly string[]
   readonly commit?: string
+  /** What the sweep left on main: the commit it pushed, or nothing when it reverted or skipped. */
+  readonly onMain?: string
+  /** Checks that fail on the untouched baseline as well, so the update is not blamed for them. */
+  readonly baselineRed?: readonly string[]
 }
 
 interface RegistryEntry {
@@ -324,13 +330,38 @@ function sweepOne(context: Context, key: string, path: string, options: Options)
       ahead: before.ahead
     }
 
-  for (const check of checksFor(packageText)) {
+  const checks = checksFor(packageText)
+  const failing: { check: string; why: string }[] = []
+  for (const check of checks) {
     const result = context.run(['bun', 'run', check], { cwd: path, timeoutMs: left() })
-    if (result.code !== 0) {
-      revert(context, path, [...files, ...changedFiles(context, path)])
-      const why = result.code === 124 ? 'timed out' : lastLines(result)
-      return failed(`update breaks checks: ${check}${why ? ` (${why})` : ''}`, others)
+    if (result.code !== 0) failing.push({ check, why: result.code === 124 ? 'timed out' : lastLines(result) })
+  }
+  let baselineRed: string[] = []
+  if (failing.length > 0) {
+    // Put the update back and run the failing checks on the untouched baseline: only failures the update causes count.
+    revert(context, path, [...files, ...changedFiles(context, path)])
+    const stray = changedFiles(context, path)
+    if (stray.length > 0) git(context, path, ['checkout', '--', ...stray])
+    baselineRed = failing
+      .filter(({ check }) => context.run(['bun', 'run', check], { cwd: path, timeoutMs: left() }).code !== 0)
+      .map(({ check }) => check)
+    const caused = failing.filter(({ check }) => !baselineRed.includes(check))
+    const leftover = changedFiles(context, path)
+    if (leftover.length > 0) revert(context, path, leftover)
+    if (caused.length > 0) {
+      const first = caused[0] as { check: string; why: string }
+      return failed(
+        `update breaks checks: ${first.check}${first.why ? ` (${first.why})` : ''}; reverted, nothing left on main`,
+        others
+      )
     }
+    // Every failure is already there without the update: take the update again and go on.
+    const again = context.run(['bun', 'run', 'ki:deps:update'], { cwd: path, timeoutMs: left() })
+    if (again.code !== 0 || changedFiles(context, path).length === 0) {
+      revert(context, path, changedFiles(context, path))
+      return failed('update could not be applied again after the baseline run; reverted, nothing left on main', others)
+    }
+    files.splice(0, files.length, ...changedFiles(context, path))
   }
   // A check that rewrote other tracked files leaves them out of the commit and puts them back.
   const stray = changedFiles(context, path).filter((file) => !files.includes(file))
@@ -353,6 +384,9 @@ function sweepOne(context: Context, key: string, path: string, options: Options)
     key,
     status: 'updated',
     commit: sha,
+    onMain: `pushed ${sha} to ${BRANCH}`,
+    baselineRed: baselineRed.length > 0 ? baselineRed : undefined,
+    reason: baselineRed.length > 0 ? `checks red before the update too, not caused by it: ${baselineRed.join(', ')}` : undefined,
     otherFails: after.available ? after.rules.filter((rule) => rule !== 'DEPS-1') : others,
     deps1Remains: after.rules.includes('DEPS-1'),
     ahead: after.ahead

@@ -94,6 +94,8 @@ interface Fakes {
   audits: Record<string, string[]>
   /** Commands that fail, matched by their joined text. */
   failing: Set<string>
+  /** Commands that fail only while the update is applied (the lockfile is the updated one). */
+  failingWithUpdate: Set<string>
   readonly calls: string[]
 }
 
@@ -121,6 +123,11 @@ function context(_root: string, repos: Record<string, Repo>, fakes: Fakes): Cont
     if (command[0] === 'bun') {
       fakes.calls.push(`${key} ${text}`)
       if (fakes.failing.has(`${key} ${text}`)) return fail('boom')
+      if (
+        fakes.failingWithUpdate.has(`${key} ${text}`) &&
+        readFileSync(join(options?.cwd as string, 'bun.lock'), 'utf8') === 'lock 2\n'
+      )
+        return fail('boom')
       if (text === 'bun run ki:deps:update') {
         writeFileSync(join(options?.cwd as string, 'bun.lock'), 'lock 2\n')
         return ok()
@@ -140,7 +147,7 @@ function context(_root: string, repos: Record<string, Repo>, fakes: Fakes): Cont
 }
 
 function fakes(audits: Record<string, string[]> = {}): Fakes {
-  return { audits, failing: new Set(), calls: [] }
+  return { audits, failing: new Set(), failingWithUpdate: new Set(), calls: [] }
 }
 
 const options = { dryRun: false, json: false, only: [], exclude: [], aheadDays: 3 }
@@ -247,13 +254,26 @@ describe('sweep', () => {
     const root = tempDir('deps-sweep-')
     const repos = { alpha: makeRepo(root, 'alpha', { 'self:typecheck': 'tsc', test: 't' }) }
     const f = fakes({ alpha: [AUDIT_DEPS1] })
-    f.failing.add('alpha bun run self:typecheck')
+    f.failingWithUpdate.add('alpha bun run self:typecheck')
     const outcomes = sweep(context(root, repos, f), options)
     expect(outcomes[0]).toMatchObject({ status: 'failed', otherFails: ['LINT-3'] })
     expect(outcomes[0]?.reason).toContain('update breaks checks: self:typecheck')
     expect(readFileSync(join(repos.alpha.work, 'bun.lock'), 'utf8')).toBe('lock 1\n')
     expect(git(repos.alpha.work, 'status', '--porcelain')).toBe('')
     expect(exitCode(outcomes)).toBe(1)
+  })
+
+  test('commits the update when the failing check is red on the baseline too, and says so', () => {
+    const root = tempDir('deps-sweep-')
+    const repos = { alpha: makeRepo(root, 'alpha', { test: 't' }) }
+    const f = fakes({ alpha: [AUDIT_DEPS1, AUDIT_LEVEL] })
+    f.failing.add('alpha bun run test')
+    const outcomes = sweep(context(root, repos, f), options)
+    expect(outcomes[0]).toMatchObject({ status: 'updated', baselineRed: ['test'] })
+    expect(outcomes[0]?.onMain).toContain('pushed')
+    expect(readFileSync(join(repos.alpha.work, 'bun.lock'), 'utf8')).toBe('lock 2\n')
+    expect(git(repos.alpha.work, 'status', '--porcelain')).toBe('')
+    expect(git(repos.alpha.work, 'rev-parse', 'HEAD')).toBe(git(repos.alpha.bare, 'rev-parse', 'main'))
   })
 
   test('skips and names a dirty, off-main, diverged or mid-rebase checkout, untouched', () => {
