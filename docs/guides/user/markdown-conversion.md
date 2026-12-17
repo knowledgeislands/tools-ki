@@ -100,3 +100,14 @@ The `ki/markdown-gfm-manifest/v1` manifest records, for each changed file, its r
 - The command never formats or reflows a file. Run any formatter as its own step.
 - A converted batch converts to itself: a second dry run reports no changes.
 - Only the named paths are read for conversion and only changed files among them are written. The rest of the vault is read only to resolve targets and headings.
+
+## Convert a whole repository
+
+`ki repo convert-links` converts every wikilink in one repository's notes in a single pass, where `ki markdown gfm` converts explicit paths a batch at a time. Use it when an owner wants a repository's links in GitHub form and its folders renamed to kebab case together. It writes links as `[Title](<path/note.md>)`, relative to the note, and it never renames a file.
+
+1. Run it as a dry run, with `--sample` to see a few conversions as before and after, and read the counts. Converted links are what it will write. Links it leaves are listed with their file and line: ambiguous or missing links, links whose case differs from their file's, links read as a URL scheme such as `[[Mission: Impossible]]`, and links in code, comments, front matter and `{{ }}` placeholders.
+2. Decide the wrong-case links. They are left unchanged by default; `--case-insensitive` converts those that match exactly one file. Fix the listed broken links by hand if they matter.
+3. Start from a clean tree that is level with its remote, then run it with `--apply`. It checks first that each converted link resolves to the file the wikilink did and that each anchor names a heading, and it writes nothing if any does not. It then commits once per top-level folder, so each zone can be reviewed or reverted alone. `--zone` limits a run to the notes under a path prefix.
+4. Run `ki repo rename-files` afterwards to rename the files and folders; it rewrites the converted links as it moves their targets. Renaming first and converting afterwards works too, and either order leaves every link resolving.
+
+The command pushes nothing. Push each repository from the machine where you ran it once you have reviewed its zones.

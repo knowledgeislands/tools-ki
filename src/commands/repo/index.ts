@@ -2,6 +2,7 @@ import { Command } from 'commander'
 import type { KiContext } from '../../context.ts'
 import { createRepoAuditCommand } from './audit.ts'
 import { createRepoConformCommand } from './conform.ts'
+import { createRepoConvertLinksCommand } from './convert-links.ts'
 import { createRepoDiagCommand } from './diag.ts'
 import { createRepoEducateCommand } from './educate.ts'
 import { createRepoInitCommand } from './init.ts'
@@ -63,6 +64,7 @@ export const createRepoCommand = (context: KiContext): Command => {
     .addCommand(createRepoAuditCommand(context, selectedRepositories))
     .addCommand(createRepoConformCommand(context, selectedRepositories))
     .addCommand(createRepoRenameFilesCommand(context, selectedRepositories))
+    .addCommand(createRepoConvertLinksCommand(context, selectedRepositories))
     .addCommand(createRepoPathCommand(context, selectedRepositories))
 
   return command

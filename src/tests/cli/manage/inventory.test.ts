@@ -38,6 +38,7 @@ const territoryChangelogCommands = [
 const repoCommands = [
   'audit',
   'conform',
+  'convert-links',
   'diag',
   'educate',
   'init',

@@ -180,6 +180,8 @@ ki markdown gfm --decisions streams.toml --preview /tmp/streams.preview.json --m
 
 See [convert Obsidian links to GitHub Markdown](docs/guides/user/markdown-conversion.md).
 
+`ki repo convert-links` does the same for one whole repository in one pass, as a dry run first: it writes each wikilink as a note-relative `[Title](<path.md>)` link, leaves and counts what it cannot resolve in the case written, checks every converted link still resolves to the same file, and with `--apply` commits once per top-level folder. It can run before or after `ki repo rename-files`.
+
 ## Inspect governed work
 
 `ki repo roadmap summary` shows selected repositories as rows against lane columns: the horizons `now`, `next`, `soon`, `future` and `hold`, then `triage`, `done` and `cancelled`. Each cell shows lifecycle-status counts and its sum, such as `d=1 r=2 Σ=3`; the `Σ` column and row aggregate repositories and lanes. The legend expands `t` (triage), `d` (draft), `r` (ready), `ip` (in-progress), `ar` (awaiting-review), `x` (done), and `c` (cancelled). `—` means no items in that cell, and `?` means unavailable. Repositories without a roadmap are named below the table. Malformed records remain diagnostic and return status `1`; counts include valid items only. The summary omits item identifiers and titles. `ki repo roadmap summary --by project`, `--by theme` or `--by area` shows one row per group instead, aggregated across the selected set.

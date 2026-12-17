@@ -160,6 +160,10 @@ registered native repository repairs.
 Plan, or with \fB--apply\fR perform, the rename of non-kebab-case
 file and folder names in one repository.
 .TP
+.B ki repo [repo-options] convert-links [--apply] [--zone <prefix>] [--case-insensitive] [--sample <count>] [--format <text|json>]
+Plan, or with \fB--apply\fR perform, the conversion of wikilinks to
+note-relative Markdown links in one repository.
+.TP
 .B ki repo [repo-options] diag
 Report declared repository skills and compatible projection health without
 changing repository or registry state.
@@ -934,6 +938,51 @@ running text, \fBmain\fR blob links and relative links that reach the
 checkout. A link pinned to a commit stays as it is and is not listed. The names
 of renamed files found in the repository's tracked files other than Markdown
 are listed and never rewritten. It pushes nothing.
+.TP
+.B ki repo [repo-options] convert-links [--apply] [--zone <prefix>] [--case-insensitive] [--sample <count>] [--format <text|json>]
+Convert one repository's wikilinks to note-relative Markdown links, so a note
+reads the same on GitHub and in any CommonMark renderer, and so \fBki repo
+rename-files\fR rewrites each link as it moves the file. The default is a dry
+run that counts each kind of link and lists those left unchanged; it writes
+nothing. \fB[[note]]\fR becomes \fB[Title](<path/note.md>)\fR, the destination
+in angle brackets and relative to the note holding the link, and the text is
+the alias, else the target's first heading, else the target as written,
+escaped so GitHub shows it literally. \fB[[note#Heading]]\fR links the GitHub
+slug of the heading, as GitHub numbers duplicates and with emoji variation
+selectors dropped, and a heading the target does not have is dropped, leaving
+a link to the note, as a block reference \fB^id\fR is. \fB[[#Heading]]\fR in
+the note itself becomes a bare \fB(#anchor)\fR. A table's escaped alias pipe
+(\fB[[note\e|alias]]\fR) is read as the alias. \fB![[image.png]]\fR becomes
+\fB![image](<path>)\fR, with the alias as alt text where it is not a size; a
+note embed or any other embed becomes a plain link. A link resolves in
+LINK-1's order: beside the note, then by its path from the root, then by a
+unique trailing path. It is converted only where it matches its one file in
+the case written, so a wrong-case link, a link that names more than one file
+and a link to no file are left unchanged and counted; \fB--case-insensitive\fR
+also converts a wrong-case link that matches exactly one file. A link read as
+a URL scheme, such as \fB[[Mission: Impossible]]\fR, is left and counted, and
+so are a link in fenced or inline code, in an HTML comment, in front matter or
+in a \fB{{ }}\fR placeholder, and a link to a path a Markdown destination
+would misread (one with \fB#\fR, \fB?\fR, \fB<\fR, \fB>\fR, \fB|\fR or a
+percent escape). It converts the notes outside hidden folders,
+\fBnode_modules/\fR, the working areas \fB+/\fR and \fB-/\fR, folders of
+received material and any \fBsources-*\fR folder; it renames no file and
+leaves every other byte of a note as it was. The dry run counts converted,
+already-broken, wrong-case, URL-scheme and in-code links, and \fB--sample\fR
+\fIcount\fR shows that many spread-out conversions as before and after, so one
+repository can be checked before it is applied. \fB--zone\fR \fIprefix\fR,
+repeatable, converts only the notes whose path starts with it. \fB--format
+json\fR prints the plan, every link met included, as
+\fBki/convert-links/v1\fR. Before anything is written every converted link is
+checked to resolve to the same file as the wikilink did, and every anchor to
+name a heading of its file; a conversion that fails the check refuses the
+whole run and changes nothing. With \fB--apply\fR it converts and lands one
+commit per zone, a zone being a top-level folder (or the root), each read back
+and staged by literal path. It refuses a dirty tree, a branch ahead of or
+behind its upstream (as already fetched; with no upstream it is not compared),
+and a repository under an OneDrive \fBsources-*\fR folder. It pushes nothing.
+Converting before \fBki repo rename-files\fR, or after it, leaves every link
+resolving.
 .TP
 .B ki repo [repo-options] conform [--skill <skill>] [--dry-run] [--progress <auto|always|never>] [--progress-style <single|multi>] [--reporter-levels <levels|all>]
 Stage the same capabilities' safe writes, then apply them and re-audit. All
