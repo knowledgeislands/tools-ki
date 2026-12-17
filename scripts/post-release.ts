@@ -8,7 +8,11 @@
  * 1. Tap: advances `Formula/<tool>.rb` in the local homebrew-tap checkout with the tap's own
  *    `scripts/propose-tool-release.rb`, opens the `automation/formula-<tool>-<tag>` pull request, runs the tap's CI on its
  *    branch and squash-merges it with the owner's admin bypass once CI passes.
- * 2. Pin, for `ki` only: moves `.github/ki-version` to the tag in every checkout in the local KI registry that carries
+ * 2. Website: advances the tool's entry in the website's project registry with the website's own synchronizer,
+ *    `apps/site/scripts/sync-tool-release.ts`, given the full tap commit that carries the formula for the tag, and
+ *    commits that registry file alone on the website's default branch and pushes it. A tool without a released-tool
+ *    entry there is skipped, since first-time entries are human-authored.
+ * 3. Pin, for `ki` only: moves `.github/ki-version` to the tag in every checkout in the local KI registry that carries
  *    one, committing that path alone on the default branch and pushing it.
  *
  * The tool's source repository comes from its formula's release URLs, through the tap's
@@ -29,6 +33,8 @@ export interface CommandResult {
 export interface CommandOptions {
   readonly cwd?: string
   readonly input?: string
+  /** Extra environment variables, laid over this process's own. */
+  readonly env?: Readonly<Record<string, string>>
 }
 
 export type Run = (command: readonly string[], options?: CommandOptions) => CommandResult
@@ -63,6 +69,10 @@ const TOOL = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 const VERSION = /^v(\d+)\.(\d+)\.(\d+)$/
 const TAP = 'homebrew-tap'
 const PIN = '.github/ki-version'
+const WEBSITE = 'apps-knowledgeislands.info'
+const WEBSITE_REGISTRY = 'apps/site/src/_data/projects.json5'
+const SYNCHRONIZER = 'apps/site/scripts/sync-tool-release.ts'
+const SYNCHRONIZER_TEST = 'apps/site/scripts/sync-tool-release.test.ts'
 export const USAGE = 'usage: scripts/post-release.ts [--dry-run] <tool> [<tag>]'
 
 export class StepError extends Error {}
@@ -70,7 +80,8 @@ export class StepError extends Error {}
 export const runProcess: Run = (command, options = {}) => {
   const [program, ...rest] = command
   if (!program) throw new StepError('empty command')
-  const result = spawnSync(program, rest, { cwd: options.cwd, input: options.input, encoding: 'utf8' })
+  const env = options.env ? { ...process.env, ...options.env } : undefined
+  const result = spawnSync(program, rest, { cwd: options.cwd, input: options.input, env, encoding: 'utf8' })
   if (result.error) return { code: 127, stdout: '', stderr: result.error.message }
   return { code: result.status ?? 1, stdout: result.stdout, stderr: result.stderr }
 }
@@ -376,7 +387,146 @@ export function advanceTap(
   return release
 }
 
-/** Step 2, for `ki`: moves `.github/ki-version` in every registered checkout that carries one. Returns the skip count. */
+export interface WebsiteEntry {
+  readonly kind?: string
+  readonly repository?: string
+  readonly version?: string
+}
+
+/**
+ * The top-level `kind`, `repository` and `version` of a tool's entry in the website's project registry, or undefined
+ * when there is none. It finds the entry's block as the website's synchronizer does: from the `slug: '<tool>'` line to
+ * the entry's closing brace.
+ */
+export function websiteEntry(source: string, tool: string): WebsiteEntry | undefined {
+  const start = source.indexOf(`\n    slug: '${tool}',\n`)
+  if (start < 0) return undefined
+  const end = source.indexOf('\n  }', start)
+  const block = source.slice(start, end < 0 ? undefined : end)
+  const field = (name: string) => new RegExp(`\\n    ${name}: '([^']*)'`).exec(block)?.[1]
+  const entry: { kind?: string; repository?: string; version?: string } = {}
+  for (const name of ['kind', 'repository', 'version'] as const) {
+    const value = field(name)
+    if (value !== undefined) entry[name] = value
+  }
+  return entry
+}
+
+/** Puts every tracked file the website step changed back to the checkout's HEAD. */
+function restoreWebsite(context: Context, site: string): void {
+  const changed = context.run(['git', 'diff', '--name-only', 'HEAD'], { cwd: site }).stdout.trim()
+  if (changed) context.run(['git', 'checkout', '--quiet', 'HEAD', '--', ...changed.split('\n')], { cwd: site })
+}
+
+/**
+ * Step 2: advances the tool's entry in the website's project registry to the tag with the website's own synchronizer,
+ * given the tap commit that carries the formula for the tag, then commits that file alone and pushes it. On any
+ * failure before the commit, the website checkout is put back as it was.
+ */
+export function advanceWebsite(
+  context: Context,
+  tool: string,
+  tag: string,
+  dryRun: boolean,
+  registry: readonly RegistryEntry[]
+): void {
+  const available = registry.some((entry) => entry.key === WEBSITE && entry.state === 'available')
+  const site = available ? repositoryPath(context, WEBSITE) : undefined
+  if (!site || !existsSync(site)) throw new StepError(`${WEBSITE} is not checked out on this machine`)
+  must(context, ['git', 'fetch', '--quiet', 'origin'], { cwd: site })
+  const branch = defaultBranch(context, site)
+  const entry = websiteEntry(
+    must(context, ['git', 'show', `origin/${branch}:${WEBSITE_REGISTRY}`], { cwd: site }),
+    tool
+  )
+  if (!entry) {
+    context.log(`website: ${tool} has no entry in ${WEBSITE_REGISTRY}; nothing to advance`)
+    return
+  }
+  if (entry.kind !== 'tool') {
+    context.log(`website: ${tool} is a ${entry.kind ?? 'kindless'} entry, not a released tool; nothing to advance`)
+    return
+  }
+  const listed = entry.version ?? ''
+  if (!VERSION.test(listed)) throw new StepError(`${tool} has version ${JSON.stringify(listed)}, not vX.Y.Z`)
+  const order = compareVersions(listed, tag)
+  if (order === 0) {
+    context.log(`website: ${tool} already at ${tag}`)
+    return
+  }
+  if (order > 0) {
+    context.log(`website: ${tool} at ${listed} is newer than ${tag}; left as it is`)
+    return
+  }
+
+  const tap = repositoryPath(context, TAP)
+  if (!tap) throw new StepError(`${TAP} is not checked out in the local KI registry`)
+  const formula = `Formula/${tool}.rb`
+  const tapBase = defaultBranch(context, tap)
+  const tapCommit = must(context, ['git', 'log', '-1', '--format=%H', `origin/${tapBase}`, '--', formula], {
+    cwd: tap
+  }).trim()
+  const atTap = formulaRelease(context, tap, must(context, ['git', 'show', `${tapCommit}:${formula}`], { cwd: tap }))
+  const problem = checkoutProblem(context, site, branch, dryRun)
+  if (problem) throw new StepError(problem)
+  if (atTap.version !== tag) {
+    if (dryRun && compareVersions(atTap.version, tag) < 0) {
+      context.log(`website: would advance ${tool} ${listed} -> ${tag} once the tap merge lands, commit and push`)
+      return
+    }
+    throw new StepError(`${formula} on the tap's ${tapBase} is at ${atTap.version}, not ${tag}`)
+  }
+  if (dryRun) {
+    context.log(`website: would advance ${tool} ${listed} -> ${tag} with tap commit ${tapCommit}, commit and push`)
+    return
+  }
+
+  const token = must(context, ['gh', 'auth', 'token']).trim()
+  try {
+    must(context, ['bun', 'install', '--frozen-lockfile'], { cwd: site })
+    must(context, ['bun', 'test', SYNCHRONIZER_TEST], { cwd: site })
+    must(
+      context,
+      [
+        'bun',
+        SYNCHRONIZER,
+        '--tool',
+        tool,
+        '--version',
+        tag,
+        '--source-repository',
+        atTap.source_repository,
+        '--tap-commit',
+        tapCommit,
+        '--formula-path',
+        formula
+      ],
+      { cwd: site, env: { GITHUB_TOKEN: token, GH_TOKEN: token } }
+    )
+    const changed = must(context, ['git', 'diff', '--name-only', 'HEAD'], { cwd: site }).trim()
+    if (!changed) {
+      context.log(`website: ${tool} already at ${tag}`)
+      return
+    }
+    if (changed !== WEBSITE_REGISTRY)
+      throw new StepError(`the synchronizer changed an unexpected path: ${changed.split('\n').join(', ')}`)
+    must(
+      context,
+      ['git', 'commit', '--quiet', '-m', `chore(tooling): advertise ${tool} ${tag}`, '--', WEBSITE_REGISTRY],
+      {
+        cwd: site
+      }
+    )
+  } catch (error) {
+    restoreWebsite(context, site)
+    throw error
+  }
+  if (context.run(['git', 'push', '--quiet', 'origin', `HEAD:refs/heads/${branch}`], { cwd: site }).code !== 0)
+    throw new StepError(`committed ${tool} ${listed} -> ${tag} but the push failed; push it by hand`)
+  context.log(`website: advanced ${tool} ${listed} -> ${tag}, pushed`)
+}
+
+/** Step 3, for `ki`: moves `.github/ki-version` in every registered checkout that carries one. Returns the skip count. */
 export function bumpPins(context: Context, tag: string, dryRun: boolean, registry: readonly RegistryEntry[]): number {
   let attention = 0
   const skip = (key: string, reason: string) => {
@@ -454,11 +604,19 @@ export function postRelease(context: Context, options: Options): number {
     release = advanceTap(context, options, registry)
   } catch (error) {
     context.log(`tap: failed, ${error instanceof Error ? error.message : String(error)}`)
+    context.log('website: not attempted, since the tap step did not finish')
     if (options.tool === 'ki') context.log('pin: not attempted, since the tap step did not finish')
     return 1
   }
-  if (options.tool !== 'ki' || !release) return 0
-  const attention = bumpPins(context, release.tag_name, options.dryRun, registry)
+  if (!release) return 0
+  let attention = 0
+  try {
+    advanceWebsite(context, options.tool, release.tag_name, options.dryRun, registry)
+  } catch (error) {
+    attention++
+    context.log(`website: failed, ${error instanceof Error ? error.message : String(error)}`)
+  }
+  if (options.tool === 'ki') attention += bumpPins(context, release.tag_name, options.dryRun, registry)
   if (attention > 0) context.log(`post-release: ${attention} repository(ies) need attention`)
   return attention > 0 ? 1 : 0
 }

@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, test } from 'vitest'
 import {
   advanceTap,
+  advanceWebsite,
   bumpPins,
   type CommandResult,
   type Context,
@@ -10,12 +11,13 @@ import {
   parseArgs,
   postRelease,
   type Run,
-  runProcess
+  runProcess,
+  websiteEntry
 } from '../../scripts/post-release.ts'
 import { tempDir } from './temp-dir.ts'
 
-// The post-release script drives real git against throwaway bare remotes here; `ki`, `gh` and the tap's Ruby scripts are
-// faked, since they reach the local registry, GitHub and release downloads.
+// The post-release script drives real git against throwaway bare remotes here; `ki`, `gh`, the tap's Ruby scripts and
+// the website's Bun synchronizer are faked, since they reach the local registry, GitHub and release downloads.
 
 const ENV_KEYS = [
   'GIT_AUTHOR_NAME',
@@ -95,13 +97,36 @@ function advanceRemote(root: string, repo: Repo, path: string, content: string):
 interface Fakes {
   readonly registry: { key: string; identity: string; state: string; path?: string }[]
   readonly gh?: (args: readonly string[]) => CommandResult
+  /** Stands in for the website's synchronizer; by default it moves the entry's four version pins as the real one does. */
+  readonly sync?: (args: readonly string[], cwd: string) => CommandResult
 }
 
-/** Real git; `ki`, `gh` and `ruby` faked. Records every command. */
-function fakeRun(fakes: Fakes, calls: string[][]): Run {
+const REGISTRY = 'apps/site/src/_data/projects.json5'
+
+/** The real synchronizer's edit: every occurrence of the listed version in the tool's block becomes the new one. */
+function syncRegistry(args: readonly string[], cwd: string): CommandResult {
+  const value = (name: string) => args[args.indexOf(`--${name}`) + 1] ?? ''
+  const path = join(cwd, REGISTRY)
+  const source = readFileSync(path, 'utf8')
+  const start = source.indexOf(`slug: '${value('tool')}'`)
+  const end = source.indexOf('\n  }', start)
+  const listed = websiteEntry(source, value('tool'))?.version ?? ''
+  const block = source.slice(start, end).replaceAll(listed, value('version'))
+  writeFileSync(path, `${source.slice(0, start)}${block}${source.slice(end)}`)
+  return ok(`${value('tool')} ${value('version')}: registry update prepared\n`)
+}
+
+/** Real git; `ki`, `gh`, `ruby` and `bun` faked. Records every command. */
+function fakeRun(fakes: Fakes, calls: string[][], envs: (Record<string, string> | undefined)[] = []): Run {
   return (command, options) => {
     calls.push([...command])
+    envs.push(options?.env ? { ...options.env } : undefined)
     const [program, ...args] = command
+    if (program === 'bun') {
+      if (args[0] === 'install' || args[0] === 'test') return ok()
+      return (fakes.sync ?? syncRegistry)(args, options?.cwd ?? '')
+    }
+    if (program === 'gh' && args[0] === 'auth') return ok('gho_token\n')
     if (program === 'ki') {
       if (args[0] === 'registry') {
         const document = JSON.stringify({
@@ -140,6 +165,40 @@ const release = (tag: string, immutable = true) =>
 
 const formula = (version: string) =>
   `class Ki < Formula\n  url "https://github.com/knowledgeislands/tools-ki/releases/download/${version}/ki-${version}-darwin-arm64.tar.gz"\n  sha256 "${'0'.repeat(64)}"\nend\n`
+
+const toolBlock = (slug: string, version: string, kind = 'tool') =>
+  [
+    '  {',
+    `    slug: '${slug}',`,
+    `    kind: '${kind}',`,
+    `    repository: 'https://github.com/knowledgeislands/tools-${slug}',`,
+    `    version: '${version}',`,
+    `    installer: 'https://raw.githubusercontent.com/knowledgeislands/tools-${slug}/${version}/install.sh',`,
+    `    manual: 'https://github.com/knowledgeislands/tools-${slug}/blob/${version}/README.md',`,
+    `    changelog: 'https://github.com/knowledgeislands/tools-${slug}/blob/${version}/CHANGELOG.md'`,
+    '  }'
+  ].join('\n')
+
+/** The website's project registry, holding a `ki` tool entry at the given version and an `mcp-x` entry. */
+const projects = (version: string) =>
+  `// Projects.\n[\n${toolBlock('ki', version)},\n${toolBlock('mcp-x', 'v1.0.0', 'mcp')}\n]\n`
+
+/** A tap whose `ki` formula is at the given version and a website whose `ki` entry is at the other, both registered. */
+function siteFixture(tapVersion: string, siteVersion: string) {
+  const root = tempDir('ki-post-release-site-')
+  const tap = makeRepo(root, 'homebrew-tap', { 'Formula/ki.rb': formula(tapVersion) })
+  const site = makeRepo(root, 'apps-knowledgeislands.info', { [REGISTRY]: projects(siteVersion), 'README.md': 'x\n' })
+  const registry = [
+    { key: 'homebrew-tap', identity: 'knowledgeislands/homebrew-tap', state: 'available', path: tap.work },
+    {
+      key: 'apps-knowledgeislands.info',
+      identity: 'knowledgeislands/apps-knowledgeislands.info',
+      state: 'available',
+      path: site.work
+    }
+  ]
+  return { root, tap, site, registry }
+}
 
 describe('arguments', () => {
   test('takes a tool, an optional exact tag and --dry-run anywhere', () => {
@@ -367,8 +426,9 @@ describe('tap', () => {
     const { gh, state } = github(tap, release('v0.27.4'), 'failure')
     const lines: string[] = []
     expect(postRelease(context(fakeRun({ registry, gh }, []), lines), { tool: 'ki', dryRun: false })).toBe(1)
-    expect(lines.slice(-2)).toEqual([
+    expect(lines.slice(-3)).toEqual([
       'tap: failed, CI run 99 on automation/formula-ki-v0.27.4 failed; the pull request is left open',
+      'website: not attempted, since the tap step did not finish',
       'pin: not attempted, since the tap step did not finish'
     ])
     expect(state.merged).toBe(false)
@@ -392,8 +452,8 @@ describe('tap', () => {
     )
   })
 
-  test('runs the pin sweep after a current tap and leaves a newer formula alone', () => {
-    const fixture = tapFixture('v0.27.4')
+  test('runs the website and pin steps after a current tap and leaves a newer formula alone', () => {
+    const fixture = siteFixture('v0.27.4', 'v0.27.4')
     const { tap } = fixture
     const registry = [...fixture.registry, { key: 'away', identity: 'knowledgeislands/away', state: 'unavailable' }]
     const { gh } = github(tap, release('v0.27.4'))
@@ -401,6 +461,7 @@ describe('tap', () => {
     expect(postRelease(context(fakeRun({ registry, gh }, []), lines), { tool: 'ki', dryRun: false })).toBe(0)
     expect(lines).toEqual([
       'tap: Formula/ki.rb already at v0.27.4',
+      'website: ki already at v0.27.4',
       'pin away: not checked out on this machine; not checked'
     ])
 
@@ -415,6 +476,7 @@ describe('tap', () => {
     ).toBe(0)
     expect(lines).toEqual([
       'tap: Formula/ki.rb at v0.27.4 is newer than v0.27.1; left as it is',
+      'website: ki at v0.27.4 is newer than v0.27.1; left as it is',
       'pin away: not checked out on this machine; not checked'
     ])
   })
@@ -425,7 +487,170 @@ describe('tap', () => {
     expect(postRelease(context(run, lines), { tool: 'ki', dryRun: true })).toBe(1)
     expect(lines).toEqual([
       'tap: failed, ki registry list gave no registry document: no registry',
+      'website: not attempted, since the tap step did not finish',
       'pin: not attempted, since the tap step did not finish'
+    ])
+  })
+})
+
+describe('website', () => {
+  const versionAt = (repo: Repo) => websiteEntry(git(repo.bare, 'show', `main:${REGISTRY}`), 'ki')?.version
+
+  test('reads the top-level fields of a tool entry and nothing for an unregistered slug', () => {
+    expect(websiteEntry(projects('v0.27.2'), 'ki')).toEqual({
+      kind: 'tool',
+      repository: 'https://github.com/knowledgeislands/tools-ki',
+      version: 'v0.27.2'
+    })
+    expect(websiteEntry(projects('v0.27.2'), 'mcp-x')?.kind).toBe('mcp')
+    expect(websiteEntry(projects('v0.27.2'), 'rig')).toBeUndefined()
+  })
+
+  test('advances a behind entry with the tap commit, commits that file alone, then is a no-op', () => {
+    const { tap, site, registry } = siteFixture('v0.27.4', 'v0.27.2')
+    const tapCommit = git(tap.bare, 'rev-parse', 'main')
+    const calls: string[][] = []
+    const envs: (Record<string, string> | undefined)[] = []
+    const lines: string[] = []
+    const run = fakeRun({ registry }, calls, envs)
+
+    advanceWebsite(context(run, lines), 'ki', 'v0.27.4', true, registry)
+    expect(lines).toEqual([
+      `website: would advance ki v0.27.2 -> v0.27.4 with tap commit ${tapCommit}, commit and push`
+    ])
+    expect(calls.filter(([program]) => program === 'bun')).toEqual([])
+    expect(versionAt(site)).toBe('v0.27.2')
+
+    lines.length = 0
+    advanceWebsite(context(run, lines), 'ki', 'v0.27.4', false, registry)
+    expect(lines).toEqual(['website: advanced ki v0.27.2 -> v0.27.4, pushed'])
+    const sync = [
+      'bun',
+      'apps/site/scripts/sync-tool-release.ts',
+      '--tool',
+      'ki',
+      '--version',
+      'v0.27.4',
+      '--source-repository',
+      'knowledgeislands/tools-ki',
+      '--tap-commit',
+      tapCommit,
+      '--formula-path',
+      'Formula/ki.rb'
+    ]
+    expect(calls).toContainEqual(['bun', 'test', 'apps/site/scripts/sync-tool-release.test.ts'])
+    expect(envs[calls.findIndex((call) => call.join(' ') === sync.join(' '))]).toEqual({
+      GITHUB_TOKEN: 'gho_token',
+      GH_TOKEN: 'gho_token'
+    })
+    expect(versionAt(site)).toBe('v0.27.4')
+    expect(git(site.bare, 'log', '-1', '--format=%s', 'main')).toBe('chore(tooling): advertise ki v0.27.4')
+    expect(git(site.bare, 'show', '--name-only', '--format=', 'main')).toBe(REGISTRY)
+    expect(git(site.work, 'status', '--porcelain')).toBe('')
+
+    lines.length = 0
+    calls.length = 0
+    advanceWebsite(context(run, lines), 'ki', 'v0.27.4', false, registry)
+    expect(lines).toEqual(['website: ki already at v0.27.4'])
+    expect(calls.filter(([program]) => program === 'bun')).toEqual([])
+  })
+
+  test('skips a tool without a released-tool entry', () => {
+    const { registry } = siteFixture('v0.27.4', 'v0.27.2')
+    const lines: string[] = []
+    const run = fakeRun({ registry }, [])
+    advanceWebsite(context(run, lines), 'rig', 'v0.9.1', false, registry)
+    advanceWebsite(context(run, lines), 'mcp-x', 'v1.1.0', false, registry)
+    expect(lines).toEqual([
+      'website: rig has no entry in apps/site/src/_data/projects.json5; nothing to advance',
+      'website: mcp-x is a mcp entry, not a released tool; nothing to advance'
+    ])
+  })
+
+  test('puts the checkout back when the synchronizer fails, strays or the commit is refused', () => {
+    const { site, registry } = siteFixture('v0.27.4', 'v0.27.2')
+    const before = readFileSync(join(site.work, REGISTRY), 'utf8')
+    const attempt = (fakes: Partial<Fakes>, refuseCommit = false) => {
+      const real = fakeRun({ registry, ...fakes }, [])
+      const run: Run = (command, options) =>
+        refuseCommit && command[1] === 'commit' ? fail('hook said no') : real(command, options)
+      return () => advanceWebsite(context(run, []), 'ki', 'v0.27.4', false, registry)
+    }
+    const clean = () => {
+      expect(git(site.work, 'status', '--porcelain')).toBe('')
+      expect(readFileSync(join(site.work, REGISTRY), 'utf8')).toBe(before)
+    }
+
+    const failing = (args: readonly string[], cwd: string) => {
+      syncRegistry(args, cwd)
+      return fail('knowledgeislands/tools-ki@v0.27.4: release is not published and immutable')
+    }
+    expect(attempt({ sync: failing })).toThrow('release is not published and immutable')
+    clean()
+
+    const straying = (args: readonly string[], cwd: string) => {
+      writeFileSync(join(cwd, 'README.md'), 'stray\n')
+      return syncRegistry(args, cwd)
+    }
+    expect(attempt({ sync: straying })).toThrow(`the synchronizer changed an unexpected path: README.md, ${REGISTRY}`)
+    clean()
+
+    expect(attempt({}, true)).toThrow('hook said no')
+    clean()
+    expect(versionAt(site)).toBe('v0.27.2')
+  })
+
+  test('refuses a dirty checkout or a missing website, and waits for the tap merge', () => {
+    const behind = siteFixture('v0.27.2', 'v0.27.2')
+    const lines: string[] = []
+    advanceWebsite(context(fakeRun({ registry: behind.registry }, []), lines), 'ki', 'v0.27.4', true, behind.registry)
+    expect(lines).toEqual(['website: would advance ki v0.27.2 -> v0.27.4 once the tap merge lands, commit and push'])
+    expect(() =>
+      advanceWebsite(context(fakeRun({ registry: behind.registry }, []), []), 'ki', 'v0.27.4', false, behind.registry)
+    ).toThrow("Formula/ki.rb on the tap's main is at v0.27.2, not v0.27.4")
+
+    const { site, registry } = siteFixture('v0.27.4', 'v0.27.2')
+    writeFileSync(join(site.work, 'README.md'), 'local edit\n')
+    expect(() => advanceWebsite(context(fakeRun({ registry }, []), []), 'ki', 'v0.27.4', false, registry)).toThrow(
+      'dirty checkout (1 changed tracked file(s))'
+    )
+    expect(readFileSync(join(site.work, 'README.md'), 'utf8')).toBe('local edit\n')
+
+    const away = registry.filter((entry) => entry.key === 'homebrew-tap')
+    expect(() => advanceWebsite(context(fakeRun({ registry: away }, []), []), 'ki', 'v0.27.4', true, away)).toThrow(
+      'apps-knowledgeislands.info is not checked out on this machine'
+    )
+  })
+
+  test('reports a failed push and keeps the commit', () => {
+    const { site, registry } = siteFixture('v0.27.4', 'v0.27.2')
+    const real = fakeRun({ registry }, [])
+    const run: Run = (command, options) =>
+      command[1] === 'push' && options?.cwd === site.work ? fail('rejected') : real(command, options)
+    expect(() => advanceWebsite(context(run, []), 'ki', 'v0.27.4', false, registry)).toThrow(
+      'committed ki v0.27.2 -> v0.27.4 but the push failed; push it by hand'
+    )
+    expect(git(site.work, 'log', '-1', '--format=%s')).toBe('chore(tooling): advertise ki v0.27.4')
+    expect(versionAt(site)).toBe('v0.27.2')
+  })
+
+  test('counts a failed website step and still runs the pins', () => {
+    const fixture = siteFixture('v0.27.4', 'v0.27.2')
+    const pinned = makeRepo(fixture.root, 'pinned', { '.github/ki-version': 'v0.27.2\n' })
+    const registry = [
+      ...fixture.registry,
+      { key: 'pinned', identity: 'knowledgeislands/pinned', state: 'available', path: pinned.work }
+    ]
+    writeFileSync(join(fixture.site.work, 'README.md'), 'local edit\n')
+    const gh = (args: readonly string[]) =>
+      args.join(' ').startsWith('api repos/knowledgeislands/tools-ki/releases/') ? release('v0.27.4') : fail()
+    const lines: string[] = []
+    expect(postRelease(context(fakeRun({ registry, gh }, []), lines), { tool: 'ki', dryRun: false })).toBe(1)
+    expect(lines).toEqual([
+      'tap: Formula/ki.rb already at v0.27.4',
+      'website: failed, dirty checkout (1 changed tracked file(s))',
+      'pin pinned: moved v0.27.2 -> v0.27.4, pushed',
+      'post-release: 1 repository(ies) need attention'
     ])
   })
 })
