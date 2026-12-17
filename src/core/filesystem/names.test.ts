@@ -4,9 +4,11 @@ import { describe, expect, test } from 'vitest'
 import { tempDir } from '../../tests/temp-dir.ts'
 import { KiError } from '../errors.ts'
 import {
+  CAMEL_CASE_BRANDS,
   digestName,
   exemptName,
   fileNameFor,
+  kebabFolderName,
   kebabName,
   listsPath,
   resolveByName,
@@ -198,5 +200,59 @@ describe('matching a path in a Git listing', () => {
     expect(listsPath(listing, 'Docs/page.md')).toBe(false)
     expect(listsPath(listing, '.HUSKY')).toBe(false)
     expect(listsPath(listing, 'sr')).toBe(false)
+  })
+})
+
+describe('camel-case brand names', () => {
+  test.each([
+    ['GitHub Actions.md', 'github-actions.md'],
+    ['GitHubActions.md', 'github-actions.md'],
+    ['My GitHub Notes.md', 'my-github-notes.md'],
+    ['MyGitHub.md', 'my-github.md'],
+    ['ChatGPT Prompts.md', 'chatgpt-prompts.md'],
+    ['OpenAI and LinkedIn.md', 'openai-and-linkedin.md'],
+    ['YouTube-WhatsApp Export.md', 'youtube-whatsapp-export.md'],
+    ['iPhone Setup.md', 'iphone-setup.md'],
+    ['iPhones.md', 'iphones.md'],
+    ['macOS and iOS.md', 'macos-and-ios.md'],
+    ['TypeScript JavaScript.md', 'typescript-javascript.md'],
+    ['OneDrive PowerPoint.md', 'onedrive-powerpoint.md'],
+    ['DeepSeek GitLab.md', 'deepseek-gitlab.md'],
+    ['GraphRepresentations.md', 'graph-representations.md'],
+    ['HTMLParser.ts', 'html-parser.ts']
+  ])('slugs %s as %s', (name, expected) => {
+    expect(kebabName(name)).toBe(expected)
+  })
+
+  test('every listed brand stays one word, alone or ahead of another word', () => {
+    for (const brand of CAMEL_CASE_BRANDS) {
+      expect(kebabName(`${brand}.md`)).toBe(`${brand.toLowerCase()}.md`)
+      expect(kebabName(`${brand}Notes.md`)).toBe(`${brand.toLowerCase()}-notes.md`)
+    }
+  })
+
+  test('a word that merely contains a brand is split as any camel case is', () => {
+    expect(kebabName('MyGitHubbed.md')).toBe('my-git-hubbed.md')
+  })
+})
+
+describe('kebab-case folder names', () => {
+  test.each([
+    ['Engineering Practice', 'engineering-practice'],
+    ['Photography', 'photography'],
+    ['GraphRepresentations', 'graph-representations'],
+    ['GitHub Notes', 'github-notes'],
+    ['v1.2 Archive', 'v1-2-archive'],
+    ['already-kebab', 'already-kebab'],
+    ['_private Area', '_private Area'],
+    ['.Hidden Dir', '.Hidden Dir'],
+    ['Formula', 'Formula'],
+    ['Thing.xcassets', 'Thing.xcassets'],
+    ['KI-TOOL-KI-CLI-215', 'KI-TOOL-KI-CLI-215'],
+    ['20261204T101500Z', '20261204T101500Z'],
+    ['+', '+'],
+    ['---', '---']
+  ])('names %s as %s', (name, expected) => {
+    expect(kebabFolderName(name)).toBe(expected)
   })
 })

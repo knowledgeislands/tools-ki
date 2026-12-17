@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest'
+import { tempDir } from '../../tests/temp-dir.ts'
 import { scanMarkdown } from '../markdown/scan.ts'
-import { codeMentions } from './rename-mentions.ts'
+import { codeMentions, declarationRewrites } from './rename-mentions.ts'
 
 describe('finding renamed names in Markdown code', () => {
   test('finds nothing where nothing is renamed', () => {
@@ -23,5 +24,11 @@ describe('finding renamed names in Markdown code', () => {
         text: 'The `Known Lands.md` note'
       }
     ])
+  })
+})
+
+describe('rewriting the paths a declaration names', () => {
+  test('reads a repository with no declaration as naming nothing', async () => {
+    expect(await declarationRewrites(tempDir('ki-rename-declaration-'), [], [], new Set())).toEqual([])
   })
 })

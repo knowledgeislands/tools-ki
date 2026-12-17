@@ -212,7 +212,10 @@ export const wikiText = (candidate: Candidate, written: string, tail: string): s
   if (written === candidate.text) return `${written}${tail}`
   // Keep what the reader saw: a note shown by its old name stays shown by it.
   const pipe = candidate.inTable === true ? '\\|' : '|'
-  return tail.includes('|') ? `${written}${tail}` : `${written}${tail}${pipe}${posix.basename(candidate.text)}`
+  // A note renamed shows its old name; one that only moved folders shows the path it was written by.
+  const shown =
+    posix.basename(written) === posix.basename(candidate.text) ? candidate.text : posix.basename(candidate.text)
+  return tail.includes('|') ? `${written}${tail}` : `${written}${tail}${pipe}${shown}`
 }
 
 export const escapesRoot = (path: string): boolean => path === '..' || path.startsWith('../') || posix.isAbsolute(path)

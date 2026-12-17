@@ -88,9 +88,61 @@ export const digestName = (name: string): string | undefined => {
   return `${year}${month}${day}T${time}Z${slug === '' ? '' : `-${slug}`}.md`
 }
 
-/** Puts a space at each camel-case word boundary, so `GraphRepresentations` and `HTMLParser` slug as two words. */
+/**
+ * Camel-case brand names that stay one word when a name is slugged: `GitHub` becomes `github`, not `git-hub`. Matched
+ * in exactly this case, as a whole word or its plural, and a name about one, as `GitHubActions`, still splits after it.
+ * Add a brand here to teach the rule another.
+ */
+export const CAMEL_CASE_BRANDS: readonly string[] = [
+  'GitHub',
+  'GitLab',
+  'ChatGPT',
+  'OpenAI',
+  'DeepSeek',
+  'DeepMind',
+  'LinkedIn',
+  'YouTube',
+  'WhatsApp',
+  'FaceTime',
+  'PayPal',
+  'WordPress',
+  'OneDrive',
+  'PowerPoint',
+  'TypeScript',
+  'JavaScript',
+  'PostgreSQL',
+  'MongoDB',
+  'DevOps',
+  'iPhone',
+  'iPad',
+  'iPadOS',
+  'iOS',
+  'macOS',
+  'watchOS',
+  'tvOS',
+  'MacBook',
+  'AirPods',
+  'AirDrop'
+]
+
+const brandAlternatives = (brands: readonly string[]): string =>
+  [...brands].sort((left, right) => right.length - left.length).join('|')
+
+/** A brand led by a capital may follow a word, as `MyGitHub`; one led by a lowercase letter, as `iPhone`, stands alone. */
+const BRAND_PATTERN = new RegExp(
+  `(?:(?<![A-Za-z])(${brandAlternatives(CAMEL_CASE_BRANDS.filter((brand) => /^[a-z]/.test(brand)))})|(${brandAlternatives(CAMEL_CASE_BRANDS.filter((brand) => /^[A-Z]/.test(brand)))}))s?(?![a-z])`,
+  'g'
+)
+
+/**
+ * Puts a space at each camel-case word boundary, so `GraphRepresentations` and `HTMLParser` slug as two words; a brand
+ * in {@link CAMEL_CASE_BRANDS} is one word, lowercased and set apart from its neighbours.
+ */
 const splitWords = (text: string): string =>
-  text.replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2')
+  text
+    .replace(BRAND_PATTERN, (brand) => ` ${brand.toLowerCase()} `)
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2')
 
 /** An extension: letters, digits and single hyphens, holding a letter and optionally ending in plus signs, as `md`, `change`, `mp3` or `c++`; `7 and 18` is not. */
 const EXTENSION = /^(?=[a-z0-9-]*[a-z])[a-z0-9]+(?:-[a-z0-9]+)*\+*$/i
@@ -138,6 +190,31 @@ export const kebabName = (name: string): string => {
   if (stem === '') return name
   const extensions = segments.slice(first)
   return extensions.length === 0 ? stem : `${stem}.${extensions.join('.').toLowerCase()}`
+}
+
+/** A folder name FOLDER-2's rule reads as kebab-case: letters and digits joined by single hyphens, a leading underscore and timestamps aside. */
+const KEBAB_FOLDER_NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
+
+/** Folder names a tool or a convention fixes, which the rule never touches: a Homebrew tap's and the Apple build tools'. */
+const EXEMPT_FOLDER_NAMES: ReadonlySet<string> = new Set(['Formula', 'Casks', 'Pods', 'Carthage', 'DerivedData'])
+
+/** A macOS package or bundle folder, whose name and contents an application reads as they are. */
+const BUNDLE_FOLDER =
+  /\.(?:xcodeproj|xcworkspace|xcassets|xcdatamodeld|lproj|app|framework|bundle|playground|photoslibrary)$/i
+
+/** Whether the rule leaves a folder name as it stands: a fixed or conventional name, a bundle, or an exempt file name's form. */
+export const exemptFolderName = (name: string): boolean =>
+  EXEMPT_FOLDER_NAMES.has(name) || BUNDLE_FOLDER.test(name) || exemptName(name)
+
+/**
+ * A folder name in lowercase kebab-case: the whole name slugged, so `Engineering Practice` becomes
+ * `engineering-practice` and `GraphRepresentations` becomes `graph-representations`; a dot becomes a hyphen, as it does
+ * in a file's stem. An exempt name, one already kebab-case, or one holding no letter or digit comes back unchanged.
+ */
+export const kebabFolderName = (name: string): string => {
+  if (exemptFolderName(name) || KEBAB_FOLDER_NAME.test(name.replace(BASIC_TIMESTAMP, 'x'))) return name
+  const stem = slugTitle(splitWords(name))
+  return stem === '' ? name : stem
 }
 
 /**

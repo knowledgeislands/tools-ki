@@ -158,7 +158,7 @@ registered native repository repairs.
 .TP
 .B ki repo [repo-options] rename-files [--apply] [--skip <path>]
 Plan, or with \fB--apply\fR perform, the rename of non-kebab-case
-file names in one repository.
+file and folder names in one repository.
 .TP
 .B ki repo [repo-options] diag
 Report declared repository skills and compatible projection health without
@@ -863,20 +863,36 @@ could not complete. \fBki territory show\fR reads that record as the island's
 health; a narrowed audit records nothing.
 .TP
 .B ki repo [repo-options] rename-files [--apply] [--skip <path>]
-Migrate one repository's tracked file names to lowercase kebab-case (ki.apex
-change 70). The default is a dry run that lists each rename, each link it
-would rewrite (relative links, wiki-links, \fBki-inputs\fR and \fBki-outputs\fR
-paths and \fBmain\fR blob links within the repository) and each reference
+Migrate one repository's tracked file and folder names to lowercase kebab-case
+(ki.apex change 70). The default is a dry run that lists each rename, each link
+it would rewrite (relative links, wiki-links, \fBki-inputs\fR and
+\fBki-outputs\fR paths and \fBmain\fR blob links within the repository) and each reference
 outside the repository, which is left alone. It renames only names
 \fBki-repo\fR's FOLDER-2 warns on, and never one FOLDER-2 already accepts. A
 name keeps its last extension, with the one before it where the two make a
 known compound such as \fB.change.md\fR, \fB.drawio.png\fR or \fB.tar.gz\fR,
 and every other dot becomes a hyphen, so \fBQuote Acme.co.uk.md\fR becomes
-\fBquote-acme-co-uk.md\fR. It never renames received material: anything in \fB+/\fR or \fB-/\fR at any
-depth, in a \fBreceived/\fR, \fBinbound/\fR, \fBattachments/\fR or
-\fBmedia/\fR folder, or beside a chat export's \fB_chat.txt\fR, whose links it
-does not rewrite either. \fB--skip\fR \fIpath\fR, repeatable, leaves out the
-renames of a file or of every file in a folder. Fixed names (\fBREADME.md\fR,
+\fBquote-acme-co-uk.md\fR, and a camel-case brand name stays one word, so
+\fBGitHub Notes.md\fR becomes \fBgithub-notes.md\fR. It never renames received
+material: anything in \fB+/\fR or \fB-/\fR at any depth, in a \fBreceived/\fR,
+\fBinbound/\fR, \fBattachments/\fR or \fBmedia/\fR folder, or beside a chat
+export's \fB_chat.txt\fR. Links in \fB-/\fR, in those folders, beside a chat
+export and in \fB+/watch/\fR are not rewritten either; links in the rest of
+\fB+/\fR are. A folder whose name is not kebab-case is renamed too, so
+\fBpillars/Engineering Practice/\fR becomes \fBpillars/engineering-practice/\fR:
+folders are planned from the top, so a nested folder's path is computed against
+its renamed parents, listed deepest first under \fBwould rename folders\fR and
+applied deepest first with \fBgit mv\fR, and every link through a renamed
+folder, into it, out of it or inside it, is rewritten in the forms below, as is
+a quoted path in \fB.ki.toml\fR and a path in a code span. A folder whose new
+name is taken by another entry, or by another folder's new name, is refused like
+a file and never merged. A graph folder's files keep their names but its folders
+are renamed. Hidden and underscore folders, \fBnode_modules/\fR, folders of
+received material and working areas, code source trees, a chezmoi source tree,
+\fBFormula/\fR, \fBCasks/\fR, the record folders, Apple bundle folders such as
+\fB.xcassets\fR and record identifiers are never renamed, and the root is
+not. \fB--skip\fR \fIpath\fR, repeatable, leaves out the renames of a file or
+a folder, and of everything in a folder. Fixed names (\fBREADME.md\fR,
 \fBLICENSE.md\fR,
 \fBNOTICE\fR, \fBBrewfile\fR and the like), dot and underscore names, record
 identifiers and timestamps are exempt, and so is everything in a hidden

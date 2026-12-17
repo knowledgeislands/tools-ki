@@ -364,8 +364,9 @@ describe('[ki repo rename-files] skips what FOLDER-2 does not read', () => {
     expect(result.stdout).toContain('-/_digests/Other Digest.md -> -/_digests/other-digest.md')
     expect(result.stdout).toContain('RENAMES=5 ')
     for (const path of skipped) expect(result.stdout).not.toContain(`${path} ->`)
-    // Received material keeps its links as it arrived.
-    expect(result.stdout).not.toContain('+/Received File.md:')
+    // The intake folder +/ is read for links, though its names never change; +/watch/ keeps them as they arrived.
+    expect(result.stdout).toContain('+/Received File.md:1 [relative] ../docs/Real%20One.md -> ../docs/real-one.md')
+    expect(result.stdout).not.toContain('+/watch/AbCdEf_123.md:')
   })
 
   test('plans no rename in a tree chezmoi marks as its own, declared or not', async () => {
@@ -480,17 +481,20 @@ describe('[ki repo rename-files] in the working areas', () => {
     })
     const result = await run(box, root)
     expect(result.exitCode).toBe(0)
-    for (const path of skipped) {
-      expect(result.stdout).not.toContain(`${path} ->`)
+    for (const path of skipped) expect(result.stdout).not.toContain(`${path} ->`)
+    // Links under +/ are rewritten; those under -/ stay as delivered.
+    expect(result.stdout).toContain(
+      '+/_digests/Not A Digest.md:1 [relative] ../../docs/Real%20One.md -> ../../docs/real-one.md'
+    )
+    for (const path of skipped.filter((candidate) => candidate.startsWith('-/') || candidate.includes('/-/b/')))
       expect(result.stdout).not.toContain(`${path}:`)
-    }
     expect(result.stdout).toContain('docs/Real One.md -> docs/real-one.md')
     expect(result.stdout).toContain('-/_digests/Plain Digest.md -> -/_digests/plain-digest.md')
     expect(result.stdout).toContain(
       'notes/-/_digests/2026-01-02T030405Z Nested Digest.md -> notes/-/_digests/20260102T030405Z-nested-digest.md'
     )
     expect(result.stdout).toContain('other/-/_Digests/Upper Case.md -> other/-/_Digests/upper-case.md')
-    expect(result.stdout).toContain('RENAMES=4 LINKS=0 ')
+    expect(result.stdout).toContain('RENAMES=4 LINKS=1 ')
   })
 })
 
@@ -983,5 +987,312 @@ describe('[ki repo rename-files] with a Cairn store', () => {
     const result = await run(box, root)
     expect(result.exitCode).not.toBe(0)
     expect(result.output).toContain('git grep failed')
+  })
+})
+
+const foldersFixture = async (): Promise<{ box: Sandbox; root: string }> =>
+  repositoryOf({
+    '.ki.toml': `${declaration}\n# a "pillars/Photography" comment\n[skills.ki-repo-kb]\nprocess_note = "./pillars/Engineering Practice/Sub Area/Deep Note.md"\n\n[kb]\nroot = "pillars/Engineering Practice"\nphotos = './pillars/Photography/'\nnote = "Engineering Practice"\nexact = "pillars/Photography/Raw/Export Guide.md"\n`,
+    'README.md': '# Readme\n',
+    'pillars/Photography/Lens Notes.md': '# Lens\n',
+    'pillars/Photography/Raw/Export Guide.md': '# Export\n',
+    'pillars/Engineering Practice/Code Review.md': [
+      '[lens](../Photography/Lens%20Notes.md#top) and [guide](../Photography/Raw/Export%20Guide.md)',
+      '[deep](Sub%20Area/Deep%20Note.md) [[Lens Notes]] [[Photography/Lens Notes|the lens]]',
+      '[[Photography/Lens Notes#Head]] ![[Photography/Raw/Export Guide]]',
+      'See `pillars/Engineering Practice/Sub Area/Deep Note.md` and `../Photography/Lens Notes.md` and `pillars/Photography`.',
+      'Also `./Sub Area`, `see Sub Area here`, `x/pillars/Photography` and `./Sub Area/Deep Note.md`.',
+      '[[../Photography/Lens Notes]] [[./Sub Area/Deep Note]] [[../../README]] [r](../../README.md) [b](https://github.com/example/names/blob/main/README.md)',
+      ''
+    ].join('\n'),
+    'pillars/Engineering Practice/Sub Area/Deep Note.md':
+      '[up](../Code%20Review.md) [out](../../Photography/Lens%20Notes.md)\n',
+    'index.md': [
+      '[blob](https://github.com/example/names/blob/main/pillars/Photography/Lens%20Notes.md)',
+      '[x](pillars/Engineering%20Practice/Code%20Review.md) [d](<pillars/Engineering Practice/Sub Area/Deep Note.md>)',
+      '[[Engineering Practice/Code Review]] [[Code Review]] [[Deep Note|deep]] ![[Photography/Lens Notes]]',
+      ''
+    ].join('\n'),
+    '+/inbox/Received.md': '[[Code Review]] [x](../../pillars/Photography/Lens%20Notes.md)\n',
+    'config/app.toml': 'path = "pillars/Photography/Lens Notes.md"\n'
+  })
+
+describe('[ki repo rename-files] renaming folders', () => {
+  test('a dry run lists folders deepest first, nested paths against their renamed parents', async () => {
+    const { box, root } = await foldersFixture()
+    const result = await run(box, root)
+    expect(result.exitCode).toBe(0)
+    const listing = result.stdout.slice(result.stdout.indexOf('would rename folders'))
+    const order = [
+      'pillars/Engineering Practice/Sub Area/ -> pillars/engineering-practice/sub-area/',
+      'pillars/Photography/Raw/ -> pillars/photography/raw/ (case only, through a temporary name)',
+      'pillars/Engineering Practice/ -> pillars/engineering-practice/',
+      'pillars/Photography/ -> pillars/photography/ (case only, through a temporary name)'
+    ].map((line) => listing.indexOf(line))
+    expect(order.every((at) => at > -1)).toBe(true)
+    expect(order).toEqual([...order].sort((left, right) => left - right))
+    expect(result.stdout).toContain('would rename folders (4)')
+    expect(result.stdout).toContain('FOLDERS=4')
+    expect(result.stdout).toContain(
+      'pillars/Engineering Practice/Code Review.md -> pillars/Engineering Practice/code-review.md'
+    )
+    expect(await box.project.git(['status', '--porcelain'])).toBe('')
+  })
+
+  test('apply renames the folders and rewrites every link through them in one commit', async () => {
+    const { box, root } = await foldersFixture()
+    const result = await run(box, root, true)
+    expect(result.output).not.toContain('error')
+    expect(result.exitCode).toBe(0)
+    expect(await box.project.git(['rev-list', '--count', 'HEAD'])).toBe('2')
+    expect(await box.project.git(['status', '--porcelain'])).toBe('')
+    expect(await box.project.git(['log', '-1', '--format=%s'])).toBe(
+      'chore(files): rename 4 files and 4 folders to kebab-case'
+    )
+    expect((await box.project.git(['ls-files'])).split('\n')).toEqual(
+      expect.arrayContaining([
+        'pillars/photography/lens-notes.md',
+        'pillars/photography/raw/export-guide.md',
+        'pillars/engineering-practice/code-review.md',
+        'pillars/engineering-practice/sub-area/deep-note.md'
+      ])
+    )
+    const review = await box.project.read('pillars/engineering-practice/code-review.md')
+    expect(review).toContain('[lens](../photography/lens-notes.md#top) and [guide](../photography/raw/export-guide.md)')
+    expect(review).toContain(
+      '[deep](sub-area/deep-note.md) [[Lens Notes|Lens Notes]]'.replace(
+        '[[Lens Notes|Lens Notes]]',
+        '[[lens-notes|Lens Notes]]'
+      )
+    )
+    expect(review).toContain('[[photography/lens-notes|the lens]]')
+    expect(review).toContain('[[photography/lens-notes#Head|Lens Notes]]')
+    expect(review).toContain('![[photography/raw/export-guide|Export Guide]]')
+    expect(review).toContain('`pillars/engineering-practice/sub-area/deep-note.md`')
+    expect(review).toContain('`../photography/lens-notes.md`')
+    expect(review).toContain(
+      '`pillars/Photography`'.replace('Photography', 'photography').replace('photography`', 'photography`')
+    )
+    expect(await box.project.read('pillars/engineering-practice/sub-area/deep-note.md')).toBe(
+      '[up](../code-review.md) [out](../../photography/lens-notes.md)\n'
+    )
+    const index = await box.project.read('index.md')
+    expect(index).toContain('[blob](https://github.com/example/names/blob/main/pillars/photography/lens-notes.md)')
+    expect(index).toContain('[x](pillars/engineering-practice/code-review.md)')
+    expect(index).toContain('[d](<pillars/engineering-practice/sub-area/deep-note.md>)')
+    expect(index).toContain('[[engineering-practice/code-review|Code Review]]')
+    expect(index).toContain('[[code-review|Code Review]]')
+    expect(index).toContain('![[photography/lens-notes|Lens Notes]]')
+    // Under +/ the links are rewritten though the note's own name is not.
+    expect(await box.project.read('+/inbox/Received.md')).toBe(
+      '[[code-review|Code Review]] [x](../../pillars/photography/lens-notes.md)\n'
+    )
+    const declared = await box.project.read('.ki.toml')
+    expect(declared).toContain('root = "pillars/engineering-practice"')
+    expect(declared).toContain("photos = './pillars/photography/'")
+    expect(declared).toContain('note = "Engineering Practice"')
+    expect(declared).toContain('exact = "pillars/photography/raw/export-guide.md"')
+    expect(declared).toContain('process_note = "./pillars/engineering-practice/sub-area/deep-note.md"')
+    expect(declared).toContain('# a "pillars/Photography" comment')
+    expect(result.stdout).toContain('config/app.toml:1')
+  })
+
+  test('lists the references of the Cairn store through a renamed folder, never editing them', async () => {
+    const { box, root } = await foldersFixture()
+    const toRepository = relative(`${await realpath(box.root.path)}/store`, root)
+    const store = await storeFixture(box, root, {
+      'x.md': [
+        `[a](${toRepository}/pillars/Photography/Lens%20Notes.md)`,
+        `[c](<${toRepository}/pillars/Photography/Raw/Export Guide.md>)`,
+        '[b](https://github.com/example/names/blob/main/pillars/Photography/Lens%20Notes.md)',
+        ''
+      ].join('\n')
+    })
+    const result = await run(box, root)
+    expect(result.stdout).toContain(
+      `${store}/x.md:1 [relative] ${toRepository}/pillars/Photography/Lens%20Notes.md -> ${toRepository}/pillars/photography/lens-notes.md`
+    )
+    expect(result.stdout).toContain(
+      `${store}/x.md:2 [relative] ${toRepository}/pillars/Photography/Raw/Export Guide.md -> ${toRepository}/pillars/photography/raw/export-guide.md`
+    )
+    expect(result.stdout).toContain(
+      `${store}/x.md:3 [blob] https://github.com/example/names/blob/main/pillars/Photography/Lens%20Notes.md -> https://github.com/example/names/blob/main/pillars/photography/lens-notes.md`
+    )
+    expect(await box.root.git(['status', '--porcelain'], 'store')).toBe('')
+  })
+
+  test('a second run changes nothing', async () => {
+    const { box, root } = await foldersFixture()
+    expect((await run(box, root, true)).exitCode).toBe(0)
+    const again = await run(box, root, true)
+    expect(again.exitCode).toBe(0)
+    expect(again.stdout).toContain('nothing to rename')
+    expect(await box.project.git(['rev-list', '--count', 'HEAD'])).toBe('2')
+  })
+
+  test('reports a collision and merges nothing, while the rest of the plan stands', async () => {
+    const { box, root } = await repositoryOf({
+      '.ki.toml': declaration,
+      'A B/x.md': '# x\n',
+      'A-B/y.md': '# y\n',
+      'Fine Dir/z.md': '# z\n',
+      'one/Two Words/q.md': '# q\n',
+      'one/two-words/r.md': '# r\n'
+    })
+    const result = await run(box, root)
+    expect(result.exitCode).toBe(0)
+    expect(result.stdout).toContain('A-B/ and A B/ would both become a-b/')
+    expect(result.stdout).toContain('one/Two Words/ cannot become one/two-words/: the target exists')
+    expect(result.stdout).toContain('Fine Dir/ -> fine-dir/')
+    expect(result.stdout).toContain('REFUSED=2')
+    const refused = await run(box, root, true)
+    expect(refused.exitCode).not.toBe(0)
+    expect(refused.output).toContain('refusing to rename')
+    expect(await box.project.git(['status', '--porcelain'])).toBe('')
+    expect(await box.project.git(['rev-list', '--count', 'HEAD'])).toBe('1')
+  })
+
+  test('reports two folders that would take one name', async () => {
+    const { box, root } = await repositoryOf({
+      '.ki.toml': declaration,
+      'A B/x.md': '# x\n',
+      'A_B/y.md': '# y\n'
+    })
+    const result = await run(box, root)
+    expect(result.stdout).toContain('A B/ -> a-b/')
+    expect(result.stdout).toContain('A_B/ and A B/ would both become a-b/')
+  })
+
+  test('leaves hidden, vendored, working-area, received, code, tap and bundle folders and --skip folders alone', async () => {
+    const { box, root } = await repositoryOf({
+      '.ki.toml': declaration,
+      'package.json': JSON.stringify({ workspaces: ['tools/*'] }),
+      '.Hidden Dir/a.md': '# a\n',
+      'node_modules/Some Pkg/a.js': '',
+      '+/Intake Dir/a.md': '# a\n',
+      '-/Out Dir/a.md': '# a\n',
+      'x/-/Out Dir/a.md': '# a\n',
+      'work/Received/Sub Dir/a.md': '# a\n',
+      'work/Media/Clip Dir/a.mp4': '',
+      'src/My Code/a.ts': '',
+      'tools/My Tool/a.ts': '',
+      'Formula/Sub Dir/a.rb': '',
+      'docs/roadmap/items/Sub Dir/a.md': '# a\n',
+      'App Stuff/Thing.xcassets/Contents.json': '{}',
+      '_Underscore Dir/a.md': '# a\n',
+      'already-kebab/a.md': '# a\n',
+      'KeepMe/a.md': '# a\n',
+      'Take Me/a.md': '# a\n'
+    })
+    const result = await run(box, root)
+    expect(result.exitCode).toBe(0)
+    const listing = result.stdout.slice(result.stdout.indexOf('would rename folders'))
+    for (const left of [
+      '.Hidden Dir',
+      'Some Pkg',
+      'Intake Dir',
+      'Out Dir',
+      'Received/',
+      'Clip Dir',
+      'Sub Dir',
+      'My Code',
+      'My Tool',
+      'Thing.xcassets',
+      '_Underscore Dir'
+    ])
+      expect(listing).not.toContain(`${left}/ ->`)
+    expect(result.stdout).toContain('App Stuff/ -> app-stuff/')
+    expect(result.stdout).toContain('KeepMe/ -> keep-me/')
+    expect(result.stdout).toContain('Take Me/ -> take-me/')
+    const skipped = await box.run(`ki repo --repo ${root} rename-files --skip KeepMe`)
+    expect(skipped.stdout).not.toContain('KeepMe/ ->')
+    expect(skipped.stdout).toContain('left out by --skip')
+    expect(skipped.stdout).toContain('KeepMe/')
+    expect(skipped.stdout).toContain('Take Me/ -> take-me/')
+  })
+
+  test('a graph folder keeps its file names but its folders are renamed', async () => {
+    const { box, root } = await repositoryOf({
+      '.ki.toml': declaration,
+      '_graph.md': '# Graph\n',
+      'pillars/Photography/Lens Notes.md': '[[Lens Notes]]\n',
+      'pillars/Engineering Practice/Note.md': '# n\n'
+    })
+    const result = await run(box, root, true)
+    expect(result.exitCode).toBe(0)
+    expect((await box.project.git(['ls-files'])).split('\n')).toEqual(
+      expect.arrayContaining(['pillars/photography/Lens Notes.md', 'pillars/engineering-practice/Note.md'])
+    )
+  })
+
+  test('moves ignored content with its folder, and refuses to apply over untracked files', async () => {
+    const { box, root } = await repositoryOf({
+      '.ki.toml': declaration,
+      '.gitignore': 'cache/\n',
+      'Big Folder/a.md': '# a\n'
+    })
+    await box.project.write('Big Folder/cache/blob.bin', 'x')
+    expect((await run(box, root, true)).exitCode).toBe(0)
+    expect(await box.project.read('big-folder/cache/blob.bin')).toBe('x')
+    expect(await box.project.git(['ls-files'])).toContain('big-folder/a.md')
+    const { box: other, root: otherRoot } = await repositoryOf({ '.ki.toml': declaration, 'Big Folder/a.md': '# a\n' })
+    await other.project.write('Big Folder/new.md', '# new\n')
+    const dry = await run(other, otherRoot)
+    expect(dry.stdout).toContain('Big Folder/ -> big-folder/')
+    expect(dry.stdout).toContain('working tree is dirty')
+    const applied = await run(other, otherRoot, true)
+    expect(applied.exitCode).not.toBe(0)
+    expect(applied.output).toContain('uncommitted changes')
+  })
+})
+
+describe('[ki repo rename-files] rewriting wiki-links in every form', () => {
+  const files = {
+    '.ki.toml': declaration,
+    'notes/Note Name.md': '# Note\n',
+    'other/Other Note.md': '# Other\n',
+    'a/Twin Note.md': '# a\n',
+    'b/Twin Note.md': '# b\n',
+    'readme-links.md': [
+      'path [[notes/Note Name]] name [[Note Name]] alias [[Note Name|Shown]] path-alias [[notes/Note Name|Shown]]',
+      'heading [[Note Name#Part]] path-heading [[notes/Note Name#Part]] both [[Note Name#Part|Shown]]',
+      'embed ![[Note Name]] path-embed ![[notes/Note Name]] with-extension [[Note Name.md]] [[notes/Note Name.md]]',
+      ''
+    ].join('\n')
+  }
+  const expected = [
+    'path [[notes/note-name|Note Name]] name [[note-name|Note Name]] alias [[note-name|Shown]] path-alias [[notes/note-name|Shown]]',
+    'heading [[note-name#Part|Note Name]] path-heading [[notes/note-name#Part|Note Name]] both [[note-name#Part|Shown]]',
+    'embed ![[note-name|Note Name]] path-embed ![[notes/note-name|Note Name]] with-extension [[note-name.md|Note Name.md]] [[notes/note-name.md|Note Name.md]]'
+  ]
+
+  test('rewrites path-style, name-only, aliased, fragment, embed and extension forms', async () => {
+    const { box, root } = await repositoryOf(files)
+    expect((await run(box, root, true)).exitCode).toBe(0)
+    const text = (await box.project.read('readme-links.md')).split('\n')
+    expect(text.slice(0, 3)).toEqual(expected)
+  })
+
+  test('rewrites the same forms inside +/, and leaves +/watch/ and -/ as they arrived', async () => {
+    const { box, root } = await repositoryOf({
+      ...files,
+      '+/Intake.md': files['readme-links.md'],
+      '+/deep/Inside.md': '[[notes/Note Name]] [[Note Name#Part]] ![[Note Name]]\n',
+      '+/watch/Kept.md': '[[notes/Note Name]] [[Note Name]]\n',
+      '-/Out.md': '[[notes/Note Name]] [[Note Name]]\n'
+    })
+    expect((await run(box, root, true)).exitCode).toBe(0)
+    expect(await box.project.read('+/deep/Inside.md')).toBe(
+      '[[notes/note-name|Note Name]] [[note-name#Part|Note Name]] ![[note-name|Note Name]]\n'
+    )
+    expect((await box.project.read('+/Intake.md')).split('\n').slice(0, 3)).toEqual(expected)
+    expect(await box.project.read('+/watch/Kept.md')).toBe('[[notes/Note Name]] [[Note Name]]\n')
+    expect(await box.project.read('-/Out.md')).toBe('[[notes/Note Name]] [[Note Name]]\n')
+  })
+
+  test('lists a bare name that two notes share instead of guessing', async () => {
+    const { box, root } = await repositoryOf({ ...files, 'x.md': '[[Twin Note]] [[a/Twin Note]]\n' })
+    const result = await run(box, root)
+    expect(result.stdout).toContain('names more than one file')
   })
 })

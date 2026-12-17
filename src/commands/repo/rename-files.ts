@@ -38,6 +38,12 @@ const renderPlan = (plan: FileRenamePlan, apply: boolean): string => {
       )
     ),
     ...section(
+      apply ? 'folders renamed' : 'would rename folders',
+      plan.folderRenames.map(
+        (rename) => `${rename.from}/ -> ${rename.to}/${rename.caseOnly ? ' (case only, through a temporary name)' : ''}`
+      )
+    ),
+    ...section(
       apply ? 'links rewritten' : 'would rewrite links',
       plan.rewrites.map(
         (rewrite) => `${rewrite.file}:${rewrite.line} [${rewrite.form}] ${rewrite.from} -> ${rewrite.to}`
@@ -83,7 +89,7 @@ const renderPlan = (plan: FileRenamePlan, apply: boolean): string => {
       { label: plan.root, children: entries.length ? entries : [{ label: 'nothing to rename' }] },
       ...notes.map((label) => ({ label })),
       {
-        label: `summary: RENAMES=${plan.renames.length} LINKS=${plan.rewrites.length} AMBIGUOUS=${plan.ambiguous.length} OUTSIDE=${plan.outside.length} NON-MARKDOWN=${plan.nonMarkdown.length} CODE=${plan.codeMentions.length} REFUSED=${plan.refusals.length} OUT-OF-REPOSITORY=${plan.outOfRepository.length}`
+        label: `summary: RENAMES=${plan.renames.length} LINKS=${plan.rewrites.length} AMBIGUOUS=${plan.ambiguous.length} OUTSIDE=${plan.outside.length} NON-MARKDOWN=${plan.nonMarkdown.length} CODE=${plan.codeMentions.length} REFUSED=${plan.refusals.length} OUT-OF-REPOSITORY=${plan.outOfRepository.length} FOLDERS=${plan.folderRenames.length}`
       }
     ]
   }).join('\n')}\n`
@@ -91,11 +97,11 @@ const renderPlan = (plan: FileRenamePlan, apply: boolean): string => {
 
 export const createRepoRenameFilesCommand = (context: KiContext, selectedRepositories: SelectRepositories): Command =>
   new Command('rename-files')
-    .description('plan, or with --apply perform, the rename of non-kebab-case file names in one repository')
+    .description('plan, or with --apply perform, the rename of non-kebab-case file and folder names in one repository')
     .option('--apply', 'rename with git mv, rewrite links and commit once; the default is a dry run')
     .option(
       '--skip <path>',
-      'leave out the planned renames of a file or of every file in a folder; repeatable',
+      'leave out the planned renames of a file or folder, and of everything in a folder; repeatable',
       (path: string, paths: string[]) => [...paths, path],
       [] as string[]
     )

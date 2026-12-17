@@ -3,6 +3,7 @@ import { join, posix, relative, resolve, sep } from 'node:path'
 import { KiError } from '../errors.ts'
 import { scanMarkdown } from '../markdown/scan.ts'
 import { scrubbedGitEnvironment } from '../runtime/git.ts'
+import { retargetBlob } from './rename-folders.ts'
 import {
   bodyCandidates,
   decoded,
@@ -116,7 +117,13 @@ const referencesIn = (
           start: candidate.start,
           end: candidate.end,
           path: beside,
-          rewrite: (to) => withName(candidate.text, posix.basename(to))
+          rewrite: (to) => {
+            if (posix.dirname(to) === posix.dirname(beside)) return withName(candidate.text, posix.basename(to))
+            const next = relative(resolve(context.storeRoot, posix.dirname(file)), resolve(context.repositoryRoot, to))
+              .split(sep)
+              .join('/')
+            return candidate.text.includes('%') ? next.split('/').map(encodeURIComponent).join('/') : next
+          }
         })
     } else if (candidate.form === 'blob' && slug !== undefined) {
       const blob = /^https:\/\/github\.com\/([^/]+\/[^/]+)\/blob\/(?:main|HEAD)\/(.+)$/.exec(candidate.text)
@@ -126,7 +133,7 @@ const referencesIn = (
         start: candidate.start,
         end: candidate.end,
         path: decoded(blob[2] as string),
-        rewrite: (to) => withName(candidate.text, posix.basename(to))
+        rewrite: (to) => retargetBlob(candidate.text, decoded(blob[2] as string), to)
       })
     }
   }
@@ -199,9 +206,16 @@ const NEEDLES = 400
 export const listNonMarkdownReferences = async (
   context: RenameFilesContext,
   root: string,
-  renames: readonly PlannedRenameTarget[]
+  renames: readonly PlannedRenameTarget[],
+  /** Renamed folders, found by their whole path where it has a folder separator, as a bare folder name is too common. */
+  folders: readonly { readonly from: string }[] = []
 ): Promise<NonMarkdownReference[]> => {
   const byName = new Map<string, string[]>()
+  for (const { from } of folders) {
+    if (!from.includes('/')) continue
+    for (const needle of new Set([from, from.split('/').map(encodeURIComponent).join('/')]))
+      byName.set(needle, [...(byName.get(needle) ?? []), `${from}/`])
+  }
   for (const { from } of renames) {
     const name = posix.basename(from)
     for (const needle of new Set([name, encodeURIComponent(name)]))

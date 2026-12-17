@@ -2,7 +2,7 @@ import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { describe, expect, test } from 'vitest'
 import { tempDir } from '../../tests/temp-dir.ts'
-import { readDeclaration, skipRules } from './rename-skips.ts'
+import { linksLeftAlone, readDeclaration, skippedDirectory, skipRules } from './rename-skips.ts'
 
 describe('reading the declaration rename-files skips by', () => {
   test('an absent or unreadable .ki.toml declares nothing', async () => {
@@ -23,5 +23,65 @@ describe('reading the declaration rename-files skips by', () => {
     expect(await trees({ workspaces: { packages: ['mods/*'] } })).toEqual(['apps', 'packages', 'src', 'mods'])
     expect(await trees({ workspaces: { other: true } })).toEqual(['apps', 'packages', 'src'])
     expect(await trees([])).toEqual(['apps', 'packages', 'src'])
+  })
+})
+
+describe('the folders rename-files leaves alone', () => {
+  const rules = {
+    chezmoi: false,
+    codeTrees: ['apps', 'packages', 'src', 'tools'],
+    graphs: ['', 'cards'],
+    chatExports: ['people/Ann/WhatsApp']
+  }
+
+  test.each([
+    '.Hidden Dir',
+    'a/.Hidden Dir/b',
+    'node_modules/Some Pkg',
+    '+/Intake Dir',
+    '-/Out Dir',
+    'x/-/Out Dir',
+    'work/Received/Sub Dir',
+    'work/Media',
+    'a/Attachments',
+    'people/Ann/WhatsApp',
+    'people/Ann/WhatsApp/Media',
+    'src/My Code',
+    'tools/My Tool',
+    'Formula/Sub Dir',
+    'Casks',
+    'docs/roadmap/items/Sub Dir',
+    'config/private_Key Dir',
+    'x/dot_config'
+  ])('skips %s', (folder) => {
+    expect(skippedDirectory(folder, rules)).toBe(true)
+  })
+
+  test.each([
+    'pillars/Photography',
+    'pillars/Engineering Practice',
+    'cards/Deep',
+    'people/Ann',
+    'docs/Guides',
+    'App Stuff'
+  ])('reads %s, a graph folder included', (folder) => {
+    expect(skippedDirectory(folder, rules)).toBe(false)
+  })
+
+  test('skips every folder of a chezmoi source tree', () => {
+    expect(skippedDirectory('pillars/Photography', { ...rules, chezmoi: true })).toBe(true)
+  })
+
+  test('reads the links of +/ but not of -/, received folders, chat exports or +/watch/', () => {
+    expect(linksLeftAlone('+/Note.md', rules)).toBe(false)
+    expect(linksLeftAlone('+/a/+/b/Note.md', rules)).toBe(false)
+    expect(linksLeftAlone('x/+/w/-/_digests/Note.md', rules)).toBe(false)
+    expect(linksLeftAlone('docs/Note.md', rules)).toBe(false)
+    expect(linksLeftAlone('+/watch/Note.md', rules)).toBe(true)
+    expect(linksLeftAlone('-/Note.md', rules)).toBe(true)
+    expect(linksLeftAlone('x/-/y/Note.md', rules)).toBe(true)
+    expect(linksLeftAlone('work/Media/Note.md', rules)).toBe(true)
+    expect(linksLeftAlone('+/received/Note.md', rules)).toBe(true)
+    expect(linksLeftAlone('people/Ann/WhatsApp/Note.md', rules)).toBe(true)
   })
 })

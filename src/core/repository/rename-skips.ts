@@ -137,6 +137,24 @@ export const inDigests = (path: string): boolean => {
   return folders.some((part, index) => part === '-' && folders[index + 1]?.toLowerCase() === '_digests')
 }
 
+/**
+ * Whether a Markdown file's links are left as they arrived: in a delivery folder `-/` (bar its digests), a folder of
+ * received material, a chat export's folder or `+/watch/`. The rest of the intake folder `+/` is read, so a link there
+ * to a renamed file is rewritten though the file's own name never is.
+ */
+export const linksLeftAlone = (path: string, rules: SkipRules): boolean => {
+  if (!receivedMaterial(path, rules)) return false
+  const folders = path.split('/').slice(0, -1)
+  return (
+    folders.some(
+      (part, index) =>
+        (part === '-' && folders[index + 1]?.toLowerCase() !== '_digests') ||
+        (part === '+' && folders[index + 1] === 'watch') ||
+        RECEIVED_FOLDERS.has(part.toLowerCase())
+    ) || rules.chatExports.some((root) => insideTree(path, root))
+  )
+}
+
 export const skippedFolder = (path: string, rules: SkipRules): boolean => {
   if (rules.chezmoi || receivedMaterial(path, rules)) return true
   const segments = path.split('/')
@@ -149,4 +167,20 @@ export const skippedFolder = (path: string, rules: SkipRules): boolean => {
   if (rules.graphs.some((root) => insideGraph(path, root))) return true
   if (OUTSIDE_TOOL_FOLDERS.has(top)) return true
   return RECORD_FOLDERS.some((root) => insideTree(path, root))
+}
+
+/**
+ * Whether a folder's name is out of the rename: the exemptions a file under it would have, bar the graph folders. A
+ * graph folder's files keep their names, which a node's note carries, but its folders are named by this command like
+ * any other (FOLDERS-KEBAB a), so `pillars/Photography/` moves. A hidden folder, `node_modules`, a working area or
+ * folder of received material or anything inside one, a chat export's folder (`receivedMaterial` reads it), a chezmoi source tree or a chezmoi-named
+ * folder, a code source tree, a Homebrew tap's `Formula/` and `Casks/` and a record folder are left as they stand.
+ */
+export const skippedDirectory = (directory: string, rules: SkipRules): boolean => {
+  if (rules.chezmoi || receivedMaterial(`${directory}/x`, rules)) return true
+  const segments = directory.split('/')
+  if (segments.some((part) => CHEZMOI_PREFIX.test(part) || part.startsWith('.') || part === 'node_modules')) return true
+  if (rules.codeTrees.some((root) => insideTree(directory, root))) return true
+  if (OUTSIDE_TOOL_FOLDERS.has(segments[0] as string)) return true
+  return RECORD_FOLDERS.some((root) => insideTree(directory, root))
 }

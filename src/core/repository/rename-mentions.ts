@@ -63,7 +63,7 @@ export const processNoteRewrite = async (
       line: index + 1,
       form: 'setting',
       from: value,
-      to: `${value.slice(0, value.length - posix.basename(value).length)}${posix.basename(to)}`,
+      to: value.startsWith('./') && !to.startsWith('../') ? `./${to}` : to,
       start: at,
       end: at + value.length
     }
@@ -98,6 +98,14 @@ const namedPath = (
   return undefined
 }
 
+/** A path in code written anew for the renamed file it names, from the root or from beside the file as it was written. */
+const written = (from: string, rename: RenamedPath, fileAfter: string): string => {
+  const dotted = from.startsWith('./')
+  const path = dotted ? from.slice(2) : from
+  const next = path === rename.from ? rename.to : posix.relative(posix.dirname(fileAfter), rename.to)
+  return dotted && !next.startsWith('../') ? `./${next}` : next
+}
+
 /**
  * Every mention of a renamed file's name in the code of one Markdown text: rewrites for an exact path in a one-line
  * code span, and a listing of the rest.
@@ -106,7 +114,9 @@ export const codeMentions = (
   text: string,
   file: string,
   scan: Scan,
-  renames: readonly RenamedPath[]
+  renames: readonly RenamedPath[],
+  /** The file's own path once the renames land, which the paths written from beside it are read from. */
+  fileAfter: string = file
 ): { rewrites: PlannedRewrite[]; listed: CodeMention[] } => {
   const rewrites: PlannedRewrite[] = []
   const listed: CodeMention[] = []
@@ -155,11 +165,113 @@ export const codeMentions = (
         line,
         form: 'code',
         from,
-        to: `${from.slice(0, from.length - name.length)}${posix.basename(named.rename.to)}`,
+        to: written(from, named.rename, fileAfter),
         start: named.start,
         end
       })
     }
   }
   return { rewrites, listed }
+}
+
+/**
+ * The paths a renamed folder is named by in one-line code spans, as `pillars/Engineering Practice/` or a file inside
+ * it: the folder's part is rewritten, from the root or from beside the file as it was written, and the rest of the
+ * path stays. A single-word folder is taken only as the head of a longer path or as the whole span, so a word that
+ * happens to be a folder's name is not. A start `taken` already holds a rewrite of the whole file path.
+ */
+export const folderMentions = (
+  text: string,
+  file: string,
+  scan: Scan,
+  folders: readonly RenamedPath[],
+  fileAfter: string,
+  taken: ReadonlySet<number>
+): PlannedRewrite[] => {
+  const rewrites: PlannedRewrite[] = []
+  const done = new Set<number>(taken)
+  const longest = [...folders].sort((left, right) => right.from.length - left.from.length)
+  for (const region of scan.regions.filter((candidate) => candidate.kind === 'code')) {
+    const code = text.slice(region.start, region.end)
+    if (code.includes('\n')) continue
+    for (const folder of longest) {
+      // A folder holding the file is `''` from beside it, which names nothing in code.
+      for (const form of new Set([folder.from, posix.relative(posix.dirname(file), folder.from)])) {
+        if (form === '') continue
+        for (let at = code.indexOf(form); at !== -1; at = code.indexOf(form, at + 1)) {
+          const start = region.start + at
+          const end = start + form.length
+          const lead = text.startsWith('./', start - 2) ? start - 2 : start
+          if (done.has(lead) || (lead > 0 && PATH_CHARACTER.test(text[lead - 1] as string))) continue
+          const next = text[end]
+          const whole = text[lead - 1] === '`' && next === '`'
+          const ends = next === undefined || next === '/' || !PATH_CHARACTER.test(next)
+          if (!ends || (!form.includes('/') && next !== '/' && !whole)) continue
+          const to = form === folder.from ? folder.to : posix.relative(posix.dirname(fileAfter), folder.to)
+          const dotted = lead !== start
+          done.add(lead)
+          rewrites.push({
+            file,
+            line: scan.lineAt(start),
+            form: 'code',
+            from: text.slice(lead, end),
+            to: dotted && !to.startsWith('../') ? `./${to}` : to,
+            start: lead,
+            end
+          })
+        }
+      }
+    }
+  }
+  return rewrites
+}
+
+const QUOTED = /"([^"\\\n]*)"|'([^'\n]*)'/g
+
+/**
+ * The paths a declaration names in a quoted string, as `kb_root = "pillars/Photography"`: a string with a folder
+ * separator that names a moved file, a renamed folder or a path inside one is rewritten, a leading `./` and a trailing
+ * `/` kept. A string spelt with escapes cannot be matched against the text and is left to the listing of other files.
+ * A start `taken` already holds a rewrite.
+ */
+export const declarationRewrites = async (
+  root: string,
+  files: readonly RenamedPath[],
+  folders: readonly RenamedPath[],
+  taken: ReadonlySet<number>
+): Promise<PlannedRewrite[]> => {
+  const text = await readFile(join(root, DECLARATION), 'utf8').catch(() => undefined)
+  if (text === undefined) return []
+  const byFile = new Map(files.map((rename) => [rename.from, rename.to]))
+  const longest = [...folders].sort((left, right) => right.from.length - left.from.length)
+  const rewrites: PlannedRewrite[] = []
+  let offset = 0
+  for (const [index, line] of text.split('\n').entries()) {
+    const start = offset
+    offset += line.length + 1
+    if (line.trimStart().startsWith('#')) continue
+    for (const match of line.matchAll(QUOTED)) {
+      const value = (match[1] ?? match[2]) as string
+      if (!value.includes('/')) continue
+      const at = start + (match.index as number) + 1
+      if (taken.has(at)) continue
+      const dotted = value.startsWith('./')
+      const trailing = value.endsWith('/') ? '/' : ''
+      const path = posix.normalize(dotted ? value.slice(2) : value).replace(/\/+$/, '')
+      const folder = longest.find((candidate) => path === candidate.from || path.startsWith(`${candidate.from}/`))
+      const to =
+        byFile.get(path) ?? (folder === undefined ? undefined : `${folder.to}${path.slice(folder.from.length)}`)
+      if (to === undefined) continue
+      rewrites.push({
+        file: DECLARATION,
+        line: index + 1,
+        form: 'setting',
+        from: value,
+        to: `${dotted ? './' : ''}${to}${trailing}`,
+        start: at,
+        end: at + value.length
+      })
+    }
+  }
+  return rewrites
 }

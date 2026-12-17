@@ -1,7 +1,9 @@
 import { posix } from 'node:path'
 import type { LinkResult } from '../markdown/links.ts'
 import { resolveTarget, type Vault, vaultOf } from '../markdown/vault.ts'
-import { type Candidate, wikiTarget, wikiText, withName } from './rename-scan.ts'
+import { type Candidate, wikiTarget, wikiText } from './rename-scan.ts'
+
+const RELATIVE = /^\.{1,2}\//
 
 /**
  * Bare wiki-links a rename leaves naming more than one file (ki.apex change 70, step 3): two files that end with the
@@ -72,8 +74,10 @@ export const planWiki = (link: {
   readonly covered: string
   readonly byPath: ReadonlyMap<string, string>
   readonly after: Vault
+  /** The note holding the link once the renames land; its own path when it stays. */
+  readonly fileAfter: string
 }): WikiPlan => {
-  const { candidate, result, file, line, covered, byPath, after } = link
+  const { candidate, result, file, line, covered, byPath, after, fileAfter } = link
   let target: string | undefined
   if (result.kind === 'resolved') target = result.path
   else if (result.kind === 'ambiguous') {
@@ -88,14 +92,37 @@ export const planWiki = (link: {
   const now = byPath.get(target) ?? target
   const tail = covered.slice(candidate.text.length)
   // A file not renamed keeps the link as written, which the caller takes as no rewrite.
-  const plain = now === target ? candidate.text : withName(candidate.text, wikiTarget(candidate, posix.basename(now)))
+  const plain =
+    now === target ? written(candidate, fileAfter, file, now) : retargeted(candidate, fileAfter, now, target)
   const replacement = wikiText(candidate, plain, tail)
-  if (names(after, file, plain, now)) return { replacement }
+  if (names(after, fileAfter, plain, now)) return { replacement }
   const candidates = sameName(after, now)
   const qualified = wikiTarget(candidate, now)
-  if (names(after, file, qualified, now)) {
-    const written = wikiText(candidate, qualified, tail)
-    return { replacement: written, ambiguous: { file, line, from: covered, to: written, candidates } }
+  if (names(after, fileAfter, qualified, now)) {
+    const text = wikiText(candidate, qualified, tail)
+    return { replacement: text, ambiguous: { file, line, from: covered, to: text, candidates } }
   }
   return { replacement, ambiguous: { file, line, from: covered, candidates } }
+}
+
+/** A link to a file that stays, written again only where it is read from beside a note that moves. */
+const written = (candidate: Candidate, fileAfter: string, file: string, now: string): string =>
+  RELATIVE.test(candidate.text) && posix.dirname(fileAfter) !== posix.dirname(file)
+    ? retargeted(candidate, fileAfter, now, now)
+    : candidate.text
+
+/**
+ * A link's target written for the file's new path: a relative one from beside the note's new folder, a path as the same
+ * number of trailing segments of the new path as it named, a bare name as the new name.
+ */
+const retargeted = (candidate: Candidate, fileAfter: string, now: string, old: string): string => {
+  const text = candidate.text
+  let next: string
+  if (RELATIVE.test(text)) {
+    const relative = posix.relative(posix.dirname(fileAfter), now)
+    next = wikiTarget(candidate, text.startsWith('./') && !relative.startsWith('../') ? `./${relative}` : relative)
+  } else if (!text.includes('/')) next = wikiTarget(candidate, posix.basename(now))
+  else next = wikiTarget(candidate, now.split('/').slice(-text.split('/').length).join('/'))
+  // A note that kept its name keeps a link that differs from the new path only in case.
+  return posix.basename(now) === posix.basename(old) && next.toLowerCase() === text.toLowerCase() ? text : next
 }
