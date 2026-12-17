@@ -50,6 +50,29 @@ describe('[ki skill]', () => {
     expect(help.output).not.toContain('ki: error:')
   })
 
+  describe('qualified skill names', () => {
+    test('add and remove accept <owner>/<backpack>:<skill>, and an unknown owner or skill is not found', async () => {
+      const box = await sandbox()
+      await box.setupAgentHome('claude-code')
+      await setupKiBackpack(box)
+      await box.run('ki bootstrap')
+
+      const added = await box.run(`ki skill add ${canonicalBackpack}:ki-example`)
+      expect(added.output).toBe('ki skill add: linked ki-example for claude-code\n')
+      expect(await box.home.isSymlink('.claude/skills/ki-example')).toBe(true)
+
+      const stranger = await box.run('ki skill add someone/else:ki-example')
+      expect(stranger.exitCode).toBe(1)
+      expect(stranger.output).toContain('no installed backpack provides skill someone/else:ki-example')
+      const missing = await box.run(`ki skill add ${canonicalBackpack}:ki-missing`)
+      expect(missing.output).toContain(`no installed backpack provides skill ${canonicalBackpack}:ki-missing`)
+
+      const removed = await box.run(`ki skill remove ${canonicalBackpack}:ki-example`)
+      expect(removed.exitCode).toBe(0)
+      await expect(box.home.isSymlink('.claude/skills/ki-example')).rejects.toThrow()
+    })
+  })
+
   describe('user scope', () => {
     test('activates portable and runtime-bound skills only for compatible configured agents', async () => {
       const portable = await sandbox()

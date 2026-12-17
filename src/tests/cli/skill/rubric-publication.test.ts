@@ -124,7 +124,7 @@ describe('[ki generated rubric publication]', () => {
     expect(dryRun.output).toContain(`would apply write ${target}`)
     await expect(box.project.read(target)).rejects.toThrow()
 
-    const conformed = await box.run('ki repo conform')
+    const conformed = await box.run('ki repo conform', { runner: 'default' })
     expect(conformed.exitCode).toBe(0)
     expect(conformed.output).toContain(`applied write ${target}`)
     expect(conformed.output).toContain('fixed [Generated publication (EXAMPLE-PUB-1)]')

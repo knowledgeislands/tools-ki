@@ -183,7 +183,9 @@ describe('[ki repo conform writes]', () => {
     )
     await setupPrefixCollisionBackpack(box.data)
 
-    const result = await box.run(`ki repo --repo ${box.project.path} conform --skill ki-repo-website`)
+    const result = await box.run(`ki repo --repo ${box.project.path} conform --skill ki-repo-website`, {
+      runner: 'default'
+    })
 
     expect(result.exitCode).toBe(0)
     expect(result.output).toContain('applied write website.txt')
@@ -285,6 +287,74 @@ describe('[ki repo conform writes]', () => {
       '╰─ summary: KI REPO CONFORM on project PASS=0 WARN=0 FAIL=0 FIXED=1 · FINDINGS: FAIL=0 WARN=0 FIXED=1'
     )
     expect(afterContent).toBe('after\n')
+  })
+
+  const freshItem = `[{
+      code: 'F', title: 'Family',
+      items: [{
+        kind: 'mechanical', code: 'EXAMPLE-1', title: 'Example', level: 'FAIL', phase: 'PRIMARY',
+        audit: async ({ repository }) => {
+          const { readFile } = await import('node:fs/promises')
+          const content = await readFile(repository + '/fresh.txt', 'utf8').catch(() => '')
+          return content === 'after\\n' ? [] : [{ status: 'VIOLATION', message: 'not conformed' }]
+        },
+        conform: async () => ({ writes: [{ path: 'fresh.txt', content: 'after\\n', create: true }] })
+      }]
+    }]`
+
+  test('accepts the fully qualified skill name beside the short one, and names an unknown one', async () => {
+    const box = await sandbox()
+    await box.project.write(
+      '.ki.toml',
+      '[repo]\nbackpacks = ["example/backpack"]\n\n[skills.ki-repo-website]\n[skills.ki-repo-website-cloudflare]\n'
+    )
+    await setupPrefixCollisionBackpack(box.data)
+
+    const qualified = await box.run(
+      `ki repo --repo ${box.project.path} conform --skill example/backpack:ki-repo-website`,
+      { runner: 'default' }
+    )
+    expect(qualified.exitCode, qualified.output).toBe(0)
+    expect(qualified.output).toContain('applied write website.txt')
+    expect(qualified.output).not.toContain('cloudflare.txt')
+
+    const audited = await box.run(`ki repo --repo ${box.project.path} audit --skill example/backpack:ki-repo-website`)
+    expect(audited.exitCode, audited.output).toBe(0)
+
+    for (const given of ['other/owner:ki-repo-website', 'example/backpack:ki-nothing', 'example/backpack:']) {
+      const unknown = await box.run(`ki repo --repo ${box.project.path} conform --skill ${given}`)
+      expect(unknown.exitCode).toBe(2)
+      expect(unknown.output).toContain(`--skill must name one declared resolved skill (given: ${given})`)
+    }
+  })
+
+  test('stages a new file conform creates, only that path, and says so', async () => {
+    const box = await sandbox()
+    await box.project.git(['init', '-q'])
+    await box.project.write('.ki.toml', '[repo]\nbackpacks = ["example/backpack"]\n\n[skills.ki-example]\n')
+    await box.project.write('other.txt', 'mine\n')
+    await box.setupExampleBackpack({ rubric: rubric(freshItem) })
+
+    const dryRun = await box.run('ki repo conform --dry-run', { runner: 'default' })
+    expect(dryRun.output).toContain('would stage fresh.txt (new file)')
+    expect(await box.project.git(['diff', '--cached', '--name-only'])).toBe('')
+
+    const result = await box.run('ki repo conform', { runner: 'default' })
+    expect(result.output).toContain('staged fresh.txt (new file; commit it by explicit path)')
+    expect(await box.project.git(['diff', '--cached', '--name-only'])).toBe('fresh.txt')
+  })
+
+  test('does not stage an updated file, and tells the owner to commit a new file outside a checkout', async () => {
+    const box = await sandbox()
+    await box.project.write('.ki.toml', '[repo]\nbackpacks = ["example/backpack"]\n\n[skills.ki-example]\n')
+    await box.setupExampleBackpack({ rubric: rubric(freshItem) })
+    box.setRunner(async (_command, arguments_) =>
+      arguments_.includes('check-ignore')
+        ? { exitCode: 128, output: 'fatal: not a git repository\n' }
+        : { exitCode: 1, output: '' }
+    )
+    const result = await box.run('ki repo conform')
+    expect(result.output).toContain('not staged fresh.txt: not a Git checkout; commit it')
   })
 
   test('nests multi-line conform findings beneath their skill result', async () => {
@@ -953,7 +1023,7 @@ export default {
     expect(dryRun.output).toContain('proposed write created.txt\n')
     await expect(box.project.read('created.txt')).rejects.toThrow()
 
-    const result = await box.run('ki repo conform')
+    const result = await box.run('ki repo conform', { runner: 'default' })
     expect(result.output).toContain('applied write created.txt\n')
     expect(result.output).toContain('↺ fixed [Example (EXAMPLE-1)] — missing')
     await expect(box.project.read('created.txt')).resolves.toBe('created\n')
@@ -975,7 +1045,7 @@ export default {
         }] }]`)
     })
 
-    const result = await box.run('ki repo conform')
+    const result = await box.run('ki repo conform', { runner: 'default' })
 
     expect(result.exitCode).toBe(0)
     expect(result.output).toContain('write missing/created.txt')
@@ -999,7 +1069,7 @@ export default {
         }] }]`)
     })
 
-    const result = await box.run('ki repo conform')
+    const result = await box.run('ki repo conform', { runner: 'default' })
 
     expect(result.exitCode).toBe(0)
     await expect(box.project.read('existing/created.txt')).resolves.toBe('created\n')

@@ -1058,6 +1058,16 @@ names both hooks and redundant tool ignores are removed. Unsafe files,
 unsupported lockfiles and unrecognised package or Knip configurations refuse
 publication. A dry run reports each planned write, removal and binding and
 changes nothing.
+Each new file conform creates in the repository, hooks included, is staged with
+\fBgit add\fR of exactly that path and reported as \fBstaged\fR; nothing else
+is staged, and the owner commits by explicit path. A new file that is not in a
+Git checkout, that Git ignores, or that cannot be staged is reported as
+\fBnot staged\fR with the reason, to be committed by the owner. A dry run says
+what it would stage and stages nothing.
+\fB--skill\fR takes the short skill name or the fully qualified
+\fI<owner>/<backpack>:<skill>\fR; an unknown owner, backpack or skill is
+refused naming what was given. \fBki repo audit\fR, \fBki repo educate\fR,
+\fBki skill add\fR and \fBki skill remove\fR take either form too.
 .TP
 .B ki repo [repo-options] roadmap list [--horizon <horizons>] [--status <status>] [--assignee <holder>] [--by <grouping>] [--format <text|json>] [--links <compact|all>]
 List canonical governed work items from every selected repository without

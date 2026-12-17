@@ -60,7 +60,7 @@ describe('[ki repo] repository-local ki-self provider', () => {
     await box.project.write('.ki.toml', declaration())
     await box.setupRepositoryLocalSkill({ rubric: rubric('ki-self', true) })
 
-    const result = await box.run('ki repo conform --skill ki-self')
+    const result = await box.run('ki repo conform --skill ki-self', { runner: 'default' })
 
     expect(result.exitCode).toBe(0)
     expect(result.output).toContain('repository-local:ki-self FIXED')

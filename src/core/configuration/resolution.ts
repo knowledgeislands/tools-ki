@@ -1,6 +1,7 @@
 import type { BackpackCapability, InstalledBackpack } from '../backpack/inspection.ts'
 import { KiError } from '../errors.ts'
 import type { DeclaredSkill, RepositoryDeclaration } from './declaration.ts'
+import { matchesSkillReference, parseSkillReference } from './skill-reference.ts'
 
 export interface InstalledBackpackSkillProvider {
   readonly kind: 'installed-backpack'
@@ -44,17 +45,23 @@ const installedProvider = (backpack: InstalledBackpack): InstalledBackpackSkillP
   backpack
 })
 
-const skillCandidates = (backpacks: readonly InstalledBackpack[], name: string): readonly ResolvedSkill[] =>
-  backpacks.flatMap((backpack) =>
+const skillCandidates = (backpacks: readonly InstalledBackpack[], given: string): readonly ResolvedSkill[] => {
+  const reference = parseSkillReference(given)
+  return backpacks.flatMap((backpack) =>
     backpack.capabilities
-      .filter((capability) => capability.kind === 'skill' && capability.name === name)
+      .filter(
+        (capability) =>
+          capability.kind === 'skill' &&
+          matchesSkillReference(reference, { name: capability.name, backpack: backpack.id })
+      )
       .map((capability) => ({
         identity: `${backpack.id}:${capability.name}`,
-        declaration: { key: name, name, configuration: {}, mode: 'current' },
+        declaration: { key: reference.name, name: reference.name, configuration: {}, mode: 'current' },
         provider: installedProvider(backpack),
         capability
       }))
   )
+}
 
 /**
  * Orders resolved skills after their dependencies. A vendored skill satisfies a dependency on
@@ -134,7 +141,8 @@ export const resolveDeclaredSkills = (
   // A vendored skill is the repository's committed copy, not a backpack skill: it resolves to no
   // provider, so ki neither runs its operations nor activates or links it.
   const vendored = new Set(declaration.skills.filter((skill) => skill.mode === 'vendored').map((skill) => skill.name))
-  if (selected && vendored.has(selected))
+  const reference = selected === undefined ? undefined : parseSkillReference(selected)
+  if (selected && reference && vendored.has(reference.name))
     throw new KiError(`--skill ${selected} names a vendored skill, which ki does not run`, 2)
   const resolved = declaration.skills
     .filter((skill) => skill.mode !== 'vendored')
@@ -172,8 +180,15 @@ export const resolveDeclaredSkills = (
   const ordered = orderedSkills(resolved, vendored)
   if (!selected) return ordered
 
-  const selectedSkill = resolved.find((skill) => skill.declaration.name === selected)
-  if (!selectedSkill) throw new KiError('--skill must name one declared resolved skill', 2)
+  const selectedSkill = resolved.find(
+    (skill) =>
+      reference &&
+      matchesSkillReference(reference, {
+        name: skill.declaration.name,
+        backpack: skill.identity.slice(0, -skill.declaration.name.length - 1)
+      })
+  )
+  if (!selectedSkill) throw new KiError(`--skill must name one declared resolved skill (given: ${selected})`, 2)
   const selectedNames = new Set<string>()
   const includeDependencies = (skill: ResolvedSkill): void => {
     if (selectedNames.has(skill.declaration.name)) return

@@ -241,6 +241,8 @@ describe('ki-git host evidence', () => {
     let calls = 0
     const documents = [overview(facts(root)), overview(dirty(root))]
     box.setRunner(async (executable) => {
+      // Conform also asks Git to stage a file it creates; only mgit supplies evidence.
+      if (executable === 'git') return { exitCode: 1, output: '' }
       expect(executable).toBe('mgit')
       return { exitCode: 0, stdout: JSON.stringify(documents[calls++]), output: '' }
     })

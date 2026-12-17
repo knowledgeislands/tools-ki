@@ -131,6 +131,63 @@ test('publishes the canonical pre-push placement gate beside the commit gate, on
   expect(again.output).not.toContain('.githooks/pre-push')
 })
 
+const withPrePush = async (box: Sandbox): Promise<void> =>
+  box.data.write(
+    'ki/backpacks/example/backpack/skills/ki-repo/scripts/rubric/contexts/canonical-hooks.ts',
+    `export const canonicalHooks = () => (${JSON.stringify({ 'pre-commit': converted['.githooks/pre-commit'], 'commit-msg': converted['.githooks/commit-msg'], 'pre-push': '#!/bin/sh\nexit 0\n' })})`
+  )
+
+test('stages the hook files it writes and says so, leaving everything else unstaged', async () => {
+  const box = await setup(toolsKi, '.husky/_')
+  await withPrePush(box)
+  await box.project.write('unrelated.txt', 'mine\n')
+  const result = await conform(box)
+  expect(result.exitCode, result.output).toBe(0)
+  expect(result.output).toContain('staged .githooks/pre-push (new file; commit it by explicit path)')
+  const staged = await box.project.git(['diff', '--cached', '--name-only'])
+  expect(staged.split('\n').filter(Boolean).sort()).toEqual([
+    '.githooks/commit-msg',
+    '.githooks/pre-commit',
+    '.githooks/pre-push'
+  ])
+  expect(await box.project.git(['status', '--short', '--', 'unrelated.txt'])).toContain('?? unrelated.txt')
+})
+
+test('a dry run says it would stage and stages nothing', async () => {
+  const box = await setup(toolsKi, '.husky/_')
+  await withPrePush(box)
+  const result = await conform(box, ' --dry-run')
+  expect(result.exitCode, result.output).toBe(0)
+  expect(result.output).toContain('would stage .githooks/pre-push (new file)')
+  expect(await box.project.git(['diff', '--cached', '--name-only'])).toBe('')
+})
+
+test('a hook that Git ignores is written, not staged, and the owner is told to commit it', async () => {
+  const box = await setup({ ...toolsKi, '.gitignore': '.githooks/pre-push\n' }, '.husky/_')
+  await withPrePush(box)
+  const result = await conform(box)
+  expect(result.exitCode, result.output).toBe(0)
+  expect(result.output).toContain('not staged .githooks/pre-push: ignored by Git; commit it by explicit path')
+  expect(await exists(box, '.githooks/pre-push')).toBe(true)
+  expect(await box.project.git(['diff', '--cached', '--name-only'])).not.toContain('pre-push')
+})
+
+test('outside a Git checkout, or when staging fails, a hook is written and the owner told to commit it', async () => {
+  const box = await setup({ '.husky/pre-commit': 'make\n' })
+  box.setRunner(async (_command, arguments_) =>
+    arguments_.includes('check-ignore')
+      ? { exitCode: 128, output: 'fatal: not a git repository\n' }
+      : { exitCode: 1, output: '' }
+  )
+  const outside = await box.run('ki repo conform')
+  expect(outside.output).toContain('not staged .githooks/pre-commit: not a Git checkout; commit it')
+
+  const failing = await setup({ '.husky/pre-commit': 'make\n' })
+  failing.setRunner(async () => ({ exitCode: 1, output: '' }))
+  const failed = await failing.run('ki repo conform')
+  expect(failed.output).toContain('not staged .githooks/pre-commit: git add failed; commit it')
+})
+
 test('replaces Husky hooks canonically and retires package, lockfile, directory and binding', async () => {
   const box = await setup(toolsKi, '.husky/_')
   const preview = await conform(box, ' --dry-run')

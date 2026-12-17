@@ -11,6 +11,7 @@ import { gatherGitOverview, withGitOverviewFindings } from '../git-overview.ts'
 import { applyHookConversion, type HookConversionEvent, planHookConversion } from '../hooks.ts'
 import { runPreparedWithProgress, runWithProgress } from '../progress/run.ts'
 import { resolveRepositoryTargets } from '../selection.ts'
+import { createdPaths, type StageEvent, stageCreatedPaths } from '../staging.ts'
 import { type RepositoryConformCommand, runRepositoryConformCommands } from '../subprocess.ts'
 import { localRepositoryRegistryWrites, repositorySkillActivation } from './local-state.ts'
 import { resolveSkillsForRepositories } from './selection.ts'
@@ -41,6 +42,7 @@ export type RepositoryConformEvent =
   | { readonly kind: 'nothing-staged' }
   | { readonly kind: 'independent-publication'; readonly text: string }
   | HookConversionEvent
+  | StageEvent
 
 export interface RepositoryConformObserver {
   readonly event: (event: RepositoryConformEvent) => void
@@ -246,6 +248,7 @@ export const conformRepositories = async (
         'user-home rubric conform actions must be guarded direct writes; conform commands are not permitted',
         1
       )
+    const created = createdPaths(repositoryWrites)
     for (const write of writes) observer.event({ kind: 'proposed-write', path: write.path })
     for (const command of commands) observer.event({ kind: 'proposed-run', command })
     let publicationError: unknown
@@ -260,6 +263,7 @@ export const conformRepositories = async (
     }
     if (options.dryRun) {
       for (const write of writes) observer.event({ kind: 'would-apply-write', path: write.path })
+      await stageCreatedPaths(repository.root, created, context.runner, context.environment, true, observer.event)
       for (const command of commands) observer.event({ kind: 'would-run', command })
       observer.reports(repository.root, initialReports())
       continue
@@ -270,6 +274,7 @@ export const conformRepositories = async (
       continue
     }
     for (const write of writes) observer.event({ kind: 'applied-write', path: write.path })
+    await stageCreatedPaths(repository.root, created, context.runner, context.environment, false, observer.event)
     for (const command of commands) observer.event({ kind: 'run', command })
     await runRepositoryConformCommands(repository.root, commands)
     if (await reAuditAndReport()) throw new KiError('repository conform re-audit found failures', 1)

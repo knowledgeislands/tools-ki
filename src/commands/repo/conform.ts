@@ -27,6 +27,19 @@ interface RepositoryConformOptions {
   readonly concise?: boolean
 }
 
+const renderStage = (event: Extract<RepositoryConformEvent, { kind: 'stage' }>): string => {
+  switch (event.result) {
+    case 'staged':
+      return `staged ${event.path} (new file; commit it by explicit path)\n`
+    case 'would-stage':
+      return `would stage ${event.path} (new file)\n`
+    case 'ignored':
+      return `not staged ${event.path}: ignored by Git; commit it by explicit path (git add -f)\n`
+    case 'not-staged':
+      return `not staged ${event.path}: ${event.reason}; commit it\n`
+  }
+}
+
 const renderConformEvent = (event: RepositoryConformEvent): string => {
   switch (event.kind) {
     case 'registry-write':
@@ -55,6 +68,8 @@ const renderConformEvent = (event: RepositoryConformEvent): string => {
       return `${event.dryRun ? 'would write' : 'write'} ${event.path}\n`
     case 'hook-remove':
       return `${event.dryRun ? 'would remove' : 'remove'} ${event.path}/\n`
+    case 'stage':
+      return renderStage(event)
     case 'hook-bind':
       return `${event.dryRun ? 'would bind' : 'bind'} core.hooksPath .githooks${event.from ? ` (was ${event.from})` : ''}\n`
   }

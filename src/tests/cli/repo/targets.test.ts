@@ -595,7 +595,7 @@ describe('[ki repo target sets]', () => {
       const first = await realpath(`${box.root.path}/first`)
       const second = await realpath(`${box.root.path}/second`)
 
-      const result = await box.run(['ki', 'repo', '--repo', first, '--repo', second, 'conform'])
+      const result = await box.run(['ki', 'repo', '--repo', first, '--repo', second, 'conform'], { runner: 'default' })
 
       expect(result.exitCode).toBe(0)
       await expect(box.root.read('first/marker.txt')).resolves.toBe('ok\n')
@@ -654,7 +654,7 @@ describe('[ki repo target sets]', () => {
       const first = await realpath(`${box.root.path}/first`)
       const second = await realpath(`${box.root.path}/second`)
 
-      const result = await box.run(['ki', 'repo', '--repo', first, '--repo', second, 'conform'])
+      const result = await box.run(['ki', 'repo', '--repo', first, '--repo', second, 'conform'], { runner: 'default' })
 
       expect(result.exitCode).toBe(1)
       expect(result.output).toContain('direct conform write target missing.txt must be an existing regular file')

@@ -4,6 +4,9 @@ This is the consolidated Pre-1.0 baseline for KI's current command surface and n
 
 ## Unreleased
 
+- Fix `ki repo conform` leaving the `.githooks/pre-push` it wrote untracked: it now stages (`git add` of exactly that path) every new file it creates in the repository, hooks included, and says so (`staged <path> (new file; commit it by explicit path)`; a dry run says `would stage`). Nothing else is staged and commits stay with the owner. A new file outside a Git checkout, ignored by Git or that cannot be staged is reported as `not staged` with the reason, to be committed.
+- Fix `--skill` rejecting the fully qualified skill name `<owner>/<backpack>:<skill>`, as in `knowledgeislands/ki-agent-backpack:ki-repo`, while the short name worked: `ki repo conform`, `audit` and `educate`, `ki skill add` and `remove`, `ki repo skill add` and `remove`, and `ki dev skill` take either form and resolve it to the same skill. An unknown owner, backpack or skill gives the not-found error, now naming what was given.
+
 ## 0.29.3 (17 December 2026)
 
 - Fix `ki repo rename-files --apply` and `ki repo convert-links --apply` throwing away other sessions' work when a step fails: the rollback no longer runs `git reset --hard` and `git clean -fd` over the whole tree. Each apply now records its starting commit and branch, the SHAs of its own commits and the paths it renames, rewrites or creates; on failure it first checks that `HEAD` holds only those commits on that branch and that the tree and index hold no change outside those paths, and if so undoes just its own work (a mixed reset, its created files deleted by path, the rest restored from the starting commit by path). If another session's commit, branch change, edited file or untracked file has appeared, it changes nothing further, exits non-zero and lists what it found with the starting commit, its own commits and its paths, and how to restore by hand. The index-lock wait before any change is unchanged.

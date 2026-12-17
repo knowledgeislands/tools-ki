@@ -3,6 +3,8 @@ import { join } from 'node:path'
 import { discoverInstalledBackpacks, type SupportedRuntime } from '../core/backpack/index.ts'
 import {
   declareRepositorySkill,
+  matchesSkillReference,
+  parseSkillReference,
   readRepositoryDeclaration,
   undeclareRepositorySkill
 } from '../core/configuration/index.ts'
@@ -104,9 +106,14 @@ const installedSkillSource = async (
   readonly backpack: string
 }> => {
   const backpacks = await discoverInstalledBackpacks(dataDirectory)
+  const reference = parseSkillReference(name)
   const matches = backpacks.flatMap((backpack) =>
     backpack.capabilities
-      .filter((capability) => capability.kind === 'skill' && capability.name === name)
+      .filter(
+        (capability) =>
+          capability.kind === 'skill' &&
+          matchesSkillReference(reference, { name: capability.name, backpack: backpack.id })
+      )
       .map((capability) => ({ backpack, capability }))
   )
   const [match] = matches
@@ -115,7 +122,10 @@ const installedSkillSource = async (
     join(match.backpack.root, match.capability.source),
     `installed backpack ${match.backpack.id} ${name} skill`
   )
-  return { skill: { name, source, supportedRuntimes: match.capability.supportedRuntimes }, backpack: match.backpack.id }
+  return {
+    skill: { name: match.capability.name, source, supportedRuntimes: match.capability.supportedRuntimes },
+    backpack: match.backpack.id
+  }
 }
 
 const skillNameOf = (identity: string): string => identity.slice(identity.lastIndexOf(':') + 1)
@@ -145,11 +155,12 @@ export const addUserSkill = async (options: {
   return { skill: resolved.skill.name, agents: compatible.map((agent) => agent.descriptor.id) }
 }
 
-export const removeUserSkill = async (options: {
+export const removeUserSkill = async (given: {
   readonly configurationDirectory: string
   readonly homeDirectory: string
   readonly skill: string
 }): Promise<{ readonly skill: string; readonly agents: readonly string[]; readonly removed: boolean }> => {
+  const options = { ...given, skill: parseSkillReference(given.skill).name }
   const agents = await configuredAgents({
     homeDirectory: options.homeDirectory,
     configurationDirectory: options.configurationDirectory
@@ -185,7 +196,7 @@ export const addRepoSkill = async (options: {
   // A vendored skill is the repository's committed copy; linking it from a backpack would replace it.
   if (
     (await readRepositoryDeclaration(location.declaration)).skills.some(
-      (skill) => skill.name === options.skill && skill.mode === 'vendored'
+      (skill) => skill.name === parseSkillReference(options.skill).name && skill.mode === 'vendored'
     )
   )
     throw new KiError(`skill ${options.skill} is declared vendored; ki leaves its committed copy alone`, 1)
@@ -206,7 +217,7 @@ export const addRepoSkill = async (options: {
   }
 }
 
-export const removeRepoSkill = async (options: {
+export const removeRepoSkill = async (given: {
   readonly configurationDirectory: string
   readonly homeDirectory: string
   readonly workingDirectory: string
@@ -218,6 +229,7 @@ export const removeRepoSkill = async (options: {
   readonly agents: readonly string[]
   readonly removed: boolean
 }> => {
+  const options = { ...given, skill: parseSkillReference(given.skill).name }
   const location = await resolveRepository({
     repository: options.repository,
     workingDirectory: options.workingDirectory,

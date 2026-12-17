@@ -6,6 +6,7 @@ import type { Environment } from '../paths.ts'
 import { scrubbedGitEnvironment } from '../runtime/git.ts'
 import type { Runner } from '../runtime/runner.ts'
 import type { CanonicalHooks } from './canonical-hooks.ts'
+import { createdPaths, type StageEvent, stageCreatedPaths } from './staging.ts'
 
 // ki-repo owns the canonical bytes. The host owns executable publication,
 // bounded Husky retirement, Knip repair and the clone's relative hooksPath.
@@ -63,6 +64,7 @@ export type HookConversionEvent =
   | { readonly kind: 'hook-write'; readonly path: string; readonly dryRun: boolean }
   | { readonly kind: 'hook-remove'; readonly path: string; readonly dryRun: boolean }
   | { readonly kind: 'hook-bind'; readonly from?: string; readonly dryRun: boolean }
+  | StageEvent
 
 type HookBinding = { readonly kind: 'bind'; readonly from?: string }
 type ObservedHookBinding = HookBinding | { readonly kind: 'keep'; readonly value: string }
@@ -389,12 +391,17 @@ export const applyHookConversion = async (
 ): Promise<void> => {
   const prepared = await prepareWrites(root, conversion.writes)
   await publishWrites(prepared, true)
+  const created = createdPaths(conversion.writes)
   const { binding } = conversion
   for (const write of conversion.writes) observe({ kind: 'hook-write', path: write.path, dryRun })
   for (const path of conversion.removals) observe({ kind: 'hook-remove', path, dryRun })
   if (binding?.kind === 'bind') observe({ kind: 'hook-bind', ...(binding.from ? { from: binding.from } : {}), dryRun })
-  if (dryRun) return
+  if (dryRun) {
+    await stageCreatedPaths(root, created, runner, environment, true, observe)
+    return
+  }
   await publishWrites(prepared, false)
+  await stageCreatedPaths(root, created, runner, environment, false, observe)
   for (const path of conversion.removals) await rm(join(root, path), { recursive: true, force: true })
   if (binding?.kind !== 'bind') return
   const result = await runner(

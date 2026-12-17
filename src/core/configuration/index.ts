@@ -16,6 +16,7 @@ export { resolveRepositoryDeclaredSkills } from './local-provider.ts'
 export type { ResolvedSkill } from './resolution.ts'
 export { resolveInstalledSkill } from './resolution.ts'
 export { renameRetiredRepositoryKey } from './retired-keys.ts'
+export { matchesSkillReference, parseSkillReference, type SkillReference } from './skill-reference.ts'
 export {
   addTomlTable,
   removeTomlTable,
