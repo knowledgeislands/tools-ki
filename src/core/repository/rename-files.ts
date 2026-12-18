@@ -438,6 +438,10 @@ export const planFileRenames = async (
 }
 
 const ROOT_ZONE = '(root)'
+
+/** Orders zones with the root first, then by name, whichever side the root is on. */
+export const compareZones = (left: string, right: string): number =>
+  left === ROOT_ZONE ? -1 : right === ROOT_ZONE ? 1 : left.localeCompare(right)
 const LINKS_ZONE = '(links)'
 
 /** The zone of a path as it stands before the renames: its top-level folder, or the root for a file there. */
@@ -530,7 +534,7 @@ const executeRenames = async (
       ...plan.renames.map((rename) => zoneOf(rename.from)),
       ...plan.folderRenames.map((folder) => folderZone(folder.from))
     ])
-  ].sort((left, right) => (left === ROOT_ZONE ? -1 : right === ROOT_ZONE ? 1 : left.localeCompare(right)))
+  ].sort(compareZones)
   const commits: RenameCommit[] = []
   let counter = 0
   const land = async (
