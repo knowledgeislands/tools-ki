@@ -56,21 +56,21 @@ jobs:
 
   package:
     needs: validate
-    name: ${{ matrix.asset-target }}
+    name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
         include:
-          - os: ubuntu-latest
-            bun-target: bun-linux-x64
-            asset-target: linux-x64
-          - os: macos-latest
-            bun-target: bun-darwin-x64
-            asset-target: darwin-x64
-          - os: macos-15
-            bun-target: bun-darwin-arm64
-            asset-target: darwin-arm64
+          - name: linux-x64
+            os: ubuntu-latest
+            targets: bun-linux-x64:linux-x64
+          # One macOS job packages both Darwin targets: GitHub's hosted macOS runners are the scarce
+          # pool (jobs often go unacquired), and the Intel archive is cross-compiled on this arm64 runner
+          # either way, so a second job bought no extra test coverage and doubled the exposure.
+          - name: darwin
+            os: macos-15
+            targets: bun-darwin-arm64:darwin-arm64 bun-darwin-x64:darwin-x64
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -78,21 +78,28 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - uses: jdx/mise-action@9e7f7633ff6f6d6048a9418a68d48f288f50eb14 # v4.2.3
-      - if: matrix.asset-target == 'linux-x64'
+      - if: matrix.name == 'linux-x64'
         run: sudo apt-get update && sudo apt-get install --yes zsh
       - run: bun install --frozen-lockfile
       - run: bun install --frozen-lockfile --cwd tooling/depcruise
-      # Every target runs the full functional suite before it packages. The ceiling keeps
+      # Every runner runs the full functional suite before it packages. The ceiling keeps
       # the single vitest worker inside the 7 GB macOS runners instead of V8's memory-derived
       # default, which the suite exhausted at 2 GB there.
       - run: bun run test
         env:
           NODE_OPTIONS: --max-old-space-size=4096
-      - run: release/package.sh "${{ needs.validate.outputs.version }}" "${{ matrix.bun-target }}" "${{ matrix.asset-target }}"
+      - env:
+          VERSION: ${{ needs.validate.outputs.version }}
+          TARGETS: ${{ matrix.targets }}
+        run: |
+          set -euo pipefail
+          for pair in $TARGETS; do
+            release/package.sh "$VERSION" "${pair%%:*}" "${pair##*:}"
+          done
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: ${{ matrix.asset-target }}
-          path: dist/ki-${{ needs.validate.outputs.version }}-${{ matrix.asset-target }}.tar.gz
+          name: ${{ matrix.name }}
+          path: dist/ki-${{ needs.validate.outputs.version }}-*.tar.gz
           if-no-files-found: error
 
   publish:

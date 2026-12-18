@@ -80,9 +80,13 @@ git tag vX.Y.Z
 git push origin vX.Y.Z
 ```
 
+Run `scripts/release-preflight.sh vX.Y.Z` first: it repeats the workflow's validation (tag pushed, tag matches the package version and is on `origin/main`, no release for it yet), so a bad dispatch fails at the desk instead of in Actions, where each failed run emails the owner.
+
 Open **Actions** → **Release** → **Run workflow**, choose `main`, and enter the same `vX.Y.Z` version. The workflow builds the three archives, signs the manifest, creates a draft release, re-downloads and verifies its published assets, then publishes it. If future team protection is enabled, the independent reviewer approves the pending `release` deployment first.
 
-The packaging jobs run the functional suite on every target. Coverage is a CI engineering gate rather than a release-publishing gate; the release proof is immutable publication followed by the clean Linux installation verification.
+The packaging jobs run the functional suite on each runner: one Linux job builds `linux-x64`, and one macOS arm64 job builds both `darwin-arm64` and the cross-compiled `darwin-x64`. GitHub's hosted macOS runners are the scarce pool, and a job that is never acquired ("the job was not acquired by Runner of type hosted") was most of the week's failed runs, so macOS is asked for once, not twice. If one still goes unacquired, `gh run rerun <id> --failed` retries only that job.
+
+Coverage is a CI engineering gate rather than a release-publishing gate; the release proof is immutable publication followed by the clean Linux installation verification.
 
 After the release workflow has completed its clean Linux installation proof, public users install that exact release from an empty directory:
 
