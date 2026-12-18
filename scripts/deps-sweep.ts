@@ -36,7 +36,7 @@
  */
 import { spawn, spawnSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 
 export interface CommandResult {
   readonly code: number
@@ -105,7 +105,6 @@ export const DEFAULT_EXCLUDES: readonly string[] = [
   'tn-principal-legacy',
   'tn-agent-backpack',
   'apps-uk.me.kris.mystory',
-  'apps-uk.co.techmedix',
   'apps-uk.co.techmedix.fhm',
   'apps-uk.co.techmedix.preview-fhm',
   'packages-dataroom'
@@ -221,7 +220,16 @@ function readRegistry(context: Context): RegistryEntry[] {
   }
   if (document.schema !== 'ki/registry/v1' || !Array.isArray(document.repositories))
     throw new SweepError(`ki registry list gave no registry document: ${(result.stderr || result.stdout).trim()}`)
-  return document.repositories
+  // The JSON report projects GitHub identities, so it leaves local-only repositories out; the text list names every
+  // registered checkout, and each one the report missed is swept under its folder name.
+  const known = new Set(document.repositories.map((entry) => entry.key))
+  const listed = context.run(['ki', 'registry', 'list'])
+  const localOnly = (listed.code === 0 ? listed.stdout.split('\n') : [])
+    .map((line) => line.trim())
+    .filter((line) => line.startsWith('/'))
+    .map((line) => basename(line))
+    .filter((key) => !known.has(key))
+  return [...document.repositories, ...localOnly.map((key) => ({ key, state: 'available' }))]
 }
 
 function repositoryPath(context: Context, key: string): string | undefined {

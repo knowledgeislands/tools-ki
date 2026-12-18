@@ -101,6 +101,8 @@ interface Fakes {
   readonly calls: string[]
   /** Writes the lockfile once, the next time a `sleep` runs there: an orphaned child finishing late. */
   lateWrite?: string
+  /** Repositories the JSON registry report leaves out, as it does for a checkout with no GitHub identity. */
+  localOnly?: string[]
 }
 
 function context(_root: string, repos: Record<string, Repo>, fakes: Fakes): Context {
@@ -108,11 +110,19 @@ function context(_root: string, repos: Record<string, Repo>, fakes: Fakes): Cont
   const run: Run = (command, options) => {
     const text = command.join(' ')
     const key = byPath.get(options?.cwd ?? '')
+    if (command[0] === 'ki' && command[1] === 'registry' && !command.includes('--format'))
+      return ok(
+        `${Object.values(repos)
+          .map((repo) => repo.work)
+          .join('\n')}\n`
+      )
     if (command[0] === 'ki' && command[1] === 'registry')
       return ok(
         JSON.stringify({
           schema: 'ki/registry/v1',
-          repositories: Object.keys(repos).map((name) => ({ key: name, state: 'available' }))
+          repositories: Object.keys(repos)
+            .filter((name) => !fakes.localOnly?.includes(name))
+            .map((name) => ({ key: name, state: 'available' }))
         })
       )
     if (command[0] === 'ki' && command[1] === 'repo' && command[2] === 'path') {
@@ -222,6 +232,16 @@ describe('sweep', () => {
     expect(git(repos.alpha.work, 'log', '-1', '--format=%s')).toBe('chore(deps): update dependencies')
     expect(git(repos.alpha.bare, 'log', '-1', '--format=%s', 'main')).toBe('chore(deps): update dependencies')
     expect(git(repos.alpha.work, 'show', '--name-only', '--format=', 'HEAD')).toBe('bun.lock')
+  })
+
+  test('sweeps a local-only repository the JSON registry report leaves out', () => {
+    const root = tempDir('deps-sweep-')
+    const repos = { alpha: makeRepo(root, 'alpha', { test: 't', build: 'b' }) }
+    const f = fakes({ alpha: [AUDIT_DEPS1, AUDIT_LEVEL] })
+    f.localOnly = ['alpha']
+    const outcomes = sweep(context(root, repos, f), options)
+    expect(outcomes).toHaveLength(1)
+    expect(outcomes[0]).toMatchObject({ key: 'alpha', status: 'updated' })
   })
 
   test('reports a level repository without running the update', () => {
