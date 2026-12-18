@@ -6,11 +6,13 @@ import {
   type CommandResult,
   type Context,
   checksFor,
+  dueRepositories,
   exitCode,
   failedRules,
   hasUpdateScript,
   parseArgs,
   type Run,
+  type RunAsync,
   renderTable,
   runProcess,
   sweep
@@ -150,7 +152,7 @@ function fakes(audits: Record<string, string[]> = {}): Fakes {
   return { audits, failing: new Set(), failingWithUpdate: new Set(), calls: [] }
 }
 
-const options = { dryRun: false, json: false, only: [], exclude: [], aheadDays: 3 }
+const options = { dryRun: false, json: false, only: [], exclude: [], aheadDays: 3, due: false }
 
 describe('parseArgs', () => {
   test('reads flags and repeatable names', () => {
@@ -159,8 +161,10 @@ describe('parseArgs', () => {
       json: true,
       only: ['a', 'b'],
       exclude: ['c'],
-      aheadDays: 3
+      aheadDays: 3,
+      due: false
     })
+    expect(parseArgs(['--due']).due).toBe(true)
   })
 
   test('rejects unknown flags and a missing value', () => {
@@ -341,5 +345,23 @@ describe('sweep', () => {
     const second = fakes({ alpha: [AUDIT_LEVEL] })
     expect(sweep(context(root, repos, second), options)[0]?.status).toBe('level')
     expect(second.calls.some((call) => call.includes('ki:deps:update'))).toBe(false)
+  })
+})
+
+describe('dueRepositories', () => {
+  test('lists only the actionable repositories whose DEPS-1 fails, and changes nothing', async () => {
+    const root = tempDir('deps-sweep-')
+    const repos = { alpha: makeRepo(root, 'alpha'), beta: makeRepo(root, 'beta'), gamma: makeRepo(root, 'gamma') }
+    writeFileSync(join(repos.gamma.work, 'dirty.txt'), 'untracked change\n')
+    git(repos.gamma.work, 'add', 'dirty.txt')
+    const f = fakes()
+    const byPath = new Map(Object.entries(repos).map(([key, repo]) => [repo.work, key]))
+    const asyncRun: RunAsync = async (_command, runOptions) => {
+      const key = byPath.get(runOptions?.cwd ?? '') as string
+      f.calls.push(`audit ${key}`)
+      return ok(key === 'alpha' || key === 'gamma' ? AUDIT_DEPS1 : AUDIT_LEVEL)
+    }
+    expect(await dueRepositories(context(root, repos, f), asyncRun, { ...options, due: true }, 2)).toEqual(['alpha'])
+    expect(f.calls.sort()).toEqual(['audit alpha', 'audit beta'])
   })
 })

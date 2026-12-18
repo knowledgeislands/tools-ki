@@ -4,6 +4,11 @@
  * past the 14-day adoption window) in several repositories at once:
  *
  *   scripts/deps-sweep.ts [--dry-run] [--json] [--ahead-days <n>] [--only <name>]... [--exclude <name>]...
+ *   scripts/deps-sweep.ts --due [--only <name>]... [--exclude <name>]...
+ *
+ * `--due` is the fast check an hourly Orca precheck runs: it audits the checkouts the sweep could act on, several at a
+ * time, changes nothing, prints each repository whose DEPS-1 fails, and exits 0 when there is one, 1 when none. A daily
+ * sweep alone leaves a dependency red for up to a day after its 14-day window closes; the hourly run takes it at once.
  *
  * For each checkout in the local KI registry that has a `package.json`, one at a time (the machine stays light, and
  * bun's own cache serves the installs):
@@ -29,7 +34,7 @@
  * nothing. A second run finds the repositories level and does nothing. The exit code is 0 unless a repository failed, so
  * it runs unattended on a schedule.
  */
-import { spawnSync } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
@@ -54,6 +59,8 @@ export interface Options {
   readonly exclude: readonly string[]
   /** A dependency this many days short of the adoption window counts as due. */
   readonly aheadDays: number
+  /** Only list the repositories whose DEPS-1 fails (a quick, parallel check); exit 0 when there are any. */
+  readonly due: boolean
 }
 
 export interface Context {
@@ -91,7 +98,7 @@ interface RegistryEntry {
 }
 
 export const USAGE =
-  'usage: scripts/deps-sweep.ts [--dry-run] [--json] [--ahead-days <n>] [--only <name>]... [--exclude <name>]...'
+  'usage: scripts/deps-sweep.ts [--dry-run | --due] [--json] [--ahead-days <n>] [--only <name>]... [--exclude <name>]...'
 export const DEFAULT_AHEAD_DAYS = 3
 export const DEFAULT_EXCLUDES: readonly string[] = [
   'tn-principal',
@@ -138,6 +145,7 @@ export const runProcess: Run = (command, options = {}) => {
 export function parseArgs(argv: readonly string[]): Options {
   let dryRun = false
   let json = false
+  let due = false
   const only: string[] = []
   const exclude: string[] = []
   let aheadDays = DEFAULT_AHEAD_DAYS
@@ -145,6 +153,7 @@ export function parseArgs(argv: readonly string[]): Options {
     const argument = argv[index] as string
     if (argument === '--dry-run') dryRun = true
     else if (argument === '--json') json = true
+    else if (argument === '--due') due = true
     else if (argument === '--ahead-days') {
       const value = argv[++index] ?? ''
       if (!/^\d+$/.test(value)) throw new SweepError(`--ahead-days needs a whole number of days\n${USAGE}`)
@@ -155,7 +164,7 @@ export function parseArgs(argv: readonly string[]): Options {
       ;(argument === '--only' ? only : exclude).push(value)
     } else throw new SweepError(`unknown argument ${argument}\n${USAGE}`)
   }
-  return { dryRun, json, only, exclude, aheadDays }
+  return { dryRun, json, only, exclude, aheadDays, due }
 }
 
 /** The rule ids of the FAIL findings in `ki repo audit` output, such as `DEPS-1`. */
@@ -432,6 +441,60 @@ export function sweep(context: Context, options: Options): Outcome[] {
   return outcomes
 }
 
+export type RunAsync = (command: readonly string[], options?: CommandOptions) => Promise<CommandResult>
+
+export const runProcessAsync: RunAsync = (command, options = {}) =>
+  new Promise((resolve) => {
+    const [program, ...rest] = command
+    if (!program) throw new SweepError('empty command')
+    const child = spawn(program, rest, { cwd: options.cwd, timeout: options.timeoutMs })
+    let stdout = ''
+    let stderr = ''
+    child.stdout.on('data', (chunk) => {
+      stdout += chunk
+    })
+    child.stderr.on('data', (chunk) => {
+      stderr += chunk
+    })
+    child.on('error', (error) => resolve({ code: 127, stdout, stderr: error.message }))
+    child.on('close', (code, signal) => resolve({ code: signal ? 124 : (code ?? 1), stdout, stderr }))
+  })
+
+/**
+ * The repositories the sweep could act on whose DEPS-1 fails now, audited `concurrency` at a time. A checkout the sweep
+ * would skip (dirty, off `main`, diverged) is left out, so one that stays red cannot wake the hourly run for ever.
+ */
+export async function dueRepositories(
+  context: Context,
+  runAsync: RunAsync,
+  options: Options,
+  concurrency = 8
+): Promise<string[]> {
+  const candidates: { key: string; path: string }[] = []
+  for (const entry of readRegistry(context).filter((candidate) => candidate.state === 'available')) {
+    const key = entry.key
+    if (options.only.length > 0 && !options.only.includes(key)) continue
+    const path = repositoryPath(context, key)
+    if (!path || !context.readPackage(path) || policyExclusion(key, path, options)) continue
+    if (checkoutProblem(context, path, true)) continue
+    candidates.push({ key, path })
+  }
+  const due: string[] = []
+  let next = 0
+  const worker = async () => {
+    while (next < candidates.length) {
+      const candidate = candidates[next++] as { key: string; path: string }
+      const result = await runAsync(
+        ['ki', 'repo', 'audit', '--skill', 'ki-engineering', '--reporter-levels', 'FAIL', '--progress', 'never'],
+        { cwd: candidate.path, timeoutMs: context.budgetMs }
+      )
+      if (failedRules(`${result.stdout}\n${result.stderr}`).includes('DEPS-1')) due.push(candidate.key)
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(concurrency, candidates.length) }, worker))
+  return due.sort()
+}
+
 export function renderTable(outcomes: readonly Outcome[], dryRun: boolean): string {
   const label = (status: Status) => (dryRun && status === 'updated' ? 'would update' : status)
   const rows = outcomes.map((outcome) => [
@@ -475,6 +538,11 @@ if (import.meta.main) {
     readPackage: (path) =>
       existsSync(join(path, 'package.json')) ? readFileSync(join(path, 'package.json'), 'utf8') : undefined,
     budgetMs: 10 * 60 * 1000
+  }
+  if (options.due) {
+    const due = await dueRepositories(context, runProcessAsync, options)
+    process.stdout.write(due.length > 0 ? `${due.join('\n')}\n` : 'none due\n')
+    process.exit(due.length > 0 ? 0 : 1)
   }
   const outcomes = sweep(context, options)
   process.stdout.write(
