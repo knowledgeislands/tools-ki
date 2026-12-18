@@ -29,13 +29,11 @@ import { lstat, mkdir, readFile, realpath, rm, writeFile } from 'node:fs/promise
 import { dirname, join } from 'node:path'
 import { onTestFinished } from 'vitest'
 import { run as runCli } from '../../cli.ts'
-import { tempDir } from '../temp-dir.ts'
-export type CliEntrypoint = typeof runCli
-
 import { createContext } from '../../context.ts'
 import type { Fetcher } from '../../core/backpack/acquire.ts'
 import type { KiInstallationMode } from '../../core/paths.ts'
 import { type Runner, runCommand } from '../../core/runtime/runner.ts'
+import { tempDir } from '../temp-dir.ts'
 
 export type { Runner } from '../../core/runtime/runner.ts'
 // The production process runner, for a test that wraps real commands to inject one failure.
