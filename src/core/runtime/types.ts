@@ -37,6 +37,8 @@ export interface Finding {
   readonly message: string
   /** The optional specific file, path, or other evidence subject supplied by the item. */
   readonly subject?: string
+  /** Set on an INFO finding that names held scope: held, not evaluated, never a clean or checked result. */
+  readonly held?: true
 }
 
 export interface ItemAuditState {
@@ -63,8 +65,10 @@ export interface PreparedRubricItem {
 export interface AuditCriteria {
   /** Mechanical items the host planned to run. */
   readonly mechanical: number
-  /** Planned mechanical items with at least one outcome other than NOT_APPLICABLE. */
+  /** Planned mechanical items with at least one outcome that is neither NOT_APPLICABLE nor held. */
   readonly evaluated: number
+  /** Planned mechanical items that reported held scope, wholly or beside what they did read. */
+  readonly held: number
   /** Items with a judgment aspect, which the host never assesses. */
   readonly judgment: number
 }

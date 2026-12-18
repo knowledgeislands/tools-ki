@@ -19,6 +19,8 @@ export interface AuditRepositorySummary {
   readonly failingSkills: number
   readonly failingFindings: number
   readonly warningFindings: number
+  /** INFO findings naming held scope: held, not evaluated, and never part of the verdict. */
+  readonly heldFindings: number
   readonly criteria: AuditCriteria
   /** The scoped verdict's own counts when the verdict was narrowed; the counts above stay whole-tree. */
   readonly scope?: {
@@ -30,24 +32,37 @@ export interface AuditRepositorySummary {
 
 const OUTSIDE_SCOPE = ' (outside scope)'
 
-const NO_CRITERIA: AuditCriteria = { mechanical: 0, evaluated: 0, judgment: 0 }
+const NO_CRITERIA: AuditCriteria = { mechanical: 0, evaluated: 0, held: 0, judgment: 0 }
 
 const addCriteria = (total: AuditCriteria, criteria: AuditCriteria): AuditCriteria => ({
   mechanical: total.mechanical + criteria.mechanical,
   evaluated: total.evaluated + criteria.evaluated,
+  held: total.held + criteria.held,
   judgment: total.judgment + criteria.judgment
 })
 
-/** Discloses coverage so a pass with nothing to check never reads as a fully checked pass. */
+/**
+ * Discloses coverage so a pass with nothing to check, or with held scope it never read, never
+ * reads as a fully checked pass. `HELD` appears only when some criterion reported held scope.
+ */
 const criteriaLabel = (criteria: AuditCriteria): string =>
-  `CRITERIA: EVALUATED=${criteria.evaluated}/${criteria.mechanical} JUDGMENT=${criteria.judgment}`
+  `CRITERIA: EVALUATED=${criteria.evaluated}/${criteria.mechanical}${criteria.held ? ` HELD=${criteria.held}` : ''} JUDGMENT=${criteria.judgment}`
 
-const auditSkillSummary = (
-  findings: readonly Finding[]
-): { readonly level: 'pass' | 'warn' | 'fail'; readonly fails: number; readonly warnings: number } => {
+/** A ` HELD=n` count to follow FAIL and WARN finding counts, present only when something is held. */
+const heldCount = (held: number): string => (held ? ` HELD=${held}` : '')
+
+interface AuditSkillSummary {
+  readonly level: 'pass' | 'warn' | 'fail'
+  readonly fails: number
+  readonly warnings: number
+  readonly held: number
+}
+
+const auditSkillSummary = (findings: readonly Finding[]): AuditSkillSummary => {
   const fails = findings.filter((finding) => finding.level === 'fail').length
   const warnings = findings.filter((finding) => finding.level === 'warn').length
-  return { level: fails ? 'fail' : warnings ? 'warn' : 'pass', fails, warnings }
+  const held = findings.filter((finding) => finding.held).length
+  return { level: fails ? 'fail' : warnings ? 'warn' : 'pass', fails, warnings, held }
 }
 
 /**
@@ -60,8 +75,11 @@ const verdictLevel = (summary: Omit<AuditRepositorySummary, 'repository'>): 'pas
   return failing ? 'fail' : warning ? 'warn' : 'pass'
 }
 
-const auditSummaryIcon = (summary: Omit<AuditRepositorySummary, 'repository'>): string =>
-  REPORT_ICON[verdictLevel(summary)]
+/** A passing verdict over held scope takes the information mark, never the clean-pass tick. */
+const auditSummaryIcon = (summary: Omit<AuditRepositorySummary, 'repository'>): string => {
+  const level = verdictLevel(summary)
+  return REPORT_ICON[level === 'pass' && summary.heldFindings ? 'info' : level]
+}
 
 const skillCount = (count: number): string => `${count} skill${count === 1 ? '' : 's'}`
 
@@ -69,14 +87,14 @@ const scopeLabel = (scope: NonNullable<AuditRepositorySummary['scope']>): string
   `SCOPE: ${scope.paths} path${scope.paths === 1 ? '' : 's'} FAIL=${scope.failingFindings} WARN=${scope.warningFindings}`
 
 const auditCountsLabel = (summary: Omit<AuditRepositorySummary, 'repository'>): string =>
-  `PASS=${summary.passingSkills} WARN=${summary.warningSkills} FAIL=${summary.failingSkills} · FINDINGS: FAIL=${summary.failingFindings} WARN=${summary.warningFindings} · ${criteriaLabel(summary.criteria)}`
+  `PASS=${summary.passingSkills} WARN=${summary.warningSkills} FAIL=${summary.failingSkills} · FINDINGS: FAIL=${summary.failingFindings} WARN=${summary.warningFindings}${heldCount(summary.heldFindings)} · ${criteriaLabel(summary.criteria)}`
 
 const auditSummaryLabel = (summary: AuditRepositorySummary): string => {
   const prefix = `summary: KI REPO AUDIT on ${basename(summary.repository)}`
   if (summary.scope)
     return `${prefix} ${REPORT_LABEL[verdictLevel(summary)].toUpperCase()} · ${scopeLabel(summary.scope)} · ${auditCountsLabel(summary)}`
   if (verdictLevel(summary) === 'pass')
-    return `${prefix} PASS · ${skillCount(summary.passingSkills)} · ${criteriaLabel(summary.criteria)}`
+    return `${prefix} PASS · ${skillCount(summary.passingSkills)} · ${summary.heldFindings ? `FINDINGS:${heldCount(summary.heldFindings)} · ` : ''}${criteriaLabel(summary.criteria)}`
   return `${prefix} ${auditCountsLabel(summary)}`
 }
 
@@ -85,9 +103,12 @@ const scopeEntry = (scope: AuditVerdictScope): TreeEntry => ({
   label: `⌖ verdict scoped to ${scope.paths.length} ${scope.source} path${scope.paths.length === 1 ? '' : 's'}`
 })
 
-const auditSkillLabel = (report: AuditSkillReport, summary: ReturnType<typeof auditSkillSummary>): string => {
-  const result = `${REPORT_ICON[summary.level]} ${report.skill.skill.identity} ${REPORT_LABEL[summary.level].toUpperCase()}`
-  return `${result} · FAIL=${summary.fails} WARN=${summary.warnings} · ${criteriaLabel(report.criteria)}`
+/** A skill that passed only around held scope reads HELD, so its row never claims a checked pass. */
+const auditSkillLabel = (report: AuditSkillReport, summary: AuditSkillSummary): string => {
+  const heldPass = summary.level === 'pass' && summary.held > 0
+  const icon = REPORT_ICON[heldPass ? 'info' : summary.level]
+  const verdict = heldPass ? 'HELD' : REPORT_LABEL[summary.level].toUpperCase()
+  return `${icon} ${report.skill.skill.identity} ${verdict} · FAIL=${summary.fails} WARN=${summary.warnings}${heldCount(summary.held)} · ${criteriaLabel(report.criteria)}`
 }
 
 const auditRepositorySummary = (
@@ -110,6 +131,7 @@ const auditRepositorySummary = (
     failingFindings:
       skillSummaries.reduce((total, summary) => total + summary.fails, 0) + Number(Boolean(registrationFailure)),
     warningFindings: skillSummaries.reduce((total, summary) => total + summary.warnings, 0),
+    heldFindings: skillSummaries.reduce((total, summary) => total + summary.held, 0),
     criteria: reports.reduce((total, report) => addCriteria(total, report.criteria), NO_CRITERIA),
     ...(scope && scoped
       ? {
@@ -154,11 +176,12 @@ export const renderAuditResults = (
   const summary = auditRepositorySummary(repository, reports, registrationFailure, scope)
   const resultReports = reports
     .map((report) => ({ report, summary: auditSkillSummary(report.findings) }))
-    .filter(({ summary }) => summary.level !== 'pass')
+    // Held scope always shows, whatever the reporter levels, so a pass never hides what it did not read.
+    .filter(({ summary }) => summary.level !== 'pass' || summary.held > 0)
   if (resultReports.length > 0 || registrationFailure) {
     const results = reporter.section('results', resultReports.length + Number(Boolean(registrationFailure)))
     for (const { report, summary: reportSummary } of resultReports) {
-      const visible = report.findings.filter((entry) => reporterLevels.includes(entry.level))
+      const visible = report.findings.filter((entry) => entry.held || reporterLevels.includes(entry.level))
       results.entry({
         label: auditSkillLabel(report, reportSummary),
         children: visible.map((finding) =>
@@ -196,6 +219,7 @@ const auditTotals = (summaries: readonly AuditRepositorySummary[]) =>
       failingSkills: total.failingSkills + summary.failingSkills,
       failingFindings: total.failingFindings + summary.failingFindings,
       warningFindings: total.warningFindings + summary.warningFindings,
+      heldFindings: total.heldFindings + summary.heldFindings,
       criteria: addCriteria(total.criteria, summary.criteria)
     }),
     {
@@ -204,6 +228,7 @@ const auditTotals = (summaries: readonly AuditRepositorySummary[]) =>
       failingSkills: 0,
       failingFindings: 0,
       warningFindings: 0,
+      heldFindings: 0,
       criteria: NO_CRITERIA
     }
   )
@@ -252,6 +277,7 @@ export const renderAuditUnauditable = (
     failingSkills: 1,
     failingFindings: 1,
     warningFindings: 0,
+    heldFindings: 0,
     criteria: NO_CRITERIA
   }
   if (concise) {

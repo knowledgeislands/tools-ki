@@ -2,6 +2,7 @@ import { KiError } from '../errors.ts'
 import type { NativeWrite } from '../filesystem/index.ts'
 import { type AuditOutcome, type ConformCommand, RUBRIC_PHASES } from '../rubric/index.ts'
 import { auditSkill, findingForOutcome } from './audit.ts'
+import { isHeldOutcome } from './held.ts'
 import type {
   Finding,
   FixedItem,
@@ -52,9 +53,13 @@ export const validateConformProposal = (
   return { writes: validatedWrites, commands: validatedCommands }
 }
 
-/** An outcome a conform acts on: a violation, or an INFO the item opts into conforming. */
+/**
+ * An outcome a conform acts on: a violation, or an INFO the item opts into conforming. A held INFO
+ * names scope that must never be opened, so it never sets a conform going.
+ */
 const isConformable = (item: PreparedRubricItem['item'], outcome: AuditOutcome): boolean =>
-  outcome.status === 'VIOLATION' || (outcome.status === 'INFO' && item.mechanical.conformOn?.includes('INFO') === true)
+  outcome.status === 'VIOLATION' ||
+  (outcome.status === 'INFO' && item.mechanical.conformOn?.includes('INFO') === true && !isHeldOutcome(outcome))
 
 const attemptConform = async (
   state: ItemAuditState,

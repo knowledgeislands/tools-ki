@@ -12,6 +12,7 @@ import type {
   SkillRubricDefinition
 } from '../rubric/index.ts'
 import { prepareRubricPublication } from '../rubric/publication.ts'
+import { isHeldOutcome } from './held.ts'
 import type {
   AuditCriteria,
   EvidenceProgress,
@@ -138,9 +139,14 @@ export const findingForOutcome = (prepared: PreparedRubricItem, outcome: AuditOu
           : violationLevel === 'FAIL'
             ? 'fail'
             : 'warn'
-  return outcome.subject === undefined
-    ? { level, code: item.code, title: item.title, message: outcome.message }
-    : { level, code: item.code, title: item.title, message: outcome.message, subject: outcome.subject }
+  return {
+    level,
+    code: item.code,
+    title: item.title,
+    message: outcome.message,
+    ...(outcome.subject === undefined ? {} : { subject: outcome.subject }),
+    ...(isHeldOutcome(outcome) ? { held: true as const } : {})
+  }
 }
 
 const applicableSubjects = (
@@ -253,10 +259,17 @@ export const gatherSkillAuditEvidence = async (
   progress?: EvidenceProgress
 ): Promise<GatheredSkillAudit> => gatherSkillAudit(scope, prepared, 'audit', progress)
 
-/** Counts the criteria one audit evaluated against those its skill declares. */
+/**
+ * Counts the criteria one audit evaluated against those its skill declares. A held outcome names
+ * scope that was never read, so a criterion whose only outcomes are held or not-applicable was not
+ * evaluated; one that reported held scope beside what it did read is counted both evaluated and held.
+ */
 const auditCriteria = (prepared: PreparedSkill, items: readonly ItemAuditState[]): AuditCriteria => ({
   mechanical: items.length,
-  evaluated: items.filter((state) => state.outcomes.some((outcome) => outcome.status !== 'NOT_APPLICABLE')).length,
+  evaluated: items.filter((state) =>
+    state.outcomes.some((outcome) => outcome.status !== 'NOT_APPLICABLE' && !isHeldOutcome(outcome))
+  ).length,
+  held: items.filter((state) => state.outcomes.some(isHeldOutcome)).length,
   judgment: prepared.definition.families.reduce(
     (total, family) => total + family.items.filter((item) => item.judgment).length,
     0

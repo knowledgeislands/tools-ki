@@ -104,7 +104,7 @@ _Evidence:_ The named CLI contract test is part of the passing `bun run test:cov
 
 ### REPO-AUDIT-010 — Criteria coverage disclosure
 
-`ki repo audit` MUST disclose, beside every skill, repository, multi-repository and total verdict, how many of the selected mechanical criteria it evaluated and how many judgment criteria remain unassessed. A mechanical criterion is evaluated when it reports at least one outcome other than not-applicable. The disclosure MUST NOT change any verdict or exit status.
+`ki repo audit` MUST disclose, beside every skill, repository, multi-repository and total verdict, how many of the selected mechanical criteria it evaluated and how many judgment criteria remain unassessed. A mechanical criterion is evaluated when it reports at least one outcome that is neither not-applicable nor held (see [REPO-AUDIT-012](#repo-audit-012--held-scope-disclosure)). The disclosure MUST NOT change any verdict or exit status.
 
 _Conformance:_ conforming
 
@@ -119,6 +119,16 @@ With `--staged`, `--paths`, or both, `ki repo audit` MUST still evaluate every s
 _Conformance:_ conforming
 
 _Verify:_ `src/tests/cli/repo/verdict-scope.test.ts` — `scopes the verdict to staged paths and marks findings outside it`, `keeps a finding on a containing directory in scope when a staged deletion sits under it`, `scopes the verdict to explicit paths, including everything under a named directory`, `attributes a finding by its subject within the repository only`, `keeps a local registration failure blocking under a scoped verdict` and `leaves the unscoped audit unchanged`.
+
+_Evidence:_ The named CLI contract test is part of the passing `bun run test:coverage` gate, which enforces 100% coverage across statements, branches, functions, and lines.
+
+### REPO-AUDIT-012 — Held scope disclosure
+
+A path a repository declares held (`ki-repo` standard 4.1.5) is never opened, and a check reports it as an INFO outcome whose message says `held, not evaluated`. `ki repo audit` and `ki repo conform` MUST render every held outcome as `held` in the results tree whatever the reporter levels, label a skill that passes around held scope `HELD` rather than `PASS`, and add a `HELD=n` count of held findings to every skill, repository, concise, multi-repository and total summary that has any. The criteria disclosure MUST NOT count a criterion whose only outcomes are held or not-applicable as evaluated, and MUST add `HELD=k` for the criteria that reported held scope, wholly or beside what they read. A held outcome MUST NOT set a conform going. Held scope MUST NOT change any verdict or exit status, and with nothing held the output MUST be unchanged.
+
+_Conformance:_ conforming
+
+_Verify:_ `src/tests/cli/repo/held-results.test.ts` — `shows held scope plainly in audit results and summaries, not counted evaluated`, `carries the held count into concise audit summaries` and `shows held scope in conform results and its summary, leaving the control a clean pass`.
 
 _Evidence:_ The named CLI contract test is part of the passing `bun run test:coverage` gate, which enforces 100% coverage across statements, branches, functions, and lines.
 

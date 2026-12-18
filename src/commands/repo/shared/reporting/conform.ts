@@ -4,6 +4,7 @@ import type { TreeReporter } from '../../../presentation/index.ts'
 import type { ReporterLevel } from '../progress/index.ts'
 import {
   findingEntry,
+  isHeldFinding,
   REPORT_ICON,
   REPORT_LABEL,
   type RenderedFinding,
@@ -17,6 +18,8 @@ interface ConformSkillSummary {
   readonly fails: number
   readonly warnings: number
   readonly fixed: number
+  /** INFO findings naming held scope: held, not evaluated, and never part of the verdict. */
+  readonly held: number
 }
 
 const conformSkillSummary = (findings: readonly RenderedFinding[]): ConformSkillSummary => {
@@ -24,8 +27,12 @@ const conformSkillSummary = (findings: readonly RenderedFinding[]): ConformSkill
   const fails = count('fail')
   const warnings = count('warn')
   const fixed = count('fixed')
-  return { level: fails ? 'fail' : warnings ? 'warn' : fixed ? 'fixed' : 'pass', fails, warnings, fixed }
+  const held = findings.filter(isHeldFinding).length
+  return { level: fails ? 'fail' : warnings ? 'warn' : fixed ? 'fixed' : 'pass', fails, warnings, fixed, held }
 }
+
+/** A ` HELD=n` count to follow the other finding counts, present only when something is held. */
+const heldCount = (held: number): string => (held ? ` HELD=${held}` : '')
 
 const conformSummaryCounts = (skillSummaries: readonly ConformSkillSummary[]): string => {
   const countSkills = (level: ReporterLevel): number => skillSummaries.filter((item) => item.level === level).length
@@ -38,13 +45,18 @@ const conformSummaryCounts = (skillSummaries: readonly ConformSkillSummary[]): s
   const warning = countSkills('warn')
   const failing = countSkills('fail')
   const fixed = countSkills('fixed')
-  if (!warning && !failing && !fixed) return `PASS · ${passing} skill${passing === 1 ? '' : 's'}`
-  return `PASS=${passing} WARN=${warning} FAIL=${failing} FIXED=${fixed} · FINDINGS: FAIL=${countFindings('fail')} WARN=${countFindings('warn')} FIXED=${countFindings('fixed')}`
+  const held = heldCount(skillSummaries.reduce((total, item) => total + item.held, 0))
+  if (!warning && !failing && !fixed)
+    return `PASS · ${passing} skill${passing === 1 ? '' : 's'}${held ? ` · FINDINGS:${held}` : ''}`
+  return `PASS=${passing} WARN=${warning} FAIL=${failing} FIXED=${fixed} · FINDINGS: FAIL=${countFindings('fail')} WARN=${countFindings('warn')} FIXED=${countFindings('fixed')}${held}`
 }
 
+/** A skill that passed only around held scope reads HELD, so its row never claims a checked pass. */
 const conformSkillLabel = (identity: string, summary: ConformSkillSummary): string => {
-  const result = `${REPORT_ICON[summary.level]} ${identity} ${REPORT_LABEL[summary.level].toUpperCase()}`
-  return `${result} · FAIL=${summary.fails} WARN=${summary.warnings} FIXED=${summary.fixed}`
+  const heldPass = summary.level === 'pass' && summary.held > 0
+  const icon = REPORT_ICON[heldPass ? 'info' : summary.level]
+  const verdict = heldPass ? 'HELD' : REPORT_LABEL[summary.level].toUpperCase()
+  return `${icon} ${identity} ${verdict} · FAIL=${summary.fails} WARN=${summary.warnings} FIXED=${summary.fixed}${heldCount(summary.held)}`
 }
 
 /** Whether any skill's conform outcome fails. */
@@ -80,11 +92,12 @@ export const renderConformReports = (
   const skillSummaries = reportFindings.map(({ findings }) => conformSkillSummary(findings))
   const resultReports = reportFindings
     .map(({ report, findings }) => ({ report, findings, summary: conformSkillSummary(findings) }))
-    .filter(({ summary }) => summary.level !== 'pass')
+    // Held scope always shows, whatever the reporter levels, so a pass never hides what it did not read.
+    .filter(({ summary }) => summary.level !== 'pass' || summary.held > 0)
   if (resultReports.length > 0) {
     const results = reporter.section('results', resultReports.length)
     for (const { report, findings, summary: reportSummary } of resultReports) {
-      const visible = findings.filter((finding) => reporterLevels.includes(finding.level))
+      const visible = findings.filter((finding) => isHeldFinding(finding) || reporterLevels.includes(finding.level))
       results.entry({
         label: conformSkillLabel(report.skill.skill.identity, reportSummary),
         children: visible.map((finding) => findingEntry(finding))

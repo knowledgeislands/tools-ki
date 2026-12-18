@@ -62,10 +62,14 @@ export const withFixed = (report: SkillReport): readonly RenderedFinding[] => [
   ...(report.fixed ?? []).map((finding) => ({ ...finding, level: 'fixed' as const }))
 ]
 
+/** Whether a rendered finding names held scope: held, not evaluated. */
+export const isHeldFinding = (finding: RenderedFinding): boolean => 'held' in finding && finding.held === true
+
 const formatFinding = (finding: RenderedFinding, mark: string): string => {
   const safeMessage = stripVTControlCharacters(finding.message)
   const subject = finding.subject ? ` ${finding.subject}` : ''
-  const prefix = `${REPORT_ICON[finding.level]} ${REPORT_LABEL[finding.level]}`
+  // A held INFO reads `held`, so scope that was never opened is never mistaken for general information.
+  const prefix = `${REPORT_ICON[finding.level]} ${isHeldFinding(finding) ? 'held' : REPORT_LABEL[finding.level]}`
   return `${prefix} [${finding.title} (${finding.code})]${subject}${mark} — ${safeMessage.replace(/\r?\n/g, '\n    ')}`
 }
 

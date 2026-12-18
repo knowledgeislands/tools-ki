@@ -115,7 +115,9 @@ ki repo audit --estate --concise --progress never
 
 Without `--skill`, the audit runs every skill the repository declares under `[skills]` in its `.ki.toml`. With `--skill`, it runs exactly one declared, resolved skill — the fastest loop while you are repairing a single concern. Naming a skill the repository does not declare, or whose provider does not resolve, is an error rather than a silent skip.
 
-An audit exits non-zero when any selected repository reports a failure. On a terminal it renders a compact receipt stream with one moving activity row; that bar means work is happening and deliberately does not estimate completion from item count or declared cost. An all-pass run ends at the summary, and detailed per-skill rows appear only for WARN, FAIL, or FIXED outcomes.
+An audit exits non-zero when any selected repository reports a failure. On a terminal it renders a compact receipt stream with one moving activity row; that bar means work is happening and deliberately does not estimate completion from item count or declared cost. An all-pass run ends at the summary, and detailed per-skill rows appear only for WARN, FAIL, or FIXED outcomes, or for held scope.
+
+Every summary closes with a criteria disclosure such as `CRITERIA: EVALUATED=5/9 JUDGMENT=3`: five of nine mechanical criteria reported something other than not-applicable, and three judgment criteria are left for a reviewer. A path the repository declares held in `held_paths` under `[skills.ki-repo]` is never read, so a check reports it as `held, not evaluated`. The audit shows each such outcome as `held` in the results tree at any reporter level, labels a skill that passed only around it `HELD`, and adds `HELD=n` to the finding counts and `HELD=k` to the criteria, as in `PASS · 1 skill · FINDINGS: HELD=2 · CRITERIA: EVALUATED=4/9 HELD=5 JUDGMENT=3`. A criterion that reported only held scope is not counted evaluated. Held scope never fails an audit, but a pass beside it covers only what was read.
 
 Three output controls are worth knowing:
 
