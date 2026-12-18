@@ -290,6 +290,21 @@ function revert(context: Context, path: string, files: readonly string[]): void 
   context.run(['bun', 'install', '--frozen-lockfile'], { cwd: path, timeoutMs: 300_000 })
 }
 
+/**
+ * Leaves a checkout clean after a failed or timed-out update. A timeout kills only the script `bun run` started, so
+ * what it spawned can write `package.json` and the lockfile after the first revert; wait, then revert again until
+ * nothing changes. Only called once the sweep knows the checkout was clean when it started.
+ */
+function settle(context: Context, path: string): void {
+  context.run(['sleep', '3'], { cwd: path })
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const stray = changedFiles(context, path)
+    if (stray.length === 0) return
+    revert(context, path, stray)
+    context.run(['sleep', '2'], { cwd: path })
+  }
+}
+
 function lastLines(result: CommandResult): string {
   return (result.stderr || result.stdout).trim().split('\n').slice(-2).join(' / ')
 }
@@ -326,6 +341,7 @@ function sweepOne(context: Context, key: string, path: string, options: Options)
   const files = changedFiles(context, path)
   if (update.code !== 0) {
     revert(context, path, files)
+    settle(context, path)
     const why = update.code === 124 ? 'timed out' : lastLines(update)
     return failed(`ki:deps:update failed: ${why}`, others)
   }
@@ -368,6 +384,7 @@ function sweepOne(context: Context, key: string, path: string, options: Options)
     const again = context.run(['bun', 'run', 'ki:deps:update'], { cwd: path, timeoutMs: left() })
     if (again.code !== 0 || changedFiles(context, path).length === 0) {
       revert(context, path, changedFiles(context, path))
+      settle(context, path)
       return failed('update could not be applied again after the baseline run; reverted, nothing left on main', others)
     }
     files.splice(0, files.length, ...changedFiles(context, path))

@@ -99,6 +99,8 @@ interface Fakes {
   /** Commands that fail only while the update is applied (the lockfile is the updated one). */
   failingWithUpdate: Set<string>
   readonly calls: string[]
+  /** Writes the lockfile once, the next time a `sleep` runs there: an orphaned child finishing late. */
+  lateWrite?: string
 }
 
 function context(_root: string, repos: Record<string, Repo>, fakes: Fakes): Context {
@@ -121,6 +123,13 @@ function context(_root: string, repos: Record<string, Repo>, fakes: Fakes): Cont
       fakes.calls.push(`audit ${key}`)
       const output = fakes.audits[key as string]?.shift() ?? AUDIT_LEVEL
       return { code: /fail \[/.test(output) ? 1 : 0, stdout: output, stderr: '' }
+    }
+    if (command[0] === 'sleep') {
+      if (fakes.lateWrite !== undefined && fakes.lateWrite === key) {
+        fakes.lateWrite = undefined
+        writeFileSync(join(options?.cwd as string, 'bun.lock'), 'lock late\n')
+      }
+      return ok()
     }
     if (command[0] === 'bun') {
       fakes.calls.push(`${key} ${text}`)
@@ -265,6 +274,18 @@ describe('sweep', () => {
     expect(readFileSync(join(repos.alpha.work, 'bun.lock'), 'utf8')).toBe('lock 1\n')
     expect(git(repos.alpha.work, 'status', '--porcelain')).toBe('')
     expect(exitCode(outcomes)).toBe(1)
+  })
+
+  test('leaves no dirty checkout when a failed update is still written to after the revert', () => {
+    const root = tempDir('deps-sweep-')
+    const repos = { alpha: makeRepo(root, 'alpha') }
+    const f = fakes({ alpha: [AUDIT_DEPS1] })
+    f.failing.add('alpha bun run ki:deps:update')
+    f.lateWrite = 'alpha'
+    const outcomes = sweep(context(root, repos, f), options)
+    expect(outcomes[0]).toMatchObject({ status: 'failed' })
+    expect(readFileSync(join(repos.alpha.work, 'bun.lock'), 'utf8')).toBe('lock 1\n')
+    expect(git(repos.alpha.work, 'status', '--porcelain')).toBe('')
   })
 
   test('commits the update when the failing check is red on the baseline too, and says so', () => {
