@@ -8,13 +8,12 @@ ki-purpose: capability
 ki-priority: medium
 ki-size: s
 ki-assignee: work/ki.tools
-ki-horizon: now
-ki-status: awaiting-review
+ki-status: done
 ki-blocks: []
 ki-blocked-by: []
 ki-baseline-ref: 3b4c9d64af04f71ecce44d7faee4a48278b55d94
 ki-created-at: 2026-12-06T04:00:00Z
-ki-updated-at: 2026-12-06T04:30:00Z
+ki-updated-at: 2026-12-19T12:00:00Z
 ---
 
 # KI-TOOL-KI-CLI-217: Conform in linked worktrees
@@ -87,6 +86,10 @@ The change reuses the check audit already applies, so conform and audit agree.
 ### Mini recap
 
 Conform treats a linked worktree as its registered primary.
+
+## Done
+
+Accepted 19 December 2026 by Kris, on a question card through Kitteth, after an independent review by Kitteth's reviewer that passed the record against its code and tests.
 
 ## Discussion
 

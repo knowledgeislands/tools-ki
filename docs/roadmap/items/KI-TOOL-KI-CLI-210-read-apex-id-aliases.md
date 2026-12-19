@@ -8,13 +8,12 @@ ki-project: cairn
 ki-priority: high
 ki-size: m
 ki-assignee: work/ki.tools
-ki-horizon: now
-ki-status: awaiting-review
+ki-status: done
 ki-blocks: []
 ki-blocked-by: []
 ki-baseline-ref: 877702cafb09689c4f62cca4ab59d7badbca6055
 ki-created-at: 2026-12-04T19:00:00Z
-ki-updated-at: 2026-12-04T19:40:00Z
+ki-updated-at: 2026-12-19T12:00:00Z
 ---
 
 # KI-TOOL-KI-CLI-210: Read apex id aliases
@@ -99,6 +98,10 @@ The goal holds against Summit to Apex (20), 4.3: every alias form reads as its n
 ### Mini recap
 
 `ki work` reads summit and apex ids alike, ready for the readiness gate's third check. Proposed learning: trying the given form first, then its aliases, lets one reader serve a store on both sides of a rename without a switch-over date.
+
+## Done
+
+Accepted 19 December 2026 by Kris, on a question card through Kitteth, after an independent review by Kitteth's reviewer that passed the record against its code and tests. Accepted for its code only: the readiness gate's third check, that `ki work` resolves each alias form to its new id, and the run on terra stay open, and are carried as a new triage record, KI-TOOL-KI-CLI-230.
 
 ## Discussion
 

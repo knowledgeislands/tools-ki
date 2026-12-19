@@ -8,13 +8,12 @@ ki-purpose: capability
 ki-priority: medium
 ki-size: s
 ki-assignee: work/ki.tools
-ki-horizon: now
-ki-status: awaiting-review
+ki-status: done
 ki-blocks: []
 ki-blocked-by: []
 ki-baseline-ref: cdfa0fced3e22b8c2219ec1830f242bb09cac224
 ki-created-at: 2026-12-06T19:00:00Z
-ki-updated-at: 2026-12-06T19:10:00Z
+ki-updated-at: 2026-12-19T12:00:00Z
 ---
 
 # KI-TOOL-KI-CLI-219: Local-only registry repositories
@@ -61,6 +60,10 @@ The goal holds: a local-only repository registers without a remote and is skippe
 ### Mini recap
 
 Local-only registry entries work and stay machine-local. Proposed learning: none.
+
+## Done
+
+Accepted 19 December 2026 by Kris, on a question card through Kitteth, after an independent review by Kitteth's reviewer that passed the record against its code and tests.
 
 ## Discussion
 

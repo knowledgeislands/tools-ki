@@ -9,13 +9,12 @@ ki-component: repo
 ki-priority: high
 ki-size: s
 ki-assignee: work/ki.tools
-ki-horizon: now
-ki-status: awaiting-review
+ki-status: done
 ki-blocks: []
 ki-blocked-by: []
 ki-baseline-ref: 335cf2027881a0bb104ea5ec9588e3334396c419
 ki-created-at: 2026-12-05T09:30:00Z
-ki-updated-at: 2026-12-05T09:30:00Z
+ki-updated-at: 2026-12-19T12:00:00Z
 ---
 
 # KI-TOOL-KI-CLI-211: Estate audit reports failures
@@ -80,6 +79,10 @@ The goal as stated, an estate audit that reports each unauditable repository and
 ### Mini recap
 
 `ki repo audit --estate` now reports a repository it cannot audit as a `REPO-SEL-1` FAIL and audits the rest. No learning proposed.
+
+## Done
+
+Accepted 19 December 2026 by Kris, on a question card through Kitteth, after an independent review by Kitteth's reviewer that passed the record against its code and tests.
 
 ## Discussion
 
