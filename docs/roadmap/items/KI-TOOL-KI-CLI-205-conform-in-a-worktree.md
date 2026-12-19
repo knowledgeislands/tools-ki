@@ -6,12 +6,14 @@ ki-project: tools-burndown
 ki-priority: medium
 ki-size: m
 ki-assignee: work/ki.tools
-ki-status: triage
+ki-status: cancelled
+ki-resolution: superseded
+ki-resolution-target: KI-TOOL-KI-CLI-217
 ki-blocks: []
 ki-blocked-by: []
 ki-baseline-ref: null
 ki-created-at: 2026-12-03T07:02:00Z
-ki-updated-at: 2026-12-03T07:19:08Z
+ki-updated-at: 2026-12-19T12:00:00Z
 ---
 
 # KI-TOOL-KI-CLI-205: Conform in a worktree
@@ -34,6 +36,10 @@ On 3 December 2026 Wayland found that `ki repo conform` refuses to run in a Git 
   - registering worktrees in the registry, which keeps one primary checkout per repository;
   - checkouts that belong to no registered repository;
   - a release, which waits on Kris and the `ki` tools switch-on.
+
+## Cancelled
+
+Closed on 19 December 2026 by Ferris as superseded by KI-TOOL-KI-CLI-217, which delivered the same need, `ki repo conform` running in a linked worktree of a registered repository, and is in tools-ki's CHANGELOG (conform in a linked worktree); `ki repo audit` already read worktrees through `registeredCheckout`. Outstanding: if another `ki repo` command that writes is found to refuse a linked worktree, it becomes a new record naming that command.
 
 ## Discussion
 
