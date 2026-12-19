@@ -1,7 +1,7 @@
 ---
 ki-id: KI-TOOL-KI-CLI-230
 ki-area: CLI
-title: Run the apex alias readiness gate's third check on sol and terra
+title: Apex gate third check
 ki-project: tools-burndown
 ki-kind: deliver
 ki-purpose: corrective
@@ -16,7 +16,7 @@ ki-created-at: 2026-12-19T12:00:00Z
 ki-updated-at: 2026-12-19T12:00:00Z
 ---
 
-# KI-TOOL-KI-CLI-230: Run the apex alias readiness gate's third check on sol and terra
+# KI-TOOL-KI-CLI-230: Apex gate third check
 
 ## Goal
 

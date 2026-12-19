@@ -1,7 +1,7 @@
 ---
 ki-id: KI-TOOL-KI-CLI-229
 ki-area: CLI
-title: Rerun the tools-ki DEPS-1 audit result
+title: Rerun the DEPS-1 audit
 ki-project: tools-burndown
 ki-kind: deliver
 ki-purpose: corrective
@@ -16,7 +16,7 @@ ki-created-at: 2026-12-19T12:00:00Z
 ki-updated-at: 2026-12-19T12:00:00Z
 ---
 
-# KI-TOOL-KI-CLI-229: Rerun the tools-ki DEPS-1 audit result
+# KI-TOOL-KI-CLI-229: Rerun the DEPS-1 audit
 
 ## Goal
 

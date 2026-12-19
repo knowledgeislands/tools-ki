@@ -1,7 +1,7 @@
 ---
 ki-id: KI-TOOL-KI-CLI-228
 ki-area: CLI
-title: Direct tests for consumers that skip local-only entries
+title: Test local-only skips
 ki-project: tools-burndown
 ki-kind: deliver
 ki-purpose: corrective
@@ -16,7 +16,7 @@ ki-created-at: 2026-12-19T12:00:00Z
 ki-updated-at: 2026-12-19T12:00:00Z
 ---
 
-# KI-TOOL-KI-CLI-228: Direct tests for consumers that skip local-only entries
+# KI-TOOL-KI-CLI-228: Test local-only skips
 
 ## Goal
 
