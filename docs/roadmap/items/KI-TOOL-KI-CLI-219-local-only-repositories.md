@@ -45,11 +45,14 @@ Local-only entries in the machine-local registry, delivered on baseline `cdfa0fc
 
 ### Verification
 
-Checked by hand in a scratch state directory: add, list, JSON list, doctor, refusal with a remote, remove. No test suite was run for this record, because runs are stopped.
+Checked by hand in a scratch state directory: add, list, JSON list, doctor, refusal with a remote, remove. Automated tests have since landed (`76ffffa4` to `4097a012`) and were run at HEAD `282c56f7`:
+
+- `bunx vitest run src/tests/cli/registry/local-only.test.ts src/tests/cli/repo/path.test.ts src/tests/cli/repo/repair.test.ts`: 3 files, 37 tests passed.
+- `bunx vitest run --coverage` (whole suite): 110 files, 1,871 tests passed; 100% statements, branches, functions and lines.
 
 ### Outstanding concerns
 
-Automated tests for the local-only paths are held until test-suite runs resume.
+None. The automated tests the Boundary held back now exist and pass.
 
 ### Post-change review
 

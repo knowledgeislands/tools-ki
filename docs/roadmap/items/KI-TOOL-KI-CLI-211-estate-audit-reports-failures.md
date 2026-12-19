@@ -65,7 +65,9 @@ Delivered at `3a1521e5` on baseline `335cf2027881a0bb104ea5ec9588e3334396c419`, 
 
 ### Verification
 
-- Recorded when the work was delivered: `vitest run --coverage` at 100%; `tsc --noEmit`, `biome check`, `knip`, `syncpack format --check`, `mandoc -T lint man/ki.1` and the command-inventory test clean. The test counts were not recorded, and this restructuring did not re-run them.
+- Recorded when the work was delivered: `vitest run --coverage` at 100%; `tsc --noEmit`, `biome check`, `knip`, `syncpack format --check`, `mandoc -T lint man/ki.1` and the command-inventory test clean.
+- Re-run at HEAD `282c56f7`: `bunx vitest run src/tests/cli/repo/estate-audit.test.ts src/tests/cli/repo/store-scan.test.ts src/tests/cli/repo/worktrees.test.ts`: 3 files, 30 tests passed.
+- `bunx vitest run --coverage` (whole suite) at HEAD: 110 files, 1,871 tests passed; 100% statements, branches, functions and lines.
 
 ### Outstanding concerns
 
@@ -73,7 +75,7 @@ Delivered at `3a1521e5` on baseline `335cf2027881a0bb104ea5ec9588e3334396c419`, 
 
 ### Post-change review
 
-Not recorded at delivery; this record was restructured afterwards to meet the item shape. The goal as stated, an estate audit that reports each unauditable repository and audits the rest, is what the commits implement. Regression risk is unknown beyond the tests above.
+The goal as stated, an estate audit that reports each unauditable repository and audits the rest, is what the commits implement, and the suite above passes at HEAD with full coverage. Regression risk is low.
 
 ### Mini recap
 

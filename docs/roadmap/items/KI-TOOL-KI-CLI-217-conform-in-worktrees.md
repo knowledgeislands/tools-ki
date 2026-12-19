@@ -73,7 +73,7 @@ ki.tools.
 
 ### Verification
 
-- `vitest run`: 1,461 tests passed.
+- `vitest run`: 1,461 tests passed when delivered. Re-run at HEAD `282c56f7`: `bunx vitest run src/tests/cli/repo/worktrees.test.ts` 3 files together with the estate and store-scan tests, 30 passed; whole suite with coverage, 110 files, 1,871 tests passed at 100%.
 - Reproduced on a detached worktree of `apps-cairn.local` under the scratchpad: no registry refusal, only the repository's own conformance findings; the worktree was then removed.
 
 ### Outstanding concerns
