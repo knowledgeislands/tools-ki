@@ -30,7 +30,7 @@ Its gap 1, as written at source:
 
 > **Command or check:** 02-PENDING a says "a command or check"; which, and its name, are not set at source. **From:** [4.1](https://github.com/krisb/ki-cairn-store/blob/dab783f618bb377dcf7e56bf308bdd1219dd46e3/work/ki/ki.summit/13-pending-changes-and-e2e.change.md#41-a-standards-pending-changes).
 
-Source: [Pending changes and e2e (13) at store `dab783f6`](https://github.com/krisb/ki-cairn-store/blob/dab783f618bb377dcf7e56bf308bdd1219dd46e3/work/ki/ki.summit/13-pending-changes-and-e2e.change.md#5-steps). 02-PENDING a, Kris, 13 November 2026: "a standard's pending changes are worked out from the change documents' `Touches:` lines by a tools-ki command or check, and never written into the standard", the `Touches:` lines since become `ki-outputs`. Handed down to ki.tools under HAND-DOWN a (Regroup for delivery (35), 4.2, 3 December 2026); the change document is deleted once this record stands.
+Source: [Pending changes and e2e (13) at store `dab783f6`](https://github.com/krisb/ki-cairn-store/blob/dab783f618bb377dcf7e56bf308bdd1219dd46e3/work/ki/ki.summit/13-pending-changes-and-e2e.change.md#5-steps). 02-PENDING: "a standard's pending changes are worked out from the change documents' `Touches:` lines by a tools-ki command or check, and never written into the standard", the `Touches:` lines since become `ki-outputs`. Handed down to ki.tools (Regroup for delivery (35), 4.2); the change document is deleted once this record stands.
 
 ## Boundary
 

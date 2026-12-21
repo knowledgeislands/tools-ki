@@ -89,7 +89,7 @@ Conform treats a linked worktree as its registered primary.
 
 ## Done
 
-Accepted 19 December 2026 by Kris, on a question card through Kitteth, after an independent review by Kitteth's reviewer that passed the record against its code and tests.
+Accepted after an independent review that passed the record against its code and tests.
 
 ## Discussion
 

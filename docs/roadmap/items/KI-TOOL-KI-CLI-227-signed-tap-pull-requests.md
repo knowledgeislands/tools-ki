@@ -25,7 +25,7 @@ The release bot's formula pull requests to knowledgeislands/homebrew-tap merge o
 
 ## Context
 
-The tap's main-branch rule asks for extra approval on changes nobody is attributed for. The ki-tools-release-bot app's commit on [homebrew-tap#60](https://github.com/knowledgeislands/homebrew-tap/pull/60), ki 0.24.0, was unsigned. Kris's approval, given through `gh`, did not clear the rule, so on 10 December 2026 the pull request was merged with the admin override on Kris's word (TAP-ADMIN a, ki.tools change 13).
+The tap's main-branch rule asks for extra approval on changes nobody is attributed for. The ki-tools-release-bot app's commit on [homebrew-tap#60](https://github.com/knowledgeislands/homebrew-tap/pull/60), ki 0.24.0, was unsigned. Kris's approval, given through `gh`, did not clear the rule, so the pull request was merged with the admin override (ki.tools change 13).
 
 ## Boundary
 
@@ -39,7 +39,7 @@ The tap's main-branch rule asks for extra approval on changes nobody is attribut
 
 ## Cancelled
 
-Cancelled 17 December 2026 as obsolete, on Kris's decision RELEASE-LOCAL a (cairn.apex change 86), which retires the `ki-tools-release-bot` GitHub App. No App writes tap pull requests any more: tools-ki's `scripts/post-release.ts` opens the formula pull request as Kris, runs the tap's CI on its branch and merges it with Kris's admin bypass once that CI passes, the same override the tap's own guidance already used. The tap's branch rule is unchanged. Nothing is left outstanding here.
+Cancelled as obsolete: the decision in cairn.apex change 86 retires the `ki-tools-release-bot` GitHub App. No App writes tap pull requests any more: tools-ki's `scripts/post-release.ts` opens the formula pull request as Kris, runs the tap's CI on its branch and merges it with Kris's admin bypass once that CI passes, the same override the tap's own guidance already used. The tap's branch rule is unchanged. Nothing is left outstanding here.
 
 ## Discussion
 

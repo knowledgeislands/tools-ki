@@ -26,7 +26,7 @@ ki-updated-at: 2026-12-03T07:19:08Z
 
 ## Context
 
-At tools-ki a678f82a the audit's summary line ends `CRITERIA: EVALUATED=<n>/<m> JUDGMENT=<count>` and names none of the items. Eugene found on 23 November 2026 that an agent therefore runs the work of each skill's rubric itself (AUDIT-SUMMARY, relayed by Kitteth about 01:20 GMT), and the same ask came again in the estate round as AUDIT-JUDGE-LIST ([ki.tools at 4626cde0](https://github.com/krisb/ki-cairn-store/blob/4626cde01ce333c44e176ac6b4c90dbab77ccdc3/work/ki/ki.tools/_index.md)). Kris put it in stage 2 of the switch with the other tools-ki faults (24 November 2026, via Kitteth). Captured at `next` from the ki.tools reset map ([4.4](https://github.com/krisb/ki-cairn-store/blob/d28c5faeca6ddcf069354dea49e8a645a37d7efb/work/ki/ki.tools/13-reset-map.change.md#44-now-and-held), N2).
+At tools-ki a678f82a the audit's summary line ends `CRITERIA: EVALUATED=<n>/<m> JUDGMENT=<count>` and names none of the items. Eugene found that an agent therefore runs the work of each skill's rubric itself (AUDIT-SUMMARY), and the same ask came again in the estate round as AUDIT-JUDGE-LIST ([ki.tools at 4626cde0](https://github.com/krisb/ki-cairn-store/blob/4626cde01ce333c44e176ac6b4c90dbab77ccdc3/work/ki/ki.tools/_index.md)). Kris put it in stage 2 of the switch with the other tools-ki faults. Captured at `next` from the ki.tools reset map ([4.4](https://github.com/krisb/ki-cairn-store/blob/d28c5faeca6ddcf069354dea49e8a645a37d7efb/work/ki/ki.tools/13-reset-map.change.md#44-now-and-held), N2).
 
 ## Boundary
 

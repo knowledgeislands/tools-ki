@@ -32,7 +32,7 @@ Kris, 7 December 2026: file names should move gradually to lowercase kebab-case,
 
 ## Cancelled
 
-Closed on 19 December 2026 by Ferris as already delivered: ki 0.29.14 (released 19 December 2026) pins the backpack at d440a418a, which contains the commit that added FOLDER-2 (6c06af760), and the reader changes the record names landed in KI-TOOL-KI-CLI-220, 221, 223 and 224 (CHANGELOG, Repository file names and links). It was never worked through a pulled record or a review packet, so nothing here is an acceptance by Kris; he can reopen it. Outstanding: none; promoting FOLDER-2 to a failure stays out of scope as the record said.
+Closed as already delivered: ki 0.29.14 (released 19 December 2026) pins the backpack at d440a418a, which contains the commit that added FOLDER-2 (6c06af760), and the reader changes the record names landed in KI-TOOL-KI-CLI-220, 221, 223 and 224 (CHANGELOG, Repository file names and links). It was never worked through a pulled record or a review packet, so nothing here is an acceptance; it can be reopened. Outstanding: none; promoting FOLDER-2 to a failure stays out of scope as the record said.
 
 ## Discussion
 

@@ -27,7 +27,7 @@ A read-only check that any territory can run nightly over its knowledge graphs, 
 
 ## Context
 
-- The knowledge-graph method was approved by Kris on 5 December 2026. The `ki-knowledge-graph` skill's standard describes this check in [4.8.4, The nightly sourcing check](https://github.com/knowledgeislands/ki-agent-backpack/blob/main/skills/keystone/ki-knowledge-graph/references/standard-knowledge-graph.md#484-the-nightly-sourcing-check) (ki-agent-backpack, `skills/keystone/ki-knowledge-graph/references/standard-knowledge-graph.md`).
+- The knowledge-graph method is approved. The `ki-knowledge-graph` skill's standard describes this check in [4.8.4, The nightly sourcing check](https://github.com/knowledgeislands/ki-agent-backpack/blob/main/skills/keystone/ki-knowledge-graph/references/standard-knowledge-graph.md#484-the-nightly-sourcing-check) (ki-agent-backpack, `skills/keystone/ki-knowledge-graph/references/standard-knowledge-graph.md`).
 - Prior art: apps-io.5g-emerge.phase3 `scripts/sources-coverage.ts` and `lib/sourcing-coverage.ts`, which hold a baseline-and-exemption ratchet specific to that site.
 - No build is asked for now. Adoption is Kris's call.
 

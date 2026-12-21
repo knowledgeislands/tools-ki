@@ -24,7 +24,7 @@ The Knowledge Base search contract no longer lists a `Streams` zone, in tools-ki
 
 ## Context
 
-Repository shapes (11) retires `Streams/` (STREAMS-PLACE a, Kris, 2 December 2026). KI-TOOL-KI-CLI-198 moved tools-ki's readers off it, but left `Streams` in the Knowledge Base search contract because mcp-ki-kb-fs shares that contract. The same build updated tools-ki's copy of the source-mirror helper to the `ki-mirrors`, `ki-mirror-type` and `ki-mirror-sha256` fields, ahead of its original in ki-agent-backpack, and mcp-ki-kb-fs keeps its own copy of the helper.
+Repository shapes (11) retires `Streams/`. KI-TOOL-KI-CLI-198 moved tools-ki's readers off it, but left `Streams` in the Knowledge Base search contract because mcp-ki-kb-fs shares that contract. The same build updated tools-ki's copy of the source-mirror helper to the `ki-mirrors`, `ki-mirror-type` and `ki-mirror-sha256` fields, ahead of its original in ki-agent-backpack, and mcp-ki-kb-fs keeps its own copy of the helper.
 
 ## Boundary
 
@@ -71,12 +71,12 @@ Delivered the zone retirement and the helper re-vendoring in both repositories; 
 
 ## Done
 
-Accepted 3 December 2026 by Kris (TOOLS-ACCEPT-CLI a, REGROUP-BATCH, through Loreward) on the review packet above.
+Accepted on the review packet above.
 
 ## Discussion
 
 **Related records.** Waits on step 8 of Repository shapes (11), the skills, for the helper's canonical copy.
 
-Found by Ferris's (ki.tools) build of KI-TOOL-KI-CLI-198 on 2 December 2026. Adopted and pulled on Loreward's handoff of 2 December 2026, after step 8 landed.
+Found by the build of KI-TOOL-KI-CLI-198. Adopted and pulled after step 8 landed.
 
 On acceptance, 3 December 2026: the open question whether mcp-ki-kb-fs's file tools also drop `Streams`, and the note to re-index after upgrading, which tools-ki's changelog carries but mcp-ki-kb-fs's does not yet, are captured as a triage record on mcp-ki-kb-fs's own roadmap. tools-ki's `ace814f6`, named in mcp-ki-kb-fs's receipt, is on tools-ki main.

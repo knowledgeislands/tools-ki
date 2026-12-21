@@ -24,7 +24,7 @@ The readiness gate's third check, that `ki work` resolves each alias form to its
 
 ## Context
 
-KI-TOOL-KI-CLI-210 was accepted for its code only on 19 December 2026. Its gate's third check and the run on terra stay open; the run on terra waits on terra pulling tools-ki, and the check on both Macs is Kitteth's, using Kitteth's move script.
+KI-TOOL-KI-CLI-210 was accepted for its code only. Its gate's third check and the run on terra stay open; the run on terra waits on terra pulling tools-ki, and the check on both Macs is Kitteth's, using Kitteth's move script.
 
 ## Boundary
 

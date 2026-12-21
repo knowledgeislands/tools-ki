@@ -22,7 +22,7 @@ ki-updated-at: 2026-12-04T08:50:00Z
 
 ## Context
 
-Kris proposed it on 5 November 2026 through personal.reg.assistant-terra (ATER-017, 01:45 GMT), agreed the longer-term shape (ATER-018), corrected the naming (ATER-021) and asked for it on the tools-ki roadmap as forward work (ATER-022, 01:49 GMT): "add this to the right roadmap, tools-ki's, as forward work". The lines sat in Principal `+/_WORK/ki.sop.main/messages.md`.
+Kris proposed it (ATER-017), agreed the longer-term shape (ATER-018), corrected the naming (ATER-021) and asked for it on the tools-ki roadmap as forward work (ATER-022): "add this to the right roadmap, tools-ki's, as forward work". The lines sat in Principal `+/_WORK/ki.sop.main/messages.md`.
 
 Each extension lives and is versioned with its owner, and `ki` keeps only the shared core. Today `src/cli.ts` turns an unknown subcommand into `error: unknown command '<name>'`; that is the point where dispatch would look for `ki-<name>`.
 
@@ -36,7 +36,7 @@ Dispatch, routes and listing, with completion and diagnostics covering the tools
 
 ### Tools veneer layout (29)
 
-Kris took the layout as VENEER-LAYOUT a on 26 November 2026; this record carries its front command, [4.1](https://github.com/krisb/ki-cairn-store/blob/b0a5bbcc35aa7e7a97816d4f9c9999b9edc7ad07/work/ki/ki.summit/29-tools-veneer-layout.change.md#41-the-front-command), and outside tools, [4.7](https://github.com/krisb/ki-cairn-store/blob/b0a5bbcc35aa7e7a97816d4f9c9999b9edc7ad07/work/ki/ki.summit/29-tools-veneer-layout.change.md#47-outside-tools), read at store [`b0a5bbcc`](https://github.com/krisb/ki-cairn-store/blob/b0a5bbcc35aa7e7a97816d4f9c9999b9edc7ad07/work/ki/ki.summit/29-tools-veneer-layout.change.md), with its changes 2, 3 and 12 in [6](https://github.com/krisb/ki-cairn-store/blob/b0a5bbcc35aa7e7a97816d4f9c9999b9edc7ad07/work/ki/ki.summit/29-tools-veneer-layout.change.md#6-changes); change 18 is KI-TOOL-KI-CLI-197's. Handed down to ki.tools under HAND-DOWN a (Regroup for delivery (35), 4.2, 3 December 2026) from ki.summit's [Tools veneer (12) at store `dab783f6`](https://github.com/krisb/ki-cairn-store/blob/dab783f618bb377dcf7e56bf308bdd1219dd46e3/work/ki/ki.summit/12-tools-veneer.change.md#5-steps); the change documents are deleted once this record and KI-TOOL-KI-CLI-177 stand.
+The layout is adopted (VENEER-LAYOUT); this record carries its front command, [4.1](https://github.com/krisb/ki-cairn-store/blob/b0a5bbcc35aa7e7a97816d4f9c9999b9edc7ad07/work/ki/ki.summit/29-tools-veneer-layout.change.md#41-the-front-command), and outside tools, [4.7](https://github.com/krisb/ki-cairn-store/blob/b0a5bbcc35aa7e7a97816d4f9c9999b9edc7ad07/work/ki/ki.summit/29-tools-veneer-layout.change.md#47-outside-tools), read at store [`b0a5bbcc`](https://github.com/krisb/ki-cairn-store/blob/b0a5bbcc35aa7e7a97816d4f9c9999b9edc7ad07/work/ki/ki.summit/29-tools-veneer-layout.change.md), with its changes 2, 3 and 12 in [6](https://github.com/krisb/ki-cairn-store/blob/b0a5bbcc35aa7e7a97816d4f9c9999b9edc7ad07/work/ki/ki.summit/29-tools-veneer-layout.change.md#6-changes); change 18 is KI-TOOL-KI-CLI-197's. Handed down to ki.tools (Regroup for delivery (35), 4.2) from ki.summit's [Tools veneer (12) at store `dab783f6`](https://github.com/krisb/ki-cairn-store/blob/dab783f618bb377dcf7e56bf308bdd1219dd46e3/work/ki/ki.summit/12-tools-veneer.change.md#5-steps); the change documents are deleted once this record and KI-TOOL-KI-CLI-177 stand.
 
 It carries Tools veneer's steps 5 and 6; steps 4 and 7 to 11 are KI-TOOL-KI-CLI-177's.
 

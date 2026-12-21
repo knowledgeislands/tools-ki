@@ -101,7 +101,7 @@ The goal holds against Summit to Apex (20), 4.3: every alias form reads as its n
 
 ## Done
 
-Accepted 19 December 2026 by Kris, on a question card through Kitteth, after an independent review by Kitteth's reviewer that passed the record against its code and tests. Accepted for its code only: the readiness gate's third check, that `ki work` resolves each alias form to its new id, and the run on terra stay open, and are carried as a new triage record, KI-TOOL-KI-CLI-230.
+Accepted after an independent review that passed the record against its code and tests. Accepted for its code only: the readiness gate's third check, that `ki work` resolves each alias form to its new id, and the run on terra stay open, and are carried as a new triage record, KI-TOOL-KI-CLI-230.
 
 ## Discussion
 

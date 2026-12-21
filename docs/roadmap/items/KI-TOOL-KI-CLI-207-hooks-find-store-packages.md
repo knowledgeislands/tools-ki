@@ -26,7 +26,7 @@ ki.summit's Ki tool (11), gap 1, as written at source:
 
 > **How the hooks find packages in the store,** which waits on the `ki` tool; `ki-work-package` leaves it not yet set. **From:** the summit's [41, 6.6](https://github.com/krisb/ki-cairn-store/blob/f5c7d17/work/cairn/cairn.summit/41-work-package-format-2.change.md#66-work-packages-in-the-agora-store).
 
-Source: [Ki tool (11), 7.2, at store `dab783f6`](https://github.com/krisb/ki-cairn-store/blob/dab783f618bb377dcf7e56bf308bdd1219dd46e3/work/ki/ki.summit/11-ki-tool.change.md#72-gaps). Handed down to ki.tools under HAND-DOWN a (Regroup for delivery (35), 4.2, 3 December 2026); the change document is deleted once this record stands.
+Source: [Ki tool (11), 7.2, at store `dab783f6`](https://github.com/krisb/ki-cairn-store/blob/dab783f618bb377dcf7e56bf308bdd1219dd46e3/work/ki/ki.summit/11-ki-tool.change.md#72-gaps). Handed down to ki.tools (Regroup for delivery (35), 4.2); the change document is deleted once this record stands.
 
 Ki tool (11) step 1 made `ki work status` and `ki work base` read the store (tools-ki `1ae5364c`), finding its clone through `MCP_CAIRN_STORE`, then the `[store] path` in the rig's `cairn/config.toml`. The work-package standard still says, at backpack `091a066c5`, that "how `ki` and the hooks find packages in it" is not yet set. The hooks find packages on their own meanwhile: `coordinator-footer.sh` and `coordinator-reminder.sh` read `[store] path` from `cairn/config.toml` with `sed` and glob `work/*/<id>/_index.md`, without honouring `MCP_CAIRN_STORE` first as `ki` does.
 

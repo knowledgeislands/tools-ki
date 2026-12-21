@@ -22,9 +22,9 @@ tools-ki becomes a Bun workspace whose commands ship as separate tools, `ki-back
 
 ## Context
 
-Kris agreed this longer-term shape on 5 November 2026 through personal.reg.assistant-terra (ATER-018, 01:46 GMT) and asked for it on the tools-ki roadmap as forward work (ATER-022, 01:49 GMT). The lines sat in Principal `+/_WORK/ki.sop.main/messages.md`.
+Kris agreed this longer-term shape (ATER-018) and asked for it on the tools-ki roadmap as forward work (ATER-022). The lines sat in Principal `+/_WORK/ki.sop.main/messages.md`.
 
-It builds on the extension veneer, KI-TOOL-KI-CLI-176: once `ki` can dispatch to a `ki-<name>` executable, its own core can split the same way an outside extension such as `ki-muninn` plugs in. Kris took the whole layout as VENEER-LAYOUT a on 26 November 2026, and the tool-repository standard's exception for a family of tools in one workspace landed on backpack `main` at `668093580` (VENEER-STD a, 2 December 2026).
+It builds on the extension veneer, KI-TOOL-KI-CLI-176: once `ki` can dispatch to a `ki-<name>` executable, its own core can split the same way an outside extension such as `ki-muninn` plugs in. The whole layout is adopted (VENEER-LAYOUT), and the tool-repository standard's exception for a family of tools in one workspace landed on backpack `main` at `668093580`.
 
 ## Boundary
 

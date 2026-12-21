@@ -39,7 +39,7 @@ On 3 December 2026 Wayland found that `ki repo conform` refuses to run in a Git 
 
 ## Cancelled
 
-Closed on 19 December 2026 by Ferris as superseded by KI-TOOL-KI-CLI-217, which delivered the same need, `ki repo conform` running in a linked worktree of a registered repository, and is in tools-ki's CHANGELOG (conform in a linked worktree); `ki repo audit` already read worktrees through `registeredCheckout`. Outstanding: if another `ki repo` command that writes is found to refuse a linked worktree, it becomes a new record naming that command.
+Closed as superseded by KI-TOOL-KI-CLI-217, which delivered the same need, `ki repo conform` running in a linked worktree of a registered repository, and is in tools-ki's CHANGELOG (conform in a linked worktree); `ki repo audit` already read worktrees through `registeredCheckout`. Outstanding: if another `ki repo` command that writes is found to refuse a linked worktree, it becomes a new record naming that command.
 
 ## Discussion
 

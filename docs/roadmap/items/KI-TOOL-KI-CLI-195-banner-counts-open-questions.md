@@ -35,7 +35,7 @@ Found in ki.summit's Tools veneer layout (29), gap 1, with `ki-work` named as it
 
 ## Cancelled
 
-Cancelled 3 December 2026 as merged. Decided by Kris, 3 December 2026, TOOLS-MERGE-195 a (change 35), under ROADMAP-CANCELS a: finding the banner's questions and reading their structured fields are the same question reader, so the work is one record. Its goal, context, boundary and open decision were folded into tools-ki's KI-TOOL-KI-CLI-185, `docs/roadmap/items/KI-TOOL-KI-CLI-185-structured-question-fields.md`, which now finds every open question under a change document's Open section as well as reading its raised time and state. Nothing is left outstanding here.
+Cancelled as merged (change 35): finding the banner's questions and reading their structured fields are the same question reader, so the work is one record. Its goal, context, boundary and open decision were folded into tools-ki's KI-TOOL-KI-CLI-185, `docs/roadmap/items/KI-TOOL-KI-CLI-185-structured-question-fields.md`, which now finds every open question under a change document's Open section as well as reading its raised time and state. Nothing is left outstanding here.
 
 ## Discussion
 

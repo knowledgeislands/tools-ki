@@ -46,11 +46,11 @@ Path matches compare case exactly. `git ls-files --error-unmatch` matches a path
 
 ### Dependencies
 
-None; adopted from triage under ki.apex change 70 (`work/ki/ki.apex/70-lowercase-file-names.change.md`), step 3, which Loreward unblocked under FREE-REIN a on 8 December 2026.
+None; adopted from triage under ki.apex change 70 (`work/ki/ki.apex/70-lowercase-file-names.change.md`), step 3.
 
 ### Open questions
 
-None; RECORD-IDS a (record identifiers keep their capitals and stay exempt) is decided in change 70, 7.1.
+None; record identifiers keep their capitals and stay exempt (change 70, 7.1).
 
 ### Repositories
 

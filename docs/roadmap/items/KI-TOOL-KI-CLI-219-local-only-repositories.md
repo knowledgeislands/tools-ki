@@ -24,7 +24,7 @@ The machine-local registry accepts a repository marked local-only, one with no G
 
 ## Context
 
-LOCAL-REPOS a (Kris, 6 December 2026, Cairn store `cairn.apex` 72). The registry is `registry.toml` in the machine-local ki state directory (`~/.local/state/ki`), untracked and outside chezmoi, so a local-only entry is never written to a pushed or shared place.
+Decision: Cairn store `cairn.apex` 72. The registry is `registry.toml` in the machine-local ki state directory (`~/.local/state/ki`), untracked and outside chezmoi, so a local-only entry is never written to a pushed or shared place.
 
 ## Boundary
 
@@ -63,7 +63,7 @@ Local-only registry entries work and stay machine-local. Proposed learning: none
 
 ## Done
 
-Accepted 19 December 2026 by Kris, on a question card through Kitteth, after an independent review by Kitteth's reviewer that passed the record against its code and tests.
+Accepted after an independent review that passed the record against its code and tests.
 
 ## Discussion
 

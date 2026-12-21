@@ -26,7 +26,7 @@ ki.summit's [Tools veneer layout (29) at store `81a40096c`](https://github.com/k
 
 > **`ki repo repair` writes by default,** with `--dry-run` to preview, where the tool-repository standard's 4.11 wants a repair to preview by default and write only on `--apply`, as `ki repair` does. Under HEALTH-HOME as taken it stays a known departure, for its own tools-ki record with the skills that call it. Home: `ki-repo`. **From:** [4.5](https://github.com/krisb/ki-cairn-store/blob/b0a5bbcc35aa7e7a97816d4f9c9999b9edc7ad07/work/ki/ki.summit/29-tools-veneer-layout.change.md#45-the-overlaps).
 
-Source: [Tools veneer layout (29), 7.2, at store `b0a5bbcc`](https://github.com/krisb/ki-cairn-store/blob/b0a5bbcc35aa7e7a97816d4f9c9999b9edc7ad07/work/ki/ki.summit/29-tools-veneer-layout.change.md#72-gaps), with overlap 3 in its [4.5](https://github.com/krisb/ki-cairn-store/blob/b0a5bbcc35aa7e7a97816d4f9c9999b9edc7ad07/work/ki/ki.summit/29-tools-veneer-layout.change.md#45-the-overlaps). Handed down to ki.tools under HAND-DOWN a (Regroup for delivery (35), 4.2, 3 December 2026); the change document is deleted once this record stands.
+Source: [Tools veneer layout (29), 7.2, at store `b0a5bbcc`](https://github.com/krisb/ki-cairn-store/blob/b0a5bbcc35aa7e7a97816d4f9c9999b9edc7ad07/work/ki/ki.summit/29-tools-veneer-layout.change.md#72-gaps), with overlap 3 in its [4.5](https://github.com/krisb/ki-cairn-store/blob/b0a5bbcc35aa7e7a97816d4f9c9999b9edc7ad07/work/ki/ki.summit/29-tools-veneer-layout.change.md#45-the-overlaps). Handed down to ki.tools (Regroup for delivery (35), 4.2); the change document is deleted once this record stands.
 
 The skills that call it, at ki-agent-backpack `091a066c5`:
 

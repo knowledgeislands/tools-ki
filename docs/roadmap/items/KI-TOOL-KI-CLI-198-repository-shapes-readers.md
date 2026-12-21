@@ -24,7 +24,7 @@ ki-updated-at: 2026-12-03T08:06:00Z
 
 ## Context
 
-Repository shapes (11), step 9 and consequence 1, decided by Kris on 2 December 2026 ([11 at the Cairn store](https://github.com/krisb/ki-cairn-store/blob/main/work/cairn/cairn.summit/11-repository-shapes.change.md)). Its 4.6 counts five tools-ki files reading `Streams/Roadmap/`. The decisions carried are FM-PREFIX, FIELD-CASE a, NESTED-KEYS a, OUTSIDE-FIELDS a, FIELD-VOCAB b, INDEX-PAGE, STREAMS-PLACE a, KNOWLEDGE-DIR, GRAPH-DIR a and step 15, no migrations in tools. The one-time migration script, step 16, moves and renames what exists, this repository's own roadmap among it.
+Repository shapes (11), step 9 and consequence 1 ([11 at the Cairn store](https://github.com/krisb/ki-cairn-store/blob/main/work/cairn/cairn.summit/11-repository-shapes.change.md)). Its 4.6 counts five tools-ki files reading `Streams/Roadmap/`. The decisions carried are FM-PREFIX, FIELD-CASE a, NESTED-KEYS a, OUTSIDE-FIELDS a, FIELD-VOCAB b, INDEX-PAGE, STREAMS-PLACE a, KNOWLEDGE-DIR, GRAPH-DIR a and step 15, no migrations in tools. The one-time migration script, step 16, moves and renames what exists, this repository's own roadmap among it.
 
 ## Boundary
 
@@ -37,7 +37,7 @@ No review packet was written when the first delivery landed: the record went to 
 
 ### Delivered
 
-The readers know only the forward positions and `ki-` kebab fields. Baseline `44f9d9b4da19f1feb0ff2189d585841beba6d087`, the parent of the first delivery commit, set on 3 December 2026 (TOOLS-198-FIX), since none was recorded when the work was pulled; delivered at `b11d429d`, `a46bcee5` and `55dc475e`, with the follow-ups at `46aa661c` (a record's `title`) and `065dafcc` (old field forms warn). Excluded: the migration script, step 16.
+The readers know only the forward positions and `ki-` kebab fields. Baseline `44f9d9b4da19f1feb0ff2189d585841beba6d087`, the parent of the first delivery commit, set later, since none was recorded when the work was pulled; delivered at `b11d429d`, `a46bcee5` and `55dc475e`, with the follow-ups at `46aa661c` (a record's `title`) and `065dafcc` (old field forms warn). Excluded: the migration script, step 16.
 
 ### Change Summary
 
@@ -66,7 +66,7 @@ The readers landed without a review packet, and two divergences from the backpac
 
 ## Done
 
-Accepted 3 December 2026 by Kris (TOOLS-ACCEPT-CLI-198 a, REGROUP-BATCH, through Loreward) on the review packet above.
+Accepted on the review packet above.
 
 ## Discussion
 

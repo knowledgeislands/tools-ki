@@ -25,7 +25,7 @@ ki-updated-at: 2026-12-05T13:45:00Z
 
 ## Context
 
-SETASIDE-NONE a, decided on 5 December 2026 and recorded in the Cairn store as cairn.apex 66, "No setting aside", and in backpack commits `d06a853cb`, `4cf9a60d1` and `31f02923d`: On hold and Snoozing as package holds are retired, `ki-state: on-hold` and `ki-hold` only warn in the work-package checker, and the hold banner, the hold Stop and `/ki-coordination hold` are gone. A session may still rest, showing `💤 waiting for a message`, which holds no package.
+Recorded in the Cairn store as cairn.apex 66, "No setting aside", and in backpack commits `d06a853cb`, `4cf9a60d1` and `31f02923d`: On hold and Snoozing as package holds are retired, `ki-state: on-hold` and `ki-hold` only warn in the work-package checker, and the hold banner, the hold Stop and `/ki-coordination hold` are gone. A session may still rest, showing `💤 waiting for a message`, which holds no package.
 
 ## Boundary
 
@@ -91,4 +91,4 @@ The goal holds: six states, four views, and an old hold read with a warning. Reg
 
 ## Discussion
 
-SETASIDE-NONE a (cairn.apex 66) is the decision this record carries out; the parked-count follow-up was added after the backpack's `ab4a658d1` retired it from the counts line.
+The decision this record carries out is cairn.apex 66; the parked-count follow-up was added after the backpack's `ab4a658d1` retired it from the counts line.

@@ -22,7 +22,7 @@ ki-updated-at: 2026-12-05T20:24:16Z
 
 ## Context
 
-Kris asked for this on 22 November 2026, about 08:30 GMT (KI-STEPS, relayed by Bastion through Loreward): a `ki work` veneer with commands such as `ki work step add`, `tick`, `answer`, `query raise` and `clear`, and `now set`. "If the KI tool can help with that, that's great ... at the minute it's a massive single set of scripts." His first step for it is to see the command model and sanity-check it before anything is built ([ki.tools at 9cb97bd6](https://github.com/krisb/ki-cairn-store/blob/9cb97bd64b108d11b9fc7e10c009562c57188c02/work/ki/ki.tools/_index.md)). Captured as triage from the ki.tools reset map ([4.4](https://github.com/krisb/ki-cairn-store/blob/d28c5faeca6ddcf069354dea49e8a645a37d7efb/work/ki/ki.tools/13-reset-map.change.md#44-now-and-held), N5).
+Kris asked for this (KI-STEPS): a `ki work` veneer with commands such as `ki work step add`, `tick`, `answer`, `query raise` and `clear`, and `now set`. "If the KI tool can help with that, that's great ... at the minute it's a massive single set of scripts." His first step for it is to see the command model and sanity-check it before anything is built ([ki.tools at 9cb97bd6](https://github.com/krisb/ki-cairn-store/blob/9cb97bd64b108d11b9fc7e10c009562c57188c02/work/ki/ki.tools/_index.md)). Captured as triage from the ki.tools reset map ([4.4](https://github.com/krisb/ki-cairn-store/blob/d28c5faeca6ddcf069354dea49e8a645a37d7efb/work/ki/ki.tools/13-reset-map.change.md#44-now-and-held), N5).
 
 ## Boundary
 
@@ -31,7 +31,7 @@ Kris asked for this on 22 November 2026, about 08:30 GMT (KI-STEPS, relayed by B
 
 ## Discussion
 
-**Related records.** The command model has had Loreward's blind review and waits on the work-package standard's 4.9 line (Gilder) and the split below. Its place in `ki`'s command surface is `ki-work`, the work model's home under the layout Kris took as VENEER-LAYOUT a on 26 November 2026, and KI-TOOL-KI-CLI-177 splits `ki-work` out at its step 7. Building the commands after that split is a sequencing preference, not build order, since they can be written under today's `ki work` and move with it, so `ki-blocked-by` stays empty.
+**Related records.** The command model has had Loreward's blind review and waits on the work-package standard's 4.9 line (Gilder) and the split below. Its place in `ki`'s command surface is `ki-work`, the work model's home under the adopted layout (VENEER-LAYOUT), and KI-TOOL-KI-CLI-177 splits `ki-work` out at its step 7. Building the commands after that split is a sequencing preference, not build order, since they can be written under today's `ki work` and move with it, so `ki-blocked-by` stays empty.
 
 ### Command model (reviewed)
 

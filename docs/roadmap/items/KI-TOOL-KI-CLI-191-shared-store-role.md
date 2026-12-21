@@ -25,7 +25,7 @@ A Knowledge Base principal may declare a `shared` store role in its `.ki.toml`, 
 
 ## Context
 
-Kris decided on 26 November 2026 that hnr-shared is declared only in hnr-principal, as its shared store, with nothing KI in hnr-shared itself (PART-HOME, in ki.guilds' [Partial knowledge base (60)](https://github.com/krisb/ki-cairn-store/blob/4f796b395adf179ecb547738760cacd859de4705/work/ki/ki.guilds/60-partial-knowledge-base.change.md), step 2). That change sets tools-ki's whole part: `declaredKnowledgeBaseStoreRoles` in `src/core/configuration/declaration.ts` accepts `shared`, and nothing else in `ki` changes. At tools-ki a678f82a it accepts only `notes`, `sources` and `legacy`. Loreward relayed the ask on 26 November 2026 (PART-HOME-SHARED, [ki.tools at f776febe](https://github.com/krisb/ki-cairn-store/blob/f776febe4b3dd61ee3730748dc3d9767614e0ab3/work/ki/ki.tools/_index.md)). Captured at `next` from the ki.tools reset map ([4.4](https://github.com/krisb/ki-cairn-store/blob/d28c5faeca6ddcf069354dea49e8a645a37d7efb/work/ki/ki.tools/13-reset-map.change.md#44-now-and-held), N6).
+hnr-shared is declared only in hnr-principal, as its shared store, with nothing KI in hnr-shared itself (PART-HOME, in ki.guilds' [Partial knowledge base (60)](https://github.com/krisb/ki-cairn-store/blob/4f796b395adf179ecb547738760cacd859de4705/work/ki/ki.guilds/60-partial-knowledge-base.change.md), step 2). That change sets tools-ki's whole part: `declaredKnowledgeBaseStoreRoles` in `src/core/configuration/declaration.ts` accepts `shared`, and nothing else in `ki` changes. At tools-ki a678f82a it accepts only `notes`, `sources` and `legacy`. The ask is also at (PART-HOME-SHARED, [ki.tools at f776febe](https://github.com/krisb/ki-cairn-store/blob/f776febe4b3dd61ee3730748dc3d9767614e0ab3/work/ki/ki.tools/_index.md)). Captured at `next` from the ki.tools reset map ([4.4](https://github.com/krisb/ki-cairn-store/blob/d28c5faeca6ddcf069354dea49e8a645a37d7efb/work/ki/ki.tools/13-reset-map.change.md#44-now-and-held), N6).
 
 ## Boundary
 
@@ -66,7 +66,7 @@ tools-ki accepts the `shared` store role exactly as KIND-1 does and treats it as
 
 ## Done
 
-Accepted 3 December 2026 by Kris on the review packet above.
+Accepted on the review packet above.
 
 ## Discussion
 
@@ -82,12 +82,8 @@ Open question moved here from ki.tools' Tool adoptions (14) when ki.tools was re
 
 Benefit: medium · Cascade: contained · Confidence: high · Waits on: Kris turning the `ki` tools back on
 
-**Answered 3 December 2026: built.** Gilder's handoff for ki.guilds change 60 step 3 asked for it, and the backpack's `ki-repo` KIND-1, at ki-agent-backpack `9da5df542`, already accepts `shared` for a Knowledge Base, so tools-ki was the one place still refusing it. It was built ahead of KI-TOOL-KI-CLI-186, which touches territory reading, not store roles, and only the repository's own gate ran; the installed `ki` stays held off.
+**Built.** Gilder's handoff for ki.guilds change 60 step 3 asked for it, and the backpack's `ki-repo` KIND-1, at ki-agent-backpack `9da5df542`, already accepts `shared` for a Knowledge Base, so tools-ki was the one place still refusing it. It was built ahead of KI-TOOL-KI-CLI-186, which touches territory reading, not store roles, and only the repository's own gate ran; the installed `ki` stays held off.
 
 ### Shape at acceptance
 
 The pre-standard sections the review packet names under Outstanding concerns (Current state, Steps, Files touched, Verify, Dependencies / blocks and Documentation impact) were removed at acceptance to bring the record to the current shape; the commit before acceptance holds them. Their one forward point, that hnr-principal declares the role only once tools-ki's release and the backpack's definition have landed, is carried by the Post-change review.
-
-### Acceptance
-
-SIGNOFF-QUICK a, sign-off bundle 1, Kris's voice room, 09:24 GMT.

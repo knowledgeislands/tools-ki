@@ -51,7 +51,7 @@ A read-only [inventory](https://github.com/krisb/ki-cairn-store/blob/248c66b3fe3
 
 ## Discussion
 
-A dated roadmap checkpoint, set under DATED-WAITS a (5 December 2026): all remaining work waits on Kris's answer on 10 December 2026. On that date the review brings this back into play, and release chooses `now` or `next`. The question's pinned text is in [Retired `ki agent` run state at store `b5d84ddc31ef3a1a856f2377c556c62ebbba25bc`](https://github.com/krisb/ki-cairn-store/blob/b5d84ddc31ef3a1a856f2377c556c62ebbba25bc/work/ki/ki.tools/16-ki-agent-run-state.change.md#71-questions).
+A dated roadmap checkpoint: all remaining work waits on Kris's answer on 10 December 2026. On that date the review brings this back into play, and release chooses `now` or `next`. The question's pinned text is in [Retired `ki agent` run state at store `b5d84ddc31ef3a1a856f2377c556c62ebbba25bc`](https://github.com/krisb/ki-cairn-store/blob/b5d84ddc31ef3a1a856f2377c556c62ebbba25bc/work/ki/ki.tools/16-ki-agent-run-state.change.md#71-questions).
 
 **RUN-GROUPS: may the old `ki agent` run state be cleared?**
 

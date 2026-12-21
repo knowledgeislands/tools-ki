@@ -22,7 +22,7 @@ ki-updated-at: 2026-12-03T08:14:00Z
 
 ## Context
 
-Kris accepted KI-TOOL-KI-CLI-182, the package banner command, under ACCEPT-BANNER a by voice through Natter on 22 November 2026, about 18:37 GMT: "Yes, accept." The option he took was to accept it "and have ki.summit capture one follow-up record for a raised time and a structured state on each question". This is that record, captured on Loreward's brief while ki.summit holds the `ki` command surface until Ferris, ki.tools' actor, is seated.
+KI-TOOL-KI-CLI-182, the package banner command, was accepted with the option to accept it "and have ki.summit capture one follow-up record for a raised time and a structured state on each question". This is that record, captured on Loreward's brief while ki.summit holds the `ki` command surface until Ferris, ki.tools' actor, is seated.
 
 KI-TOOL-KI-CLI-182's first outstanding concern sets out what the banner infers today. A question is answered when a line under it leads with `**Done`, `**Taken`, `**Answered`, `**Agreed` or `**Settled`, and parked when its heading says `(parked)`; its time is its change document's `ki-revised`, so every question in a document shares the time of the document's last edit, and an edit to anything in the document makes its questions look newer. The weights line, `Benefit · Cascade · Confidence · Waits on`, carries no raised time or state.
 

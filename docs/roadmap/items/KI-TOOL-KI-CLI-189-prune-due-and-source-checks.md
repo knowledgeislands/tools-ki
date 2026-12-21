@@ -22,7 +22,7 @@ ki-updated-at: 2026-12-03T07:19:08Z
 
 ## Context
 
-Gilder's mechanical checks inventory, ki.guilds' [Mechanical checks inventory (30)](https://github.com/krisb/ki-cairn-store/blob/e4ad840d2be0778a344b963da44a115aadfce32c/work/ki/ki.guilds/30-mechanical-checks-inventory.change.md), turns prose rules into checks. Checks 1 to 5 are the backpack's; checks 6 and 7 are tools-ki's alone and need no skill change. Check 6 calls `evaluateStandingPrune` and emits one host WARN per due record (size M); check 7 prints the backpack source the audit resolved (size S). ki.guilds offers them to ki.tools through Loreward at its step 4 (CHECKS-BATCH, received 23 November 2026 in the estate round's fifth item). Captured as triage from the ki.tools reset map ([4.4](https://github.com/krisb/ki-cairn-store/blob/d28c5faeca6ddcf069354dea49e8a645a37d7efb/work/ki/ki.tools/13-reset-map.change.md#44-now-and-held), N4).
+Gilder's mechanical checks inventory, ki.guilds' [Mechanical checks inventory (30)](https://github.com/krisb/ki-cairn-store/blob/e4ad840d2be0778a344b963da44a115aadfce32c/work/ki/ki.guilds/30-mechanical-checks-inventory.change.md), turns prose rules into checks. Checks 1 to 5 are the backpack's; checks 6 and 7 are tools-ki's alone and need no skill change. Check 6 calls `evaluateStandingPrune` and emits one host WARN per due record (size M); check 7 prints the backpack source the audit resolved (size S). ki.guilds offers them to ki.tools through Loreward at its step 4 (CHECKS-BATCH, in the estate round's fifth item). Captured as triage from the ki.tools reset map ([4.4](https://github.com/krisb/ki-cairn-store/blob/d28c5faeca6ddcf069354dea49e8a645a37d7efb/work/ki/ki.tools/13-reset-map.change.md#44-now-and-held), N4).
 
 ## Boundary
 

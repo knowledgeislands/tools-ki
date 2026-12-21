@@ -24,7 +24,7 @@ ki-updated-at: 2026-12-03T08:06:00Z
 
 ## Context
 
-Step 8 landed on ki-agent-backpack main at `95cc51ddf`..`b610331ea` on 2 December 2026. `ki-repo` warns on a leftover `[skills.ki-trades]` table under STRUCT-2, since no repository keeps a trades area (TRADES-PARK b); tools-ki's declaration reader does not know the skill is retired, so it fails to resolve it. OUTSIDE-FIELDS a set one tracked list of the fields an outside tool defines, read by the checks and the migration script alike; `ki-authoring` keeps it as a language-neutral data file at `bd123a1da`, holding Obsidian's fields, the Agent Skills fields with `argument-hint`, and the site generator's `title` and `date`. KI-TOOL-KI-CLI-198 kept a partial copy in `src/core/work/fields.ts`. Loreward's handoff of 2 December 2026 asked for both.
+Step 8 landed on ki-agent-backpack main at `95cc51ddf`..`b610331ea` on 2 December 2026. `ki-repo` warns on a leftover `[skills.ki-trades]` table under STRUCT-2, since no repository keeps a trades area; tools-ki's declaration reader does not know the skill is retired, so it fails to resolve it. OUTSIDE-FIELDS a set one tracked list of the fields an outside tool defines, read by the checks and the migration script alike; `ki-authoring` keeps it as a language-neutral data file at `bd123a1da`, holding Obsidian's fields, the Agent Skills fields with `argument-hint`, and the site generator's `title` and `date`. KI-TOOL-KI-CLI-198 kept a partial copy in `src/core/work/fields.ts`. Loreward's handoff of 2 December 2026 asked for both.
 
 ## Boundary
 
@@ -66,7 +66,7 @@ Delivered both step 8 readers with tests; all gates pass. Proposed learning: one
 
 ## Done
 
-Accepted 3 December 2026 by Kris (TOOLS-ACCEPT-CLI a, REGROUP-BATCH, through Loreward) on the review packet above.
+Accepted on the review packet above.
 
 ## Discussion
 
