@@ -407,7 +407,7 @@
         },
         {
           "invocation": "ki tokens snapshot [<file>...] [--kind weekly|asked|baseline] [--machine <name>] [--end <time>] [--store <dir>] [--write]",
-          "description": "Collect here, merge the other machines' files, find the previous snapshot in the store's analysis/token-economics/ folder, and preview the stem <YYYYMMDD>-<kind> , both paths and the report. With no --end , this machine's window ends where the other machines' files end. Log files this machine cannot read are stated as a gap in the report. The store is --store , then MCP_CAIRN_STORE , then [store] path in the rig's cairn/config.toml . --write writes <stem>.json and <stem>.md into the store's working tree and never commits; a store that is not a Git working tree, or an existing stem, stops it, and a file that cannot be written leaves neither behind. The tokens commands exit 1 on a file they cannot read or write and 2 on a usage error."
+          "description": "Collect here, merge the other machines' files, find the previous snapshot in the store's data/token-economics/ folder, and preview the stem <YYYYMMDD>-<kind> , both paths and the report. With no --end , this machine's window ends where the other machines' files end. Log files this machine cannot read are stated as a gap in the report. The store is --store , then MCP_CAIRN_STORE , then [store] path in the rig's cairn/config.toml . --write writes <stem>.json and <stem>.md into the store's working tree and never commits; a store that is not a Git working tree, or an existing stem, stops it, and a file that cannot be written leaves neither behind. The tokens commands exit 1 on a file they cannot read or write and 2 on a usage error."
         }
       ]
     },

@@ -14,7 +14,7 @@ import {
   writeLog
 } from './_logs.ts'
 
-const FOLDER = 'analysis/token-economics'
+const FOLDER = 'data/token-economics'
 
 /** Two agents' week on one machine and a Codex session, collected and given a snapshot's fields. */
 const week = async (

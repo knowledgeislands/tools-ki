@@ -4,8 +4,8 @@ import { KiError } from '../errors.ts'
 import { readTokenData } from './data.ts'
 import type { SnapshotKind, TokenData } from './model.ts'
 
-/** The store's folder for token-economics analysis, apart from work records (§4.6). */
-export const TOKEN_ECONOMICS = join('analysis', 'token-economics')
+/** The store's folder for token-economics data, apart from work records (§4.6). */
+export const TOKEN_ECONOMICS = join('data', 'token-economics')
 
 /** A baseline kept as a folder holds its data file under this name (§4.6). */
 const FOLDER_DATA_FILE = 'data.json'

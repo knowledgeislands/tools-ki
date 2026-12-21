@@ -4,7 +4,7 @@ import { describe, expect, test } from 'vitest'
 import { type Sandbox, sandbox } from '../_cli_helper.ts'
 import { answer, botProject, END, parsed, prompt, tokens, writeLog } from './_logs.ts'
 
-const FOLDER = 'analysis/token-economics'
+const FOLDER = 'data/token-economics'
 
 /** A data file in the format, as an earlier snapshot left it. */
 const earlier = (end: string, taken: string, machine = 'sol') => ({

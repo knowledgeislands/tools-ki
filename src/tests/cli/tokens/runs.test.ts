@@ -14,7 +14,7 @@ import {
   writeLog
 } from './_logs.ts'
 
-const FOLDER = 'analysis/token-economics'
+const FOLDER = 'data/token-economics'
 const SONNET = 'claude-sonnet-5-5'
 const FABLE = 'claude-fable-5-2'
 const FERRIS = botProject('ferris')
