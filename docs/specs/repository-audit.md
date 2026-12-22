@@ -28,7 +28,7 @@ _Conformance:_ conforming
 
 _Verify:_ `src/tests/cli/repo/git-overview.test.ts` - lossless injection, supported facts and unknowns, acquisition failures, physical root isolation, selectors and post-write refresh; `src/tests/cli/repo/repo.test.ts` — `runs only a declared skill's mechanical rubric items`.
 
-_Evidence:_ The offline Git overview contract fixtures passed on 21 October 2026. The named CLI contract test is part of the passing `bun run test:coverage` gate, which enforces 100% coverage across statements, branches, functions, and lines.
+_Evidence:_ The offline Git overview contract fixtures pass. The named CLI contract test is part of the passing `bun run test:coverage` gate, which enforces 100% coverage across statements, branches, functions, and lines.
 
 ### REPO-AUDIT-003 — Exact capability selection
 

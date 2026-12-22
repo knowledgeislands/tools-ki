@@ -42,7 +42,7 @@ Use `ki territory open -t ki --target zed` to open local roots. For a read-only 
 
 `--principals` and `ki territory list` follow your order of priority, and `--estate` groups its roots by the ranked territory that declares them, in path order within each. Territories with no rank follow in the usual order: Knowledge Islands first, then by name; repositories no ranked territory declares keep their path order at the end. Selecting one territory with `-t` is unaffected. Tools that read `ki territory roots`, such as `mgit --principals`, inherit the same order.
 
-The ranking comes from the Cairn store's territory register first (TERRITORY-RANK a). Each record, `roster/territories/<code>/_index.md`, carries its territory's rank, 1 highest, and the handle it joins its Capital by:
+The ranking comes from the Cairn store's territory register first. Each record, `roster/territories/<code>/_index.md`, carries its territory's rank, 1 highest, and the handle it joins its Capital by:
 
 ```yaml
 ki-id: territory:ki

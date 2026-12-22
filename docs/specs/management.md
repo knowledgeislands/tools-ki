@@ -110,19 +110,19 @@ _Evidence:_ The named CLI contract test is part of the passing `bun run test:cov
 
 ### MANAGE-011 — ~~VS Code projection diagnosis~~ (deprecated)
 
-Superseded on 25 November 2026, when `ki vscode` was retired: chezmoi's `workspaces vscode populate` and `workspaces vscode clean` own VS Code workspaces, and the trusted-folder list is maintained by hand in the chezmoi source, which `chezmoi apply` renders for each client.
+Superseded: `ki vscode` is retired, and chezmoi's `workspaces vscode populate` and `workspaces vscode clean` own VS Code workspaces, and the trusted-folder list is maintained by hand in the chezmoi source, which `chezmoi apply` renders for each client.
 
 ### MANAGE-012 — ~~Explicit VS Code projection publication~~ (deprecated)
 
-Superseded on 25 November 2026, when `ki vscode` was retired: chezmoi's `workspaces vscode populate` and `workspaces vscode clean` own VS Code workspaces, and the trusted-folder list is maintained by hand in the chezmoi source, which `chezmoi apply` renders for each client.
+Superseded: `ki vscode` is retired, and chezmoi's `workspaces vscode populate` and `workspaces vscode clean` own VS Code workspaces, and the trusted-folder list is maintained by hand in the chezmoi source, which `chezmoi apply` renders for each client.
 
 ### MANAGE-013 — ~~Typed VS Code store projection~~ (deprecated)
 
-Superseded on 25 November 2026, when `ki vscode` was retired: chezmoi's `workspaces vscode populate` and `workspaces vscode clean` own VS Code workspaces, and the trusted-folder list is maintained by hand in the chezmoi source, which `chezmoi apply` renders for each client.
+Superseded: `ki vscode` is retired, and chezmoi's `workspaces vscode populate` and `workspaces vscode clean` own VS Code workspaces, and the trusted-folder list is maintained by hand in the chezmoi source, which `chezmoi apply` renders for each client.
 
 ### MANAGE-018 — ~~Obsolete VS Code project removal~~ (deprecated)
 
-Superseded on 25 November 2026, when `ki vscode` was retired: chezmoi's `workspaces vscode populate` and `workspaces vscode clean` own VS Code workspaces, and the trusted-folder list is maintained by hand in the chezmoi source, which `chezmoi apply` renders for each client.
+Superseded: `ki vscode` is retired, and chezmoi's `workspaces vscode populate` and `workspaces vscode clean` own VS Code workspaces, and the trusted-folder list is maintained by hand in the chezmoi source, which `chezmoi apply` renders for each client.
 
 ## MCP source releases
 
