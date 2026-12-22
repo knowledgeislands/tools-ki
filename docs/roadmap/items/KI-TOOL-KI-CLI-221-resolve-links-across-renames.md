@@ -10,7 +10,7 @@ ki-horizon: now
 ki-size: m
 ki-assignee: work/ki.tools
 ki-status: awaiting-review
-ki-blocks: [KI-TOOL-KI-CLI-225]
+ki-blocks: []
 ki-blocked-by: []
 ki-baseline-ref: 3c1ac899914aafad58ff86fda982f9bd446d1126
 ki-created-at: 2026-12-07T15:10:00Z
