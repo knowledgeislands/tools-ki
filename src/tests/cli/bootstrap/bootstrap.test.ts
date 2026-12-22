@@ -20,7 +20,7 @@ describe('[ki bootstrap]', () => {
     expect(bootstrapped).toEqual({
       exitCode: 0,
       output: `created KI agent configuration for chatgpt-codex
-canonical backpack already installed\tarchive 0570c2a9076f3e889a647906c3df9c1cb1fa83cc4b565498e1463b0a6b7b2b37
+canonical backpack already installed\tarchive 6c5e29956c064ea4e165aba32ae45096f3003dd90807553bc851cc347f478b99
 ki-bootstrap for chatgpt-codex installed
 ki-next for chatgpt-codex installed
 ki-plan for chatgpt-codex installed
@@ -33,7 +33,7 @@ ki-work-design for chatgpt-codex installed
     })
     expect(repeated).toEqual({
       exitCode: 0,
-      output: `canonical backpack already installed\tarchive 0570c2a9076f3e889a647906c3df9c1cb1fa83cc4b565498e1463b0a6b7b2b37
+      output: `canonical backpack already installed\tarchive 6c5e29956c064ea4e165aba32ae45096f3003dd90807553bc851cc347f478b99
 ki-bootstrap for chatgpt-codex already installed
 ki-next for chatgpt-codex already installed
 ki-plan for chatgpt-codex already installed
@@ -47,7 +47,7 @@ ki-work-design for chatgpt-codex already installed
     expect(refreshed).toEqual({
       exitCode: 0,
       output: `refreshed KI agents: chatgpt-codex
-canonical backpack already installed\tarchive 0570c2a9076f3e889a647906c3df9c1cb1fa83cc4b565498e1463b0a6b7b2b37
+canonical backpack already installed\tarchive 6c5e29956c064ea4e165aba32ae45096f3003dd90807553bc851cc347f478b99
 refreshed ki configuration: 1 agents, 1 backpacks, 8 skills
 ki-bootstrap for chatgpt-codex already installed
 ki-next for chatgpt-codex already installed
