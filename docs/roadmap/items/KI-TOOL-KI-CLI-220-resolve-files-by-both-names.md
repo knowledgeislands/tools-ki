@@ -9,12 +9,12 @@ ki-priority: medium
 ki-horizon: now
 ki-size: m
 ki-assignee: work/ki.tools
-ki-status: in-progress
+ki-status: awaiting-review
 ki-blocks: [KI-TOOL-KI-CLI-225]
 ki-blocked-by: []
 ki-baseline-ref: 82d72d23b26fd8a518e103e3e11b11a2b0607830
 ki-created-at: 2026-12-07T15:10:00Z
-ki-updated-at: 2026-12-08T02:58:00Z
+ki-updated-at: 2026-12-22T15:30:00Z
 ---
 
 # KI-TOOL-KI-CLI-220: Resolve both file names
@@ -60,6 +60,34 @@ tools-ki only.
 ### Package
 
 ki.tools.
+
+## Review
+
+### Delivered
+
+Delivered at `5b31d9a1`, with the reader fix `3c1ac899`, on baseline `82d72d23`, released in v0.21.0, within the boundary; nothing excluded. The delivery is recorded in `CHANGELOG.md`'s Pre-1.0 baseline (File names read in both forms).
+
+### Change Summary
+
+- `src/core/filesystem/names.ts`: the both-names resolver, with one warning for an old name and a failure for both.
+- `src/core/work/base.ts` and `src/commands/work/index.ts`: `ki work base` reads the file the resolver found.
+- Tests and `CHANGELOG.md`.
+
+### Verification
+
+`bun run test` (Vitest) on `main` at `ad3f97b3`, 22 December 2026: 110 files, 1,871 tests passed; `ki repo audit` passes.
+
+### Outstanding concerns
+
+None for this record; the migration's wider gaps are KI-TOOL-KI-CLI-226's.
+
+### Post-change review
+
+The goal holds: a store file is found by its kebab-case name first and its old name second, and both present fails. Regression risk is low. Ready for acceptance.
+
+### Mini recap
+
+Store files resolve by both names, released in v0.21.0, with the gate clean. Proposed learning: resolve a rename window through one resolver every reader shares.
 
 ## Discussion
 

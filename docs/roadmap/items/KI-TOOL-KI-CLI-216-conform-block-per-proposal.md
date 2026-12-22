@@ -9,12 +9,12 @@ ki-priority: medium
 ki-size: s
 ki-assignee: work/ki.tools
 ki-horizon: now
-ki-status: ready
+ki-status: awaiting-review
 ki-blocks: []
 ki-blocked-by: []
 ki-baseline-ref: 7ab43ec8aa96dbd3180f8e5c4db20dd5d8d12e6f
 ki-created-at: 2026-12-06T04:50:00Z
-ki-updated-at: 2026-12-06T04:50:00Z
+ki-updated-at: 2026-12-22T15:30:00Z
 ---
 
 # KI-TOOL-KI-CLI-216: Conform blocks per proposal
@@ -62,6 +62,33 @@ tools-ki only.
 ### Package
 
 ki.tools.
+
+## Review
+
+### Delivered
+
+Delivered at `f807cf5a` on baseline `a93535be`, released in v0.20.0, within the boundary; nothing excluded. The delivery is recorded in `CHANGELOG.md`'s Pre-1.0 baseline (`ki repo conform` withholds a repair only for a failure in another skill that shares its group).
+
+### Change Summary
+
+- `src/core/runtime/publication.ts`: `groupConformPublication` blocks a group only for a failure in another skill joined by a declared dependency or shared write target.
+- `src/tests/cli/repo/conform-writes.test.ts` and `CHANGELOG.md`.
+
+### Verification
+
+`bun run test` (Vitest) on `main` at `ad3f97b3`, 22 December 2026: 110 files, 1,871 tests passed; `ki repo audit` passes.
+
+### Outstanding concerns
+
+None.
+
+### Post-change review
+
+The goal holds: a skill's independent repairs land while an unrelated item of the same skill fails, and the exit code stays 1 while any failure remains. Regression risk is low; the dependency and shared-target hazard is still guarded. Ready for acceptance.
+
+### Mini recap
+
+Conform blocks repairs per proposal, released in v0.20.0, with the gate clean. Proposed learning: block on the dependency that makes a hazard, not on the unit that groups it.
 
 ## Discussion
 

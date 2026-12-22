@@ -9,12 +9,12 @@ ki-priority: medium
 ki-horizon: now
 ki-size: s
 ki-assignee: work/ki.tools
-ki-status: in-progress
+ki-status: awaiting-review
 ki-blocks: [KI-TOOL-KI-CLI-225]
 ki-blocked-by: []
 ki-baseline-ref: 82d72d23b26fd8a518e103e3e11b11a2b0607830
 ki-created-at: 2026-12-07T15:10:00Z
-ki-updated-at: 2026-12-08T02:59:00Z
+ki-updated-at: 2026-12-22T15:30:00Z
 ---
 
 # KI-TOOL-KI-CLI-223: Write kebab-case file names
@@ -60,6 +60,33 @@ tools-ki only.
 ### Package
 
 ki.tools.
+
+## Review
+
+### Delivered
+
+Delivered at `51e8ef1f` on baseline `ca7c054e`, released in v0.21.0, within the boundary; nothing excluded. The delivery is recorded in `CHANGELOG.md`'s Pre-1.0 baseline (Kebab-case names written).
+
+### Change Summary
+
+- `src/core/filesystem/names.ts`: `fileNameFor` and `slugTitle` name a file from a title in lowercase kebab-case, refuse a title with no letter or digit, and keep record identifiers, fixed names and underscore or dot leads.
+- `README.md` and `CHANGELOG.md`.
+
+### Verification
+
+`bun run test` (Vitest) on `main` at `ad3f97b3`, 22 December 2026: 110 files, 1,871 tests passed; `ki repo audit` passes.
+
+### Outstanding concerns
+
+No command names a file from a title yet, so nothing is rewired; a command that does takes `fileNameFor`.
+
+### Post-change review
+
+The goal holds: one function names files in kebab-case under the acceptance's cases. Regression risk is nil while no command calls it. Ready for acceptance.
+
+### Mini recap
+
+Kebab-case file naming, released in v0.21.0, with the gate clean. Proposed learning: land the naming rule before the commands that need it.
 
 ## Discussion
 

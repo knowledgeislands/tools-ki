@@ -9,12 +9,12 @@ ki-priority: medium
 ki-horizon: now
 ki-size: s
 ki-assignee: work/ki.tools
-ki-status: in-progress
+ki-status: awaiting-review
 ki-blocks: [KI-TOOL-KI-CLI-225]
 ki-blocked-by: []
 ki-baseline-ref: 82d72d23b26fd8a518e103e3e11b11a2b0607830
 ki-created-at: 2026-12-07T15:10:00Z
-ki-updated-at: 2026-12-08T02:59:00Z
+ki-updated-at: 2026-12-22T15:30:00Z
 ---
 
 # KI-TOOL-KI-CLI-222: Byte-exact path comparison
@@ -59,6 +59,33 @@ tools-ki only.
 ### Package
 
 ki.tools.
+
+## Review
+
+### Delivered
+
+Delivered at `ca7c054e`, with the reader fix `3c1ac899`, on baseline `5b31d9a1`, released in v0.21.0, within the boundary; nothing excluded. The delivery is recorded in `CHANGELOG.md`'s Pre-1.0 baseline (Paths compared byte by byte).
+
+### Change Summary
+
+- `src/core/estate/hooks.ts` and `src/core/estate/host.ts`: tracked paths compared byte for byte, so a case-only rename is seen.
+- Tests and `CHANGELOG.md`.
+
+### Verification
+
+`bun run test` (Vitest) on `main` at `ad3f97b3`, 22 December 2026: 110 files, 1,871 tests passed; `ki repo audit` passes.
+
+### Outstanding concerns
+
+None.
+
+### Post-change review
+
+The goal holds: estate checks no longer treat a case-only difference as the same path. Regression risk is low. Ready for acceptance.
+
+### Mini recap
+
+Byte-exact path comparison, released in v0.21.0, with the gate clean. Proposed learning: never trust a case-insensitive filesystem's answer about a tracked path.
 
 ## Discussion
 
