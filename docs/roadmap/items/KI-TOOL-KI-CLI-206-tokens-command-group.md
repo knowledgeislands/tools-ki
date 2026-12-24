@@ -147,3 +147,7 @@ The four subcommands share one aggregator and one data format, and `snapshot` is
 ### Specification
 
 The [TOKENS area](../../specs/tokens.md) is drafted with this record, status proposed, every requirement `pending`. It cites the snapshot standard rather than restating it, and records the reader and adapter contracts and the baseline-parity rules this repository owns.
+
+### Follow-on at acceptance
+
+On Kris's acceptance of this record, Ferris tells Gilder, who keeps `ki-env-tokenomics`. The SNAPSHOT mode that Boundary says Gilder switches to the command lives in the Cairn store no longer: cairn.apex's Token economics change (00) was removed at the 5 December 2026 tidy ([last version at `2e99e20e1^`](https://github.com/krisb/ki-cairn-store/blob/2e99e20e1fa7bc91e4f227391d70ac1bebb6a11e/work/cairn/cairn.apex/00-token-economics.change.md)). The mode now lives in the ki-agent-backpack skill `ki-env-tokenomics` (its `SKILL.md` Mode SNAPSHOT and `references/mode-snapshot.md`), and already runs through `ki tokens`, as the change's step 10 recorded (backpack `5c145f3e1`, fix `0d68d04c0`), so Gilder has only to confirm that the switch is complete and that the format `token-economics/1`, marked proposed until Kris reviews it, is settled. Acceptance is Kris's; this note changes no status.
