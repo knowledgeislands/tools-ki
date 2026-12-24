@@ -3,6 +3,7 @@ ki-id: KI-TOOL-KI-CLI-233
 ki-area: CLI
 title: Drop old file names
 ki-kind: deliver
+ki-project: tools-burndown
 ki-purpose: capability
 ki-priority: low
 ki-size: s
