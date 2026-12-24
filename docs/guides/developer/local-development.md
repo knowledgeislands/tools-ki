@@ -13,7 +13,7 @@ Run the checkout without changing any installation:
 ./bin/ki doctor
 ```
 
-This source entry point requires Bun and runs the typed command modules in `src/` directly.
+This source entry point is a POSIX shell launcher that needs Bun but not a Bun on `PATH`: it takes `bun` from `PATH`, then `$BUN_INSTALL/bin`, `~/.bun/bin`, the mise shims, `/opt/homebrew/bin` and `/usr/local/bin`, so it also runs from a non-login shell such as plain SSH. It runs the typed command modules in `src/` directly.
 
 ## Test shell completions
 
