@@ -3,7 +3,7 @@ import { xdgConfigHome } from '../../core/paths.ts'
 import { configuredCairnStore, readCairnConfiguration } from '../../core/work/store.ts'
 
 /**
- * Finds the rig's Cairn store, whose territory register ranks territories, where `ki work banner`
+ * Finds the rig's Cairn store, whose territory register ranks territories, as `ki work status`
  * finds it: `MCP_CAIRN_STORE`, then the rig's Cairn configuration. An unreadable configuration is a
  * warning, and territories keep their configuration ranking.
  */

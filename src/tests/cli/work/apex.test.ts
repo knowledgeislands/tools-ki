@@ -15,7 +15,7 @@ const markdown = (fields: Fields, body: string): string =>
     .flatMap(([key, value]) => (value === undefined ? [] : [`${key}: ${value}`]))
     .join('\n')}\n---\n\n${body}`
 
-/** A package's entry file, with every field the status and banner read, the given ones over them. */
+/** A package's entry file, with every field status reads, the given ones over them. */
 const entry = (id: string, fields: Fields = {}): string =>
   markdown(
     {
@@ -30,7 +30,7 @@ const entry = (id: string, fields: Fields = {}): string =>
       'ki-workers': '\n  - id: actor:ward\n    role: governor\n    status: active',
       ...fields
     },
-    `# ${id}\n\n## Held\n\nNone.\n`
+    `# ${id}\n`
   )
 
 const meeting = (id: string, participants?: string): string =>
@@ -50,7 +50,7 @@ const change = (revised: string, lines: readonly string[], inputs?: string): str
     ['# A change', '', '## 5. Steps', '', ...lines, ''].join('\n')
   )
 
-/** The roster and an empty registry, which every banner reads. */
+/** The roster and an empty registry, which the stores here carry. */
 const roster = async (box: Sandbox): Promise<void> => {
   await box.project.write('store/roster/roles/governor/_index.md', markdown({ 'ki-glyph': '🏛️' }, '# Governor\n'))
   await box.project.write('store/roster/actors/ward/_index.md', markdown({ 'ki-name': 'Ward' }, '# Ward\n'))
@@ -117,88 +117,6 @@ const unmoved = async (): Promise<Sandbox> => {
 const run = (box: Sandbox, command: string) => box.run(command, { now })
 
 describe('ki work reads old top ids as their new ones', () => {
-  test('a banner named by an old id, sub-package or seat reads the apex package, with a note', async () => {
-    const box = await moved()
-    const top = await run(box, 'ki work banner ex.summit --no-art')
-    expect(top.exitCode).toBe(0)
-    expect(top.stderr).toBe('ki: note: ex.summit is read as ex.apex\n')
-    expect(top.stdout).toContain('📦 package · changes 2 · open 0 · held none · meetings 2')
-    expect(top.stdout).toContain('- 👤 defer · Wait on True North · owner · after tn.apex Renames (88) step 2')
-    expect(top.stdout).toContain('- 👤 defer · Wait on itself · owner · after Alpha (10)')
-    expect(top.stdout).toContain('Ward (🏛️ 🔑 ex.apex)')
-    const sub = await run(box, 'ki work banner ex.summit+sub --short')
-    expect(sub.exitCode).toBe(0)
-    expect(sub.stderr).toBe('ki: note: ex.summit+sub is read as ex.apex+sub\n')
-    const seat = await run(box, 'ki work banner ex.summit@governor --short')
-    expect(seat.stderr).toBe('ki: note: ex.summit@governor is read as ex.apex\n')
-    expect(seat.stdout).toContain('Ward (🏛️ 🔑 ex.apex)')
-    const truenorth = await run(box, 'ki work banner fam.summit --short')
-    expect(truenorth.stderr).toBe('ki: note: fam.summit is read as tn.apex\n')
-    const current = await run(box, 'ki work banner tn.apex --short')
-    expect(current.stderr).toBe('')
-  })
-
-  test('a banner named by a path reads its package from the working directory or the store, old folders read anew', async () => {
-    const box = await moved()
-    const store = `${await realpath(box.project.path)}/store`
-    const fromHere = await run(box, 'ki work banner store/work/ex/ex.summit/sub --short')
-    expect(fromHere.exitCode).toBe(0)
-    expect(fromHere.stderr).toBe(`ki: note: store/work/ex/ex.summit/sub is read as ${store}/work/ex/ex.apex/sub\n`)
-    const fromStore = await run(box, 'ki work banner work/tn/tn.apex/88-renames.change.md --short')
-    expect(fromStore.exitCode).toBe(0)
-    expect(fromStore.stderr).toBe('')
-    expect(fromStore.stdout).toContain('(🏛️ 🔑 tn.apex)')
-    box.setEnv({ MCP_CAIRN_STORE: undefined })
-    const given = await run(box, 'ki work banner work/fam/fam.summit --store store --short')
-    expect(given.stderr).toBe(`ki: note: work/fam/fam.summit is read as ${store}/work/tn/tn.apex\n`)
-    const unconfigured = await run(box, 'ki work banner store/work/ex/ex.apex --short')
-    expect(unconfigured.exitCode).toBe(0)
-    expect(unconfigured.stderr).toBe('')
-    const missing = await run(box, 'ki work banner work/ex/ex.summit --short')
-    expect(missing.exitCode).toBe(1)
-    expect(missing.stderr).toContain(`no path work/ex/ex.summit in ${await realpath(box.project.path)}\n`)
-  })
-
-  test('a meeting named by an old or new id, with or without meeting:, or by its folder, is found with a note when aliased', async () => {
-    const box = await moved()
-    const result = await run(
-      box,
-      'ki work banner tn.apex --short --meeting meeting:fam.summit.legal-agenda --meeting ex.apex.call --meeting meetings/fam.summit/20261202-legal-agenda/_index.md --meeting meetings/tn.apex/20261202-legal-agenda/ --meeting ex.summit.call'
-    )
-    expect(result.exitCode).toBe(0)
-    expect(result.stderr).toBe(
-      [
-        'ki: note: meeting meeting:fam.summit.legal-agenda is read as tn.apex.legal-agenda',
-        'ki: note: meeting ex.apex.call is read as ex.summit.call',
-        'ki: note: meeting meetings/fam.summit/20261202-legal-agenda/_index.md is read as tn.apex.legal-agenda',
-        ''
-      ].join('\n')
-    )
-    expect(result.stdout).toContain(
-      '🤝 in tn.apex.legal-agenda · with Kin, ex.summit.call, tn.apex.legal-agenda · with Kin, tn.apex.legal-agenda · with Kin, ex.summit.call'
-    )
-    const unknown = await run(box, 'ki work banner tn.apex --short --meeting meetings/ex.summit/nothing')
-    expect(unknown.exitCode).toBe(1)
-    expect(unknown.stderr).toContain('no meeting meetings/ex.summit/nothing in')
-  })
-
-  test('a store not yet moved still reads its summit ids as they are, and finds a new id under its summit folder', async () => {
-    const box = await unmoved()
-    const old = await run(box, 'ki work banner ex.summit --short --meeting ex.summit.call')
-    expect(old.exitCode).toBe(0)
-    expect(old.stderr).toBe('')
-    const early = await run(box, 'ki work banner ex.apex --short --meeting ex.apex.call')
-    expect(early.exitCode).toBe(0)
-    expect(early.stderr).toBe(
-      'ki: note: ex.apex is read as ex.summit\nki: note: meeting ex.apex.call is read as ex.summit.call\n'
-    )
-    const truenorth = await run(box, 'ki work banner tn.apex --short')
-    expect(truenorth.stderr).toBe('ki: note: tn.apex is read as fam.summit\n')
-    const none = await run(box, 'ki work banner ex.nowhere')
-    expect(none.exitCode).toBe(1)
-    expect(none.stderr).toContain('no work package ex.nowhere in')
-  })
-
   test('status reads an old ki-id and ki-parent as the folder ids, and places a child of an old top id beneath its apex', async () => {
     const box = await moved()
     const result = await run(box, 'ki work status --all --view tree')
@@ -236,6 +154,27 @@ describe('ki work reads old top ids as their new ones', () => {
 })
 
 describe('ki work resolve', () => {
+  test('reads past a package entry with no usable front matter, a meeting entry with none and a store with no meetings', async () => {
+    const box = await sandbox()
+    box.setEnv({ MCP_CAIRN_STORE: `${box.project.path}/store` })
+    await box.project.write('store/work/ex/ex.bare/_index.md', '# No front matter\n')
+    await box.project.write('store/work/ex/ex.broken/_index.md', '---\n: [\n---\n')
+    await box.project.write('store/work/ex/ex.list/_index.md', '---\n- a\n---\n')
+    await box.project.write('store/meetings/ex.apex/20261204-broken/_index.md', '---\n: [\n---\n')
+    const result = await run(box, 'ki work resolve ex.bare ex.broken ex.list --format json')
+    expect(result.exitCode).toBe(0)
+    expect((JSON.parse(result.stdout) as { names: { kind: string | null }[] }).names.map((name) => name.kind)).toEqual([
+      null,
+      null,
+      null
+    ])
+    const bare = await sandbox()
+    bare.setEnv({ MCP_CAIRN_STORE: `${bare.project.path}/store` })
+    await bare.project.write('store/work/ex/ex.apex/_index.md', entry('ex.apex'))
+    const none = await run(bare, 'ki work resolve meeting:ex.apex.call --format json')
+    expect((JSON.parse(none.stdout) as { names: { kind: string | null }[] }).names[0]?.kind).toBeNull()
+  })
+
   const FORMS =
     'ex.summit ex.summit+sub ex.summit@governor fam.summit meeting:fam.summit.legal-agenda ex.summit.call ex.summit-forge store/work/ex/ex.summit/sub work/fam/fam.summit/88-renames.change.md meetings/ex.summit/nothing'
 

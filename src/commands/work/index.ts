@@ -2,7 +2,7 @@ import { resolve } from 'node:path'
 import { Command, Option } from 'commander'
 import type { KiContext } from '../../context.ts'
 import { declaredRepositoryIdentity, readRepositoryDeclaration } from '../../core/configuration/index.ts'
-import { grammarError, KiExit } from '../../core/errors.ts'
+import { KiExit } from '../../core/errors.ts'
 import { xdgConfigHome } from '../../core/paths.ts'
 import { resolveRepository } from '../../core/repository/index.ts'
 import { requiredLocalRegistry } from '../../core/storage/index.ts'
@@ -13,13 +13,6 @@ import {
   type BaseMovedFile,
   checkChangeDocumentInputs
 } from '../../core/work/base.ts'
-import {
-  enclosingWorkPackage,
-  locatePackagePath,
-  locateWorkPackage,
-  readSessionMeetings,
-  readWorkPackageBanner
-} from '../../core/work/package.ts'
 import { type ResolvedWorkName, resolveWorkNames, type WorkResolveReport } from '../../core/work/resolve.ts'
 import {
   deriveWorkViews,
@@ -30,9 +23,8 @@ import {
   type WorkViewLine,
   workViews
 } from '../../core/work/status.ts'
-import { configuredCairnStore, readCairnConfiguration, resolveCairnStore } from '../../core/work/store.ts'
+import { readCairnConfiguration, resolveCairnStore } from '../../core/work/store.ts'
 import { presentation, renderTree, type TreeEntry } from '../presentation/index.ts'
-import { renderBanner, staleAsks } from './banner.ts'
 
 const viewLabels: Readonly<Record<WorkView, { readonly glyph: string; readonly label: string; readonly key: string }>> =
   {
@@ -200,68 +192,6 @@ const renderResolve = (report: WorkResolveReport): string => {
 const STORE_OPTION_HELP =
   "the Cairn store clone; default, MCP_CAIRN_STORE, then [store] path in the rig's cairn/config.toml"
 
-/** A live count from the session: a whole number, zero or more. */
-const liveCount = (value: string): number => {
-  if (!/^\d+$/.test(value)) throw grammarError(`a live count must be a whole number, zero or more, not ${value}`)
-  return Number(value)
-}
-
-const collect = (value: string, previous: readonly string[] = []): readonly string[] => [...previous, value]
-
-/** A run the session has running, `<what> · run/<name> · at <time>`, as its `🤖 do` item reads after the lead. */
-const RUN_ITEM = /^\S.*? · run\/[a-z0-9-]+ · at \S.*$/
-
-/** Work the session has deferred, `<what> · <holder> · <release>`, as its `<glyph> defer` item reads after the lead. */
-const DEFERRED_ITEM = /^\S.*? · (?:owner|run\/[a-z0-9-]+|[A-Z][A-Za-z-]*) · (?:until|after) \S.*$/
-
-const collectDeferred = (value: string, previous: readonly string[] = []): readonly string[] => {
-  if (!DEFERRED_ITEM.test(value))
-    throw grammarError(
-      `--defer takes <what> · <holder> · <release>, as "review · Ferris · until 4 December", "LATER · owner · after Beta (20)" or "merge · Moss · after the HnR team merges the release pull request", not ${value}`
-    )
-  return [...previous, value]
-}
-
-/** Stuck work the session sees, `<what> stuck · <holder> · at <time>`, as its `⛔` item reads after the glyph. */
-const STUCK_ITEM = /^\S.*?\bstuck · (?:owner|run\/[a-z0-9-]+|[A-Z][A-Za-z-]*) · at \S.*$/
-
-const collectStuck = (value: string, previous: readonly string[] = []): readonly string[] => {
-  if (!STUCK_ITEM.test(value))
-    throw grammarError(
-      `--stuck takes <what> stuck · <holder> · at <time>, as "work-model stuck · run/work-model · at 23:20", not ${value}`
-    )
-  return [...previous, value]
-}
-
-const collectRun = (value: string, previous: readonly string[] = []): readonly string[] => {
-  if (!RUN_ITEM.test(value))
-    throw grammarError(
-      `a run must read <what> · run/<name> · at <time>, as "review · run/review · at 14:05", not ${value}`
-    )
-  return [...previous, value]
-}
-
-interface BannerCommandOptions {
-  readonly store?: string
-  readonly full?: boolean
-  readonly short?: boolean
-  readonly art: boolean
-  readonly do: readonly string[]
-  readonly defer: readonly string[]
-  /** The retired running count, accepted and ignored until the output style no longer passes it. */
-  readonly running?: number
-  /** The retired queued count, accepted and ignored until the output style no longer passes it. */
-  readonly queued?: number
-  /** The retired blocked count, accepted and ignored now that `⛔` is counted from the files' Blocked clauses. */
-  readonly blocked?: number
-  readonly stuck: readonly string[]
-  readonly ask: readonly string[]
-  readonly item: readonly string[]
-  readonly headingFor?: string
-  readonly meeting: readonly string[]
-  readonly host?: string
-}
-
 export const createWorkCommand = (context: KiContext): Command => {
   const command = new Command('work').description(
     'read the work model: work packages, their state and views, and change-document bases'
@@ -351,140 +281,6 @@ export const createWorkCommand = (context: KiContext): Command => {
           if (report.documents.some((document) => document.verdict !== 'current')) throw new KiExit(1)
         }
       )
-  )
-  command.addCommand(
-    new Command('banner')
-      .description(
-        "print a work package's closing banner from the Cairn store, art included, exactly as ki-coordination lays it out"
-      )
-      .argument(
-        '[package]',
-        "the package's work id, as ki.apex, a seat's <id>@<role>, or a path to its folder, an old id read as its new one; default, the package whose folder holds the working directory"
-      )
-      .option('--store <dir>', STORE_OPTION_HELP)
-      .addOption(
-        new Option('--full', 'the Full banner: the art, roadmap and package lines (default)').conflicts('short')
-      )
-      .addOption(
-        new Option('--short', 'the Medium and Short banner: no art, roadmap or package lines').conflicts('full')
-      )
-      .option('--no-art', 'leave the art out of a Full banner')
-      .option(
-        '--do <run>',
-        'a run the session has running, <what> · run/<name> · at <time>, listed and counted as a 🤖 do item before the steps (repeatable)',
-        collectRun,
-        []
-      )
-      .option(
-        '--defer <item>',
-        "work the session has deferred, <what> · <holder> · <release>, listed and counted as a defer item before the files' (repeatable)",
-        collectDeferred,
-        []
-      )
-      .addOption(new Option('--running <n>').argParser(liveCount).hideHelp())
-      .addOption(new Option('--queued <n>').argParser(liveCount).hideHelp())
-      .addOption(new Option('--blocked <n>').argParser(liveCount).hideHelp())
-      .option(
-        '--stuck <item>',
-        "stuck work the session sees, <what> stuck · <holder> · at <time>, listed and counted as a ⛔ item after the files' blocked items, never under do (repeatable)",
-        collectStuck,
-        []
-      )
-      .option(
-        '--ask <tag>',
-        "a query tag the session's reply shows, listed first among the owner's do items, in the order given; a stale tag is skipped with a warning (repeatable)",
-        collect,
-        []
-      )
-      .option(
-        '--item <line>',
-        "a live item from the session, as <glyph> do · <what> · <holder> · at <time>, counted under its glyph's pile (repeatable)",
-        collect,
-        []
-      )
-      .option(
-        '--heading-for <line>',
-        'the line after ↪️ while the work heads for a handoff, as "draining → 👤 Handoff to supervisor"'
-      )
-      .option(
-        '--meeting <id>',
-        'a meeting the session sits in, by its id, for the meeting line with the others there (repeatable)',
-        collect,
-        []
-      )
-      .option('--host <name>', "the art scroll's host; default, [rig] name in the rig's cairn/config.toml")
-      .action(async (id: string | undefined, options: BannerCommandOptions) => {
-        if (options.running !== undefined)
-          context.stderr.write(
-            'ki: warning: --running is retired and ignored; pass each run as --do "<what> · run/<name> · at <time>"\n'
-          )
-        if (options.queued !== undefined)
-          context.stderr.write(
-            'ki: warning: --queued is retired and ignored, as queued is no longer a view; leave it out\n'
-          )
-        if (options.blocked !== undefined)
-          context.stderr.write(
-            'ki: warning: --blocked is retired and ignored, as ⛔ is counted from the Blocked clauses in the change documents; pass stuck work as --stuck "<what> stuck · <holder> · at <time>"\n'
-          )
-        const configuration = await readCairnConfiguration(xdgConfigHome(context.environment), context.homeDirectory)
-        const note = (text: string): void => {
-          context.stderr.write(`ki: note: ${text}\n`)
-        }
-        const { store, folder } =
-          id === undefined
-            ? await enclosingWorkPackage(context.workingDirectory)
-            : id.includes('/')
-              ? await (async () => {
-                  const root =
-                    options.store === undefined
-                      ? configuredCairnStore(context.environment, configuration, context.workingDirectory)
-                      : resolve(context.workingDirectory, options.store)
-                  const roots = [context.workingDirectory, ...(root === undefined ? [] : [root])]
-                  const found = await locatePackagePath(roots, id)
-                  if (found.alias) note(`${id} is read as ${found.path}`)
-                  return found
-                })()
-              : await (async () => {
-                  const root = resolveCairnStore(
-                    options.store,
-                    context.environment,
-                    configuration,
-                    context.workingDirectory
-                  )
-                  const located = await locateWorkPackage(root, id)
-                  if (located.id !== id) note(`${id} is read as ${located.id}`)
-                  return { store: root, folder: located.folder }
-                })()
-        const banner = await readWorkPackageBanner(
-          store,
-          folder,
-          await requiredLocalRegistry(context.paths.state),
-          context.paths.state
-        )
-        const meetingNotes: string[] = []
-        const meetings = await readSessionMeetings(store, options.meeting, banner.actor, meetingNotes)
-        for (const text of meetingNotes) note(text)
-        const host = options.host ?? configuration.rig
-        const timeZone = context.environment['TZ'] || undefined
-        for (const warning of [...banner.warnings, ...staleAsks(banner, options.ask)])
-          context.stderr.write(`ki: warning: ${warning}\n`)
-        context.stdout.write(
-          `${renderBanner(banner, {
-            layout: options.short ? 'short' : 'full',
-            art: options.art,
-            runs: options.do,
-            deferred: options.defer,
-            stuck: options.stuck,
-            asks: options.ask,
-            items: options.item,
-            meetings,
-            now: new Date(context.now()),
-            ...(options.headingFor === undefined ? {} : { headingFor: options.headingFor }),
-            ...(host === undefined ? {} : { host }),
-            ...(timeZone === undefined ? {} : { timeZone })
-          })}\n`
-        )
-      })
   )
   command.addCommand(
     new Command('resolve')

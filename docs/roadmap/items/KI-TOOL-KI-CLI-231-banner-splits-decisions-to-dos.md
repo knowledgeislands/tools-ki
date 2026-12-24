@@ -13,7 +13,7 @@ ki-blocks: []
 ki-blocked-by: []
 ki-baseline-ref: null
 ki-created-at: 2026-12-24T08:30:00Z
-ki-updated-at: 2026-12-24T08:30:00Z
+ki-updated-at: 2026-12-24T16:47:00Z
 ---
 
 # KI-TOOL-KI-CLI-231: Banner splits decisions, to-dos
@@ -34,3 +34,5 @@ The banner counts a `Do: owner` step together with Kris's questions. The Wayfind
 ## Discussion
 
 Captured by Ferris on 2026-12-24; nothing has started.
+
+Ferris, 2026-12-24: ki.guilds 20 (short reply style) and 30 (three homes for work) leave the banner without a use. The reply footer is one line, `<glyph state> · <thread line>`, and shows no counts, so no count remains to split into decisions and to-dos; no skill, hook or binding in the estate called `ki work banner`, so the command was retired, with its flags, art and the package reader behind it. The split therefore no longer applies to the footer; the Wayfinder's Escalations view keeps it. Left open for Kris to cancel or reshape; nothing here prunes it.

@@ -50,7 +50,7 @@ ki-handle: knowledge-islands
 ki-rank: 2
 ```
 
-`ki` finds the store as `ki work banner` does: `MCP_CAIRN_STORE`, then `[store] path` in the rig's `$XDG_CONFIG_HOME/cairn/config.toml`. A record that has no rank or handle yet ranks nothing, and a territory whose Capital this machine does not hold is passed over quietly. A malformed record, one whose front matter does not parse, whose `ki-id` does not name its folder, or whose rank or handle is not valid, is passed over with a warning; an unreadable Cairn configuration is a warning too.
+`ki` finds the store as `ki work status` does: `MCP_CAIRN_STORE`, then `[store] path` in the rig's `$XDG_CONFIG_HOME/cairn/config.toml`. A record that has no rank or handle yet ranks nothing, and a territory whose Capital this machine does not hold is passed over quietly. A malformed record, one whose front matter does not parse, whose `ki-id` does not name its folder, or whose rank or handle is not valid, is passed over with a warning; an unreadable Cairn configuration is a warning too.
 
 Your `ki` user configuration, `$XDG_CONFIG_HOME/ki/config.toml`, keeps a copy of the ranking as the fallback:
 
