@@ -1,7 +1,7 @@
 ---
 ki-id: KI-TOOL-KI-CLI-232
 ki-area: CLI
-title: Roadmap prune clears ki-blocks references
+title: Prune clears ki-blocks references
 ki-project: tools-burndown
 ki-kind: deliver
 ki-purpose: corrective
@@ -16,7 +16,7 @@ ki-created-at: 2026-12-24T08:30:00Z
 ki-updated-at: 2026-12-24T08:30:00Z
 ---
 
-# KI-TOOL-KI-CLI-232: Roadmap prune clears ki-blocks references
+# KI-TOOL-KI-CLI-232: Prune clears ki-blocks references
 
 ## Goal
 

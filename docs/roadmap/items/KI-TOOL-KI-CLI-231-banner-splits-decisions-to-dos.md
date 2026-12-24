@@ -1,7 +1,7 @@
 ---
 ki-id: KI-TOOL-KI-CLI-231
 ki-area: CLI
-title: Banner counts decisions and to-dos apart
+title: Banner splits decisions, to-dos
 ki-project: tools-burndown
 ki-kind: deliver
 ki-purpose: corrective
@@ -16,7 +16,7 @@ ki-created-at: 2026-12-24T08:30:00Z
 ki-updated-at: 2026-12-24T08:30:00Z
 ---
 
-# KI-TOOL-KI-CLI-231: Banner counts decisions and to-dos apart
+# KI-TOOL-KI-CLI-231: Banner splits decisions, to-dos
 
 ## Goal
 
