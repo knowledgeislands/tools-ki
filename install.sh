@@ -33,8 +33,9 @@ Install the latest verified KI release, or the exact v-prefixed semantic version
 requested.  Release archives, their canonical checksum manifest, and the
 manifest's Ed25519 signature are verified before any installed file is changed.
 
---link  Install a local-development launcher which runs this checkout's
-        src/main.ts with Bun.  It does not install a release.
+--link  Link this checkout's bin/ki, a launcher which finds Bun itself and
+        runs src/main.ts, as the installed command.  It does not install a
+        release.
 EOF
 }
 
@@ -60,7 +61,7 @@ case "${1:-}" in
 esac
 
 is_exact_version() {
-  printf '%s\n' "$1" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'
+  printf '%s\n' "$1" | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' >/dev/null
 }
 
 require_command() {
@@ -68,7 +69,7 @@ require_command() {
 }
 
 supports_ed25519_rawin() {
-  "$1" pkeyutl -help 2>&1 | grep -q -- '-rawin'
+  "$1" pkeyutl -help 2>&1 | grep -- '-rawin' >/dev/null
 }
 
 select_openssl() {
@@ -131,25 +132,20 @@ rollback_file() {
 }
 
 install_link() {
-  require_command bun
+  launcher="$script_dir/bin/ki"
   source_entry="$script_dir/src/main.ts"
   man_source="$script_dir/man/ki.1"
+  [ -x "$launcher" ] || die "local launcher not found or not executable: $launcher"
   [ -f "$source_entry" ] || die "local source entry not found: $source_entry"
   [ -f "$man_source" ] || die "local manual not found: $man_source"
 
   mkdir -p "$install_dir" "$man_install_dir"
   stage=$(mktemp -d "${TMPDIR:-/tmp}/ki-install.XXXXXX") || die 'could not create staging directory'
-  runner="$install_dir/.ki-local-runner"
-  {
-    printf '%s\n' '#!/usr/bin/env bash' 'set -euo pipefail'
-    printf 'exec bun %q "$@"\n' "$source_entry"
-  } >"$runner"
-  chmod 755 "$runner"
-  ln -s "$runner" "$stage/ki"
+  ln -s "$launcher" "$stage/ki"
   ln -s "$man_source" "$stage/ki.1"
 
   install_pair "$stage/ki" "$stage/ki.1"
-  printf 'ki: linked %s to local Bun source %s\n' "$target" "$source_entry"
+  printf 'ki: linked %s to local launcher %s\n' "$target" "$launcher"
   printf 'ki: linked %s -> %s\n' "$man_target" "$man_source"
 }
 

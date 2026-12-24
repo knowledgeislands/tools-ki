@@ -1,4 +1,4 @@
-import { access, chmod, copyFile, lstat, mkdir, readFile, writeFile } from 'node:fs/promises'
+import { access, chmod, copyFile, lstat, mkdir, readFile, readlink, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { describe, expect, test } from 'vitest'
 import packageMetadata from '../../../package.json' with { type: 'json' }
@@ -207,7 +207,7 @@ describe('install.sh', () => {
     await expect(access(join(manDir, 'ki.1'))).rejects.toThrow()
   })
 
-  test('links a Bun launcher to this checkout source entry for local development', async () => {
+  test('links the installed command to the checkout bin/ki launcher', async () => {
     const box = await installSandbox()
     const installDir = join(box.path, 'bin')
     const manDir = join(box.path, 'man1')
@@ -216,8 +216,10 @@ describe('install.sh', () => {
     })
 
     expect(result.exitCode).toBe(0)
-    expect(result.output).toContain('src/main.ts')
+    expect(result.output).toContain('bin/ki')
     expect((await lstat(join(installDir, 'ki'))).isSymbolicLink()).toBe(true)
+    expect(await readlink(join(installDir, 'ki'))).toMatch(/bin\/ki$/)
+    await expect(access(join(installDir, '.ki-local-runner'))).rejects.toThrow()
     expect(await box.exec([join(installDir, 'ki'), '--version'])).toEqual({
       exitCode: 0,
       output: `${packageMetadata.version}\n`
