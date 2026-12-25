@@ -1,4 +1,4 @@
-.TH KI 1 "2026-12-24" "Knowledge Islands" "User Commands"
+.TH KI 1 "2026-12-25" "Knowledge Islands" "User Commands"
 .SH NAME
 \&
 .PP
@@ -1063,6 +1063,12 @@ names both hooks and redundant tool ignores are removed. Unsafe files,
 unsupported lockfiles and unrecognised package or Knip configurations refuse
 publication. A dry run reports each planned write, removal and binding and
 changes nothing.
+Only a regular \fIpackage.json\fR selects the package hooks. Package hooks
+whose tools \fIpackage.json\fR does not declare are held back unless
+\fBki-engineering\fR conforms in the same run to declare them: all three
+hooks, the Husky retirement and the binding stay as they are, and conform
+warns \fBheld .githooks/\fR, naming the undeclared tools and asking for
+\fB[skills.ki-engineering]\fR in \fI.ki.toml\fR (COV-1).
 Each new file conform creates in the repository, hooks included, is staged with
 \fBgit add\fR of exactly that path and reported as \fBstaged\fR. A committed
 hook that is not the canonical text HOOK-4 compares is rewritten whole and

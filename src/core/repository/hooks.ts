@@ -44,7 +44,12 @@ const LOCK_LINE = /^\s*"husky": (?:"[^"]*"|\["husky@[^"]*",.*\]),?\s*$/
 // The lines of the common frame, as ki-principal's committed stubs and this composer write them.
 const FOR_TOOLS = /^for tool in ([\w.-]+(?: [\w.-]+)*); do$/
 const KNIP_FILES = ['knip.json', 'knip.ts'] as const
-const TOOL_PACKAGES: Readonly<Record<string, string>> = { '@commitlint/cli': 'commitlint' }
+const TOOL_PACKAGES: Readonly<Record<string, string>> = { '@biomejs/biome': 'biome', '@commitlint/cli': 'commitlint' }
+const PACKAGE_OF: Readonly<Record<string, string>> = Object.fromEntries(
+  Object.entries(TOOL_PACKAGES).map(([dependency, tool]) => [tool, dependency])
+)
+// A package refusal tests `node_modules/.bin` for one named tool, or for `$tool` below a `for tool in` line.
+const PACKAGE_BIN = /"\$root\/node_modules\/\.bin\/(\$tool|[\w.-]+)"/
 const KNIP_REMEDY = "point Knip's `husky.config` at the committed hooks by hand, then run `ki repo conform` again"
 const JSON_IGNORES = /("ignoreDependencies"\s*:\s*\[)([^\]]*)\]/g
 const JSON_EMPTY_IGNORES =
@@ -64,6 +69,7 @@ export type HookConversionEvent =
   | { readonly kind: 'hook-write'; readonly path: string; readonly dryRun: boolean }
   | { readonly kind: 'hook-remove'; readonly path: string; readonly dryRun: boolean }
   | { readonly kind: 'hook-bind'; readonly from?: string; readonly dryRun: boolean }
+  | { readonly kind: 'hook-held'; readonly tools: readonly string[] }
   | StageEvent
 
 type HookBinding = { readonly kind: 'bind'; readonly from?: string }
@@ -199,6 +205,44 @@ const hooksCall = (hooks: readonly string[], dependency: string): boolean => {
   return hooks.some((hook) =>
     commandLines(hook.split(/\r?\n/)).some((line) => !FOR_TOOLS.test(line.trim()) && call.test(line))
   )
+}
+
+/** The tools a package-variant hook requires in `node_modules/.bin`; the PATH tools it tests are not counted. */
+const packageTools = (hooks: readonly string[]): string[] =>
+  unique(
+    hooks.flatMap((hook) => {
+      const lines = hook.split(/\r?\n/).map((line) => line.trim())
+      return lines.flatMap((line, index) => {
+        const loop = FOR_TOOLS.exec(line)
+        if (loop)
+          return PACKAGE_BIN.exec(String(lines[index + 1]))?.[1] === '$tool' ? (loop[1] as string).split(' ') : []
+        const tool = PACKAGE_BIN.exec(line)?.[1]
+        return tool && tool !== '$tool' ? [tool] : []
+      })
+    })
+  )
+
+/**
+ * The package tools the canonical hooks call that package.json does not declare. Unless `ki-engineering` conforms in
+ * the same run, and so declares them, conform holds the hooks back: written now, they would refuse every commit, and
+ * the `bun install` they advise could not install an undeclared tool.
+ */
+export const heldHookTools = async (
+  root: string,
+  canonical: CanonicalHooks | null,
+  engineering: boolean
+): Promise<readonly string[]> => {
+  if (canonical === null || engineering) return []
+  const tools = packageTools(Object.values(canonical))
+  if (!tools.length) return []
+  const manifest = parseJson(await readFile(join(root, 'package.json'), 'utf8').catch(() => ''))
+  const declared = new Set(
+    ['dependencies', 'devDependencies'].flatMap((block) => {
+      const dependencies = isRecord(manifest) ? manifest[block] : undefined
+      return isRecord(dependencies) ? Object.keys(dependencies) : []
+    })
+  )
+  return tools.filter((tool) => !declared.has(PACKAGE_OF[tool] ?? tool))
 }
 
 /** Removes each named literal from an array's text, with its separator, keeping the array's layout. */
@@ -341,7 +385,9 @@ export const planHookConversion = async (
   const directory = await lstat(join(root, HOOK_DIRECTORY)).catch(() => undefined)
   if (directory && !directory.isDirectory()) refuse(`${HOOK_DIRECTORY} is not a physical directory`)
   const entries = await huskyEntries(root)
-  const manifest = await readRegular(root, 'package.json')
+  // A symlinked package.json selects the no-package hooks and is left alone, unless a Husky tree must be retired from it.
+  const regular = Boolean((await lstat(join(root, 'package.json')).catch(() => undefined))?.isFile())
+  const manifest = regular || entries ? await readRegular(root, 'package.json') : undefined
   const writes: NativeWrite[] = []
   // The placement gate is published beside the commit gate wherever ki-repo composes one; it reads no package, so
   // Knip below is told only of the commit gate.

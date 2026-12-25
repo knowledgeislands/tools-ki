@@ -89,15 +89,23 @@ const toolsKi: Readonly<Record<string, string>> = {
   '.husky/_/husky.sh': '#!/usr/bin/env sh\n'
 }
 
-const setup = async (files: Readonly<Record<string, string>>, hooksPath?: string): Promise<Sandbox> => {
+// ki-engineering declares the package tools the hooks call, so its table lets conform write them (COV-1).
+const engineeringTable = '\n[skills.ki-engineering]\n'
+
+const setup = async (
+  files: Readonly<Record<string, string>>,
+  hooksPath?: string,
+  engineering = true
+): Promise<Sandbox> => {
   const box = await sandbox()
   await box.setupExampleBackpack({ name: 'ki-repo', rubric })
+  await box.setupExampleBackpack({ name: 'ki-engineering', rubric: rubric.replace("'ki-repo'", "'ki-engineering'") })
   await box.data.write(
     'ki/backpacks/example/backpack/skills/ki-repo/scripts/rubric/contexts/canonical-hooks.ts',
     `export const canonicalHooks = () => (${JSON.stringify({ 'pre-commit': converted['.githooks/pre-commit'], 'commit-msg': converted['.githooks/commit-msg'] })})`
   )
   await box.config.write('ki/config.toml', localConfiguration)
-  await box.project.write('.ki.toml', declaration)
+  await box.project.write('.ki.toml', `${declaration}${engineering ? engineeringTable : ''}`)
   await box.project.git(['init', '-q'])
   for (const [path, content] of Object.entries(files)) await box.project.write(path, content)
   if (hooksPath) await box.project.git(['config', 'core.hooksPath', hooksPath])
@@ -226,7 +234,7 @@ test('retains an already bound prepare command after Husky', async () => {
 test('a filtered conform does not publish hooks when ki-repo is not selected', async () => {
   const box = await setup(toolsKi)
   await box.setupExampleBackpack({ name: 'ki-other', rubric: rubric.replace("'ki-repo'", "'ki-other'") })
-  await box.project.write('.ki.toml', `${declaration}\n[skills.ki-other]\n`)
+  await box.project.write('.ki.toml', `${declaration}${engineeringTable}\n[skills.ki-other]\n`)
   expect((await box.run('ki repo conform --skill ki-other', { runner: 'default' })).exitCode).toBe(0)
   expect(await exists(box, '.githooks')).toBe(false)
   expect(await exists(box, '.husky')).toBe(true)
@@ -690,4 +698,75 @@ test('refuses duplicate root Knip ignore arrays', async () => {
   expect(result.exitCode, result.output).toBe(1)
   expect(result.output).toContain('knip.ts is not an object literal the conversion can edit')
   expect(await box.project.read('knip.ts')).toBe(source)
+})
+
+const heldFinding =
+  'held .githooks/: package.json does not declare syncpack, commitlint, so the package hooks would refuse every commit; declare [skills.ki-engineering] in .ki.toml (COV-1), then run `ki repo conform` again'
+
+test('with the ki-engineering table declared, the package hooks are written though no tool is declared yet', async () => {
+  const box = await setup({ 'package.json': '{"name":"fixture"}\n' })
+  await withPrePush(box)
+  const result = await conform(box)
+  expect(result.exitCode, result.output).toBe(0)
+  expect(result.output).not.toContain('held .githooks/')
+  expect(await box.project.read('.githooks/pre-commit')).toBe(converted['.githooks/pre-commit'])
+  expect(await exists(box, '.githooks/pre-push')).toBe(true)
+  expect(await binding(box)).toBe('.githooks')
+})
+
+test('with nothing declared, all three hooks, the Husky retirement and the binding are held, with one finding', async () => {
+  const box = await setup(toolsKi, '.husky/_', false)
+  await withPrePush(box)
+  const preview = await conform(box, ' --dry-run')
+  expect(preview.output).toContain(heldFinding)
+  const result = await conform(box)
+  expect(result.output).toContain(heldFinding)
+  expect(result.output.split(heldFinding)).toHaveLength(2)
+  expect(result.output).not.toMatch(/^(?:would )?(?:write \.githooks|remove|bind|staged) /m)
+  expect(await exists(box, '.githooks')).toBe(false)
+  expect(await exists(box, '.husky/pre-commit')).toBe(true)
+  expect(await box.project.read('package.json')).toBe(toolsKiManifest)
+  expect(await binding(box)).toBe('.husky/_')
+  expect(await box.project.git(['diff', '--cached', '--name-only'])).toBe('')
+})
+
+test('tools package.json already declares are enough without the ki-engineering table', async () => {
+  const manifest = '{"devDependencies":{"@commitlint/cli":"21","lint-staged":"17","syncpack":"15"}}\n'
+  const box = await setup({ 'package.json': manifest }, undefined, false)
+  await withPrePush(box)
+  const result = await conform(box)
+  expect(result.exitCode, result.output).toBe(0)
+  expect(result.output).not.toContain('held .githooks/')
+  expect(await box.project.read('.githooks/commit-msg')).toBe(converted['.githooks/commit-msg'])
+  expect(await exists(box, '.githooks/pre-push')).toBe(true)
+  expect(await binding(box)).toBe('.githooks')
+})
+
+test('a ki-repo-only conform cannot count on ki-engineering, so undeclared tools hold the hooks', async () => {
+  const box = await setup({ 'package.json': '{"devDependencies":{"lint-staged":"17"}}\n' })
+  const result = await box.run('ki repo conform --skill ki-repo', { runner: 'default' })
+  expect(result.output).toContain(
+    'held .githooks/: package.json does not declare syncpack, commitlint, so the package hooks would refuse every commit'
+  )
+  expect(await exists(box, '.githooks')).toBe(false)
+  expect(await binding(box)).toBe('')
+})
+
+test('reads one-tool package refusals and leaves the PATH tools out of the held list', async () => {
+  const box = await setup({}, undefined, false)
+  const pathRefusal = nodeRefusal('pre-commit', 'bun shellcheck').map((line) =>
+    line.includes('node_modules/.bin/$tool') ? '  command -v "$tool" >/dev/null 2>&1 || missing="$missing $tool"' : line
+  )
+  const commitMsg = lines(header('commit-msg'), [
+    'if [ ! -x "$root/node_modules/.bin/commitlint" ]; then',
+    '  exit 1',
+    'fi'
+  ])
+  await box.data.write(
+    'ki/backpacks/example/backpack/skills/ki-repo/scripts/rubric/contexts/canonical-hooks.ts',
+    `export const canonicalHooks = () => (${JSON.stringify({ 'pre-commit': lines(header('pre-commit'), nodeRefusal('pre-commit', 'rumdl'), pathRefusal), 'commit-msg': commitMsg })})`
+  )
+  const result = await conform(box)
+  expect(result.output).toContain('held .githooks/: package.json does not declare rumdl, commitlint, so')
+  expect(await exists(box, '.githooks')).toBe(false)
 })

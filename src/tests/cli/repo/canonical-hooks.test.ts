@@ -98,6 +98,16 @@ test('uses package presence and normalises an absolute binding to the relative c
   expect(await binding(box)).toBe('.githooks')
 })
 
+test('a symlinked package.json selects the no-package hooks, as the ki-repo audit reads it', async () => {
+  const box = await setup()
+  await box.project.write('elsewhere.json', '{"name":"fixture"}\n')
+  await symlink('elsewhere.json', join(box.project.path, 'package.json'))
+  const result = await conform(box)
+  expect(result.exitCode, result.output).toBe(0)
+  expect(await box.project.read('.githooks/pre-commit')).toBe(hook('pre-commit'))
+  expect(await box.project.read('.githooks/commit-msg')).toBe(hook('commit-msg'))
+})
+
 test('a no-hook shape leaves existing hooks, Husky, package and binding untouched', async () => {
   const box = await setup('ki-repo-dotfiles-chezmoi')
   await box.project.write('.githooks/pre-commit', 'existing\n')

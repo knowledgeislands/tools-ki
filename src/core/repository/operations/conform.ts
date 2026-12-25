@@ -8,7 +8,7 @@ import { publishIndependentConformGroups } from '../../runtime/publication.ts'
 import type { Finding, FixedItem, PreparedSkill, SkillConformResult } from '../../runtime/types.ts'
 import { repositoryCanonicalHooks } from '../canonical-hooks.ts'
 import { gatherGitOverview, withGitOverviewFindings } from '../git-overview.ts'
-import { applyHookConversion, type HookConversionEvent, planHookConversion } from '../hooks.ts'
+import { applyHookConversion, type HookConversionEvent, heldHookTools, planHookConversion } from '../hooks.ts'
 import { runPreparedWithProgress, runWithProgress } from '../progress/run.ts'
 import { resolveRepositoryTargets } from '../selection.ts'
 import { createdPaths, type StageEvent, stageCreatedPaths } from '../staging.ts'
@@ -100,7 +100,13 @@ export const conformRepositories = async (
     const repositorySkill = skills.find((skill) => skill.declaration.name === 'ki-repo')
     if (repositorySkill) {
       const canonical = await repositoryCanonicalHooks(repository.root, repositorySkill)
-      const conversion = await planHookConversion(repository.root, context.runner, context.environment, canonical)
+      // Hooks whose package tools no one declares are held whole, Husky and binding included, so no gate is lost.
+      const engineering = skills.some((skill) => skill.declaration.name === 'ki-engineering')
+      const held = await heldHookTools(repository.root, canonical, engineering)
+      if (held.length) observer.event({ kind: 'hook-held', tools: held })
+      const conversion = held.length
+        ? undefined
+        : await planHookConversion(repository.root, context.runner, context.environment, canonical)
       if (conversion)
         await applyHookConversion(
           repository.root,

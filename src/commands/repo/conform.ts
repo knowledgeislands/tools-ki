@@ -73,6 +73,8 @@ const renderConformEvent = (event: RepositoryConformEvent): string => {
       return renderStage(event)
     case 'hook-bind':
       return `${event.dryRun ? 'would bind' : 'bind'} core.hooksPath .githooks${event.from ? ` (was ${event.from})` : ''}\n`
+    case 'hook-held':
+      return `${presentationText('status.warn')}: held .githooks/: package.json does not declare ${event.tools.join(', ')}, so the package hooks would refuse every commit; declare [skills.ki-engineering] in .ki.toml (COV-1), then run \`ki repo conform\` again\n`
   }
 }
 

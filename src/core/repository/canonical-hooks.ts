@@ -20,7 +20,8 @@ export const repositoryCanonicalHooks = async (root: string, skill: ResolvedSkil
   }
   if (typeof module['canonicalHooks'] !== 'function')
     throw new KiError(`${skill.identity} canonical hook data must export canonicalHooks`, 1)
-  const packaged = (await lstat(join(root, 'package.json')).catch(() => undefined)) !== undefined
+  // Only a regular package.json selects the package variant, as ki-repo's own audit reads it; a symlink does not.
+  const packaged = Boolean((await lstat(join(root, 'package.json')).catch(() => undefined))?.isFile())
   const hooks: unknown = module['canonicalHooks'](shape, packaged ? 'package' : 'no-package')
   if (hooks === null) return null
   if (
