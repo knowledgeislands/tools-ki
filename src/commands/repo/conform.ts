@@ -28,11 +28,12 @@ interface RepositoryConformOptions {
 }
 
 const renderStage = (event: Extract<RepositoryConformEvent, { kind: 'stage' }>): string => {
+  const change = event.rewritten ? 'rewritten to the canonical text' : 'new file'
   switch (event.result) {
     case 'staged':
-      return `staged ${event.path} (new file; commit it by explicit path)\n`
+      return `staged ${event.path} (${change}; commit it by explicit path)\n`
     case 'would-stage':
-      return `would stage ${event.path} (new file)\n`
+      return `would stage ${event.path} (${change})\n`
     case 'ignored':
       return `not staged ${event.path}: ignored by Git; commit it by explicit path (git add -f)\n`
     case 'not-staged':

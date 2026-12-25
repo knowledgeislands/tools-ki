@@ -391,17 +391,23 @@ export const applyHookConversion = async (
 ): Promise<void> => {
   const prepared = await prepareWrites(root, conversion.writes)
   await publishWrites(prepared, true)
+  // A committed hook is conform's own text whole, so a rewritten one is staged like a created one: the fix HOOK-4
+  // asks for lands in the index, and nothing beyond the hooks is staged.
   const created = createdPaths(conversion.writes)
+  const rewritten = conversion.writes
+    .filter((write) => !write.create && write.path.startsWith(`${HOOK_DIRECTORY}/`))
+    .map((write) => write.path)
+  const staged = [...created, ...rewritten]
   const { binding } = conversion
   for (const write of conversion.writes) observe({ kind: 'hook-write', path: write.path, dryRun })
   for (const path of conversion.removals) observe({ kind: 'hook-remove', path, dryRun })
   if (binding?.kind === 'bind') observe({ kind: 'hook-bind', ...(binding.from ? { from: binding.from } : {}), dryRun })
   if (dryRun) {
-    await stageCreatedPaths(root, created, runner, environment, true, observe)
+    await stageCreatedPaths(root, staged, runner, environment, true, observe, new Set(rewritten))
     return
   }
   await publishWrites(prepared, false)
-  await stageCreatedPaths(root, created, runner, environment, false, observe)
+  await stageCreatedPaths(root, staged, runner, environment, false, observe, new Set(rewritten))
   for (const path of conversion.removals) await rm(join(root, path), { recursive: true, force: true })
   if (binding?.kind !== 'bind') return
   const result = await runner(

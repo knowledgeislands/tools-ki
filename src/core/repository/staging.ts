@@ -9,6 +9,8 @@ export interface StageEvent {
   readonly path: string
   readonly result: StageResult
   readonly reason?: string
+  /** A committed hook rewritten whole to its canonical text, rather than a new file. */
+  readonly rewritten?: true
 }
 
 /** The paths a set of writes creates: those published create-only, so none existed before. */
@@ -16,9 +18,10 @@ export const createdPaths = (writes: readonly { readonly path: string; readonly 
   writes.filter((write) => write.create).map((write) => write.path)
 
 /**
- * Stages exactly the named new paths and reports each outcome. Conform stages only the files it
- * created itself, never anything else; commits stay with the owner, by explicit path. A path Git
- * ignores, or a directory that is no checkout, is reported so the owner commits it knowingly.
+ * Stages exactly the named paths and reports each outcome. Conform stages only the files it created
+ * itself and the committed hooks it rewrote whole to their canonical text, never anything else;
+ * commits stay with the owner, by explicit path. A path Git ignores, or a directory that is no
+ * checkout, is reported so the owner commits it knowingly.
  */
 export const stageCreatedPaths = async (
   root: string,
@@ -26,28 +29,30 @@ export const stageCreatedPaths = async (
   runner: Runner,
   environment: Environment,
   dryRun: boolean,
-  observe: (event: StageEvent) => void
+  observe: (event: StageEvent) => void,
+  rewritten: ReadonlySet<string> = new Set()
 ): Promise<void> => {
   const git = scrubbedGitEnvironment(environment)
   for (const path of paths) {
+    const kind = rewritten.has(path) ? ({ rewritten: true } as const) : {}
     if (dryRun) {
-      observe({ kind: 'stage', path, result: 'would-stage' })
+      observe({ kind: 'stage', path, result: 'would-stage', ...kind })
       continue
     }
     const ignored = await runner('git', ['-C', root, 'check-ignore', '-q', '--', path], git)
     if (ignored.exitCode === 0) {
-      observe({ kind: 'stage', path, result: 'ignored' })
+      observe({ kind: 'stage', path, result: 'ignored', ...kind })
       continue
     }
     if (ignored.exitCode !== 1) {
-      observe({ kind: 'stage', path, result: 'not-staged', reason: 'not a Git checkout' })
+      observe({ kind: 'stage', path, result: 'not-staged', reason: 'not a Git checkout', ...kind })
       continue
     }
     const added = await runner('git', ['-C', root, 'add', '--', path], git)
     observe(
       added.exitCode === 0
-        ? { kind: 'stage', path, result: 'staged' }
-        : { kind: 'stage', path, result: 'not-staged', reason: added.output.trim() || 'git add failed' }
+        ? { kind: 'stage', path, result: 'staged', ...kind }
+        : { kind: 'stage', path, result: 'not-staged', reason: added.output.trim() || 'git add failed', ...kind }
     )
   }
 }
