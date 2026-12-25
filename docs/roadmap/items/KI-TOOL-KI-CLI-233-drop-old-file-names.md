@@ -66,4 +66,4 @@ ki.tools, kept by Ferris.
 
 ### Why a hold
 
-The last territory migrates only after an outside event, more than a day away, so the work waits here, not in a package. ki.apex's TERRITORY-ORDER a and WINDOW-END a apply: the window ends when every territory is done, never on a date.
+The last territory migrates only after an outside event, more than a day away, so the work waits here, not in a package. ki.apex's territory order and window end apply: the window ends when every territory is done, never on a date.

@@ -34,7 +34,7 @@ The workspace, the core library, the front package and the five tools, with thei
 
 ### Tools veneer layout (29)
 
-This record carries the layout read at store [`b0a5bbcc`](https://github.com/krisb/ki-cairn-store/blob/b0a5bbcc35aa7e7a97816d4f9c9999b9edc7ad07/work/ki/ki.summit/29-tools-veneer-layout.change.md), its changes 1, 4 to 11 and 13 in [6](https://github.com/krisb/ki-cairn-store/blob/b0a5bbcc35aa7e7a97816d4f9c9999b9edc7ad07/work/ki/ki.summit/29-tools-veneer-layout.change.md#6-changes). Handed down to ki.tools under HAND-DOWN a (Regroup for delivery (35), 4.2, 3 December 2026) from ki.summit's [Tools veneer (12) at store `dab783f6`](https://github.com/krisb/ki-cairn-store/blob/dab783f618bb377dcf7e56bf308bdd1219dd46e3/work/ki/ki.summit/12-tools-veneer.change.md#5-steps); the change documents are deleted once this record and KI-TOOL-KI-CLI-176 stand.
+This record carries the layout read at store [`b0a5bbcc`](https://github.com/krisb/ki-cairn-store/blob/b0a5bbcc35aa7e7a97816d4f9c9999b9edc7ad07/work/ki/ki.summit/29-tools-veneer-layout.change.md), its changes 1, 4 to 11 and 13 in [6](https://github.com/krisb/ki-cairn-store/blob/b0a5bbcc35aa7e7a97816d4f9c9999b9edc7ad07/work/ki/ki.summit/29-tools-veneer-layout.change.md#6-changes). Handed down to ki.tools from ki.summit's [Tools veneer (12) at store `dab783f6`](https://github.com/krisb/ki-cairn-store/blob/dab783f618bb377dcf7e56bf308bdd1219dd46e3/work/ki/ki.summit/12-tools-veneer.change.md#5-steps); the change documents are deleted once this record and KI-TOOL-KI-CLI-176 stand.
 
 It carries Tools veneer's steps 4 and 7 to 11; steps 5 and 6 are KI-TOOL-KI-CLI-176's. Each split goes out with its own formula in the shared tap and its own release cycle.
 

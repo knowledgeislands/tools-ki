@@ -36,7 +36,7 @@ Kris, 7 December 2026: file names should move gradually to lowercase kebab-case,
 
 ### Approach
 
-One shared naming function in `src/core/filesystem/names.ts`: `slugTitle` slugs a title to lowercase letters and digits joined by single hyphens, dropping accents, and `fileNameFor(title, extension)` adds the extension and refuses a title with nothing to name it by; `kebabName` gives an existing name's kebab-case form and leaves exempt names (fixed names, dot and underscore leads, ISO 8601 basic timestamps, and record identifiers, RECORD-IDS a) as they are. The sweep of `src/` found no `ki` command that creates a file named from a title today: the writers are configuration, state, projection and batch files with fixed names, so no command needed rewiring and the manual and README show no created name. The function is what a command that does create such a file, a note, a Harbour delivery or a change document, calls.
+One shared naming function in `src/core/filesystem/names.ts`: `slugTitle` slugs a title to lowercase letters and digits joined by single hyphens, dropping accents, and `fileNameFor(title, extension)` adds the extension and refuses a title with nothing to name it by; `kebabName` gives an existing name's kebab-case form and leaves exempt names (fixed names, dot and underscore leads, ISO 8601 basic timestamps, and record identifiers) as they are. The sweep of `src/` found no `ki` command that creates a file named from a title today: the writers are configuration, state, projection and batch files with fixed names, so no command needed rewiring and the manual and README show no created name. The function is what a command that does create such a file, a note, a Harbour delivery or a change document, calls.
 
 ### Acceptance
 

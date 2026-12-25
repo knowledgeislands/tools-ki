@@ -27,7 +27,7 @@ ki-updated-at: 2026-12-04T21:20:00Z
 
 Decided (CAPITAL-INOUT): a Capital's managed working-area folders are only `+/_harbour/` (ideas) and `-/_digests/` (session digests), lowercase, and every other underscore folder is retired, `_batches` among them, with `ki repo batch` retiring under this record. Source: cairn.summit's Capital layout (12), step 15 and step 17, in the Cairn store at `work/cairn/cairn.summit/12-capital-layout.change.md`.
 
-Scree's audit of every working-folder writer, `/Users/krisbrown/.orca/bots/scree/capital-working-folders-audit-2026-12-04.md`, found the command still mounted: `src/core/batch/operations.ts` wrote and validated `+/_BATCHES/` records and `src/commands/repo/index.ts` mounted `createRepoBatchCommand`. The `ki-batch` skill that used the command was retired earlier under BATCH-RETIRE a, and ki.guilds passed BATCH-RETIRE to ki.tools on 3 December 2026 as dropping `src/core/batch/`.
+Scree's audit of every working-folder writer, `/Users/krisbrown/.orca/bots/scree/capital-working-folders-audit-2026-12-04.md`, found the command still mounted: `src/core/batch/operations.ts` wrote and validated `+/_BATCHES/` records and `src/commands/repo/index.ts` mounted `createRepoBatchCommand`. The `ki-batch` skill that used the command was retired earlier, and ki.guilds passed its retirement to ki.tools as dropping `src/core/batch/`.
 
 CAPITAL-INOUT supersedes the earlier plan to wait for KI-TOOL-KI-CLI-177's step 11 and a check on terra: the retirement is decided and needs neither.
 

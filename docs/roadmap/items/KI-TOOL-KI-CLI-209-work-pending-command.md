@@ -18,7 +18,7 @@ ki-updated-at: 2026-12-04T09:06:08Z
 
 ## Goal
 
-`ki work pending <target>` lists a standard's pending changes, the change documents in the Cairn store whose `ki-outputs` name it, read-only, so that what is still to come for a standard is read from the changes that name it and never written into the standard (02-PENDING a).
+`ki work pending <target>` lists a standard's pending changes, the change documents in the Cairn store whose `ki-outputs` name it, read-only, so that what is still to come for a standard is read from the changes that name it and never written into the standard.
 
 ## Context
 

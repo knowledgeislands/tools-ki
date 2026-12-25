@@ -24,7 +24,7 @@ ki-updated-at: 2026-12-24T16:47:00Z
 
 ## Context
 
-The banner counts a `Do: owner` step together with Kris's questions. The Wayfinder's Escalations view already splits them (ki.cairn change 37, ESC-NAME a and TODO-TELL a, consequence 2, in `work/ki/ki.cairn/37-escalations-decisions-and-to-dos.change.md` in the Cairn store); the banner should match it.
+The banner counts a `Do: owner` step together with Kris's questions. The Wayfinder's Escalations view already splits them (ki.cairn change 37, consequence 2, in `work/ki/ki.cairn/37-escalations-decisions-and-to-dos.change.md` in the Cairn store); the banner should match it.
 
 ## Boundary
 
