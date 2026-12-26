@@ -61,9 +61,7 @@ ki.tools; cairn.apex 66.
 
 ### Delivered
 
-Delivered at `007487d6` on baseline `3a1521e5`, in three commits: `080ca4db` reserves the id, `0db5dfb1` retires the holds and `007487d6` drops the parked count. Nothing excluded from the boundary.
-
-### Change Summary
+Delivered at `007487d6` on baseline `3a1521e5`, in three commits: `080ca4db` reserves the id, `0db5dfb1` retires the holds and `007487d6` drops the parked count. Nothing excluded from the boundary. Proposed learning: read a retired state as the nearest live one with a warning, so a store can move off it at its own pace.
 
 - `src/core/work/status.ts`: `on-hold` leaves the states; `retiredHoldNotes` warns; the hold entry field and the on-hold view are gone.
 - `src/core/work/package.ts`, `src/commands/work/banner.ts`, `src/commands/work/index.ts`: no hold in the banner; retired state read as With worker.
@@ -84,10 +82,6 @@ Delivered at `007487d6` on baseline `3a1521e5`, in three commits: `080ca4db` res
 ### Post-change review
 
 The goal holds: six states, four views, and an old hold read with a warning. Regression risk is low: a store with no hold reads exactly as before.
-
-### Mini recap
-
-`ki work` no longer sets any package aside. Proposed learning: read a retired state as the nearest live one with a warning, so a store can move off it at its own pace.
 
 ## Discussion
 

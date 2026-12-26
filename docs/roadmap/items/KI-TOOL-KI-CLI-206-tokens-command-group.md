@@ -91,9 +91,7 @@ ki.tools, keeper Ferris, as a new change document there.
 
 ### Delivered
 
-`ki tokens collect`, `merge`, `report` and `snapshot`, under `ki-env-tokenomics`' snapshot standard and `token-economics/1`. Baseline `f118b96fb75409832e75228d3a7485552049992a`; delivered at `49415a9d`, rebased onto `e54db26b`, with `@types/bun` 1.4.5 adopted alone at `e85f66fb`. Ferris settled the four open questions on 4 December 2026: seats a), `account` and `accounts` omitted for a follow-up; changes a), `changes` written empty for the SNAPSHOT mode to fill; shared agent classes a), a catch-all class qualified with its machine on merge, as `other:misc@sol`; report sections, the findings and recommendations headings left out entirely. Excluded, as the boundary sets: the method and format, findings, other machines' logs, the store commit, the Wayfinder tab, switching the mode, and the release.
-
-### Change Summary
+`ki tokens collect`, `merge`, `report` and `snapshot`, under `ki-env-tokenomics`' snapshot standard and `token-economics/1`. Baseline `f118b96fb75409832e75228d3a7485552049992a`; delivered at `49415a9d`, rebased onto `e54db26b`, with `@types/bun` 1.4.5 adopted alone at `e85f66fb`. Ferris settled the four open questions on 4 December 2026: seats a), `account` and `accounts` omitted for a follow-up; changes a), `changes` written empty for the SNAPSHOT mode to fill; shared agent classes a), a catch-all class qualified with its machine on merge, as `other:misc@sol`; report sections, the findings and recommendations headings left out entirely. Excluded, as the boundary sets: the method and format, findings, other machines' logs, the store commit, the Wayfinder tab, switching the mode, and the release. Proposed learning: vendoring the reference script byte for byte with a digest check made parity a standing test rather than a one-off comparison.
 
 - `src/core/tokens/model.ts`: the format's constants and types, the window, weighting, medians, `ctx_p90` and round-half-even as the baseline takes them.
 - `src/core/tokens/claude.ts` and `src/core/tokens/codex.ts`: the two readers, totals only. Claude Code calls are deduplicated by message id across files in modification order, each component the largest recorded; wakes are tracked as `collect.py` tracks them, with the compaction artefact starting none. Codex counts each `last_token_usage`, skipping a repeated total.
@@ -133,10 +131,6 @@ An independent review on 4 December 2026 came back accept with fixes; each findi
 - Parity: unchanged; no fix moves a figure `collect.py` produces. Unreadable files still count in `files` as the script counts them, and a vanished file, which stops the script, is skipped.
 - Gate after the fixes: `vitest run --coverage`, 90 files and 1,414 tests, 100% statements, branches, functions and lines, the Orca adapter's 23 unit cases now four CLI tests; `tsc --noEmit`, `biome check`, `knip`, `rumdl check`, `syncpack format --check`, `mandoc -T lint man/ki.1`, the command-inventory check and `ki repo audit --repo .` (FAIL=0): clean.
 - Gap left: another machine's unreadable logs cannot be carried in `token-economics/1`, which has no field for them, so only the snapshotting machine's are stated; the TOKENS area records it.
-
-### Mini recap
-
-Delivered the tokens command group with a parity test against the baseline; all gates pass. Proposed learning: vendoring the reference script byte for byte with a digest check made parity a standing test rather than a one-off comparison.
 
 ## Discussion
 

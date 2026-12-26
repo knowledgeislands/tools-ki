@@ -36,9 +36,7 @@ Kris, 7 December 2026: file names should move gradually to lowercase kebab-case,
 
 ### Delivered
 
-Delivered at `832aa19f` on baseline `57dac76f`, released in v0.21.0, within the boundary; nothing excluded. The delivery is recorded in `CHANGELOG.md`'s Pre-1.0 baseline (File name migration).
-
-### Change Summary
+Delivered at `832aa19f` on baseline `57dac76f`, released in v0.21.0, within the boundary; nothing excluded. The delivery is recorded in `CHANGELOG.md`'s Pre-1.0 baseline (File name migration). Proposed learning: ship the dry run as the default and the write behind a flag.
 
 - `src/commands/repo/rename-files.ts`, `src/core/repository/rename-files.ts` and `src/core/repository/index.ts`: `ki repo rename-files [--apply]` plans and applies one repository's renames with its link rewrites.
 - `man/ki.1`, `man/ki.commands.json`, tests and `CHANGELOG.md`.
@@ -54,10 +52,6 @@ The Cairn-store references, `STORE.md` and roster paths, and non-Markdown refere
 ### Post-change review
 
 The goal holds: a repository's tracked files are renamed to kebab-case with their links in one run. Regression risk is low; the command changes nothing without `--apply`. Ready for acceptance.
-
-### Mini recap
-
-The file name migration command, released in v0.21.0, with the gate clean. Proposed learning: ship the dry run as the default and the write behind a flag.
 
 ## Discussion
 

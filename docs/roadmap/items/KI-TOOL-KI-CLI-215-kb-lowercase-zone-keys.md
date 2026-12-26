@@ -77,8 +77,6 @@ ki.tools.
 
 `ki kb` reads and emits the lowercase zone keys `admin`, `journal`, `pillars`, `resources`, `inbound` and `outbound`, with default folders equal to their keys. An old key alone warns and is read as its new key, `Calendar` becoming `journal`; both forms for one zone is an error. Where a zone's default folder is absent but its old Title Case folder exists, the old folder is read with a warning, as the backpack's layout checks do. Excluded, as the boundary sets: editing Capitals' declarations or folders, the standard's own edit, and removing the fallback.
 
-### Change Summary
-
 - `src/core/kb/contract.ts`: `ZONES` renamed and `OLD_ZONE_NAMES` added.
 - `src/core/kb/authority.ts`: the key fallback, the both-forms error and the folder fallback, read from the directory so a case-insensitive file system agrees with Git; warnings go to a callback.
 - `src/core/kb/projection.ts` and `search.ts`: the callback passed through to standard error as `ki: warning:`; a mapping published under the old keys is replaced by the next index.
@@ -99,10 +97,6 @@ ki.tools.
 ### Post-change review
 
 The change follows the agreed rules. The fallback is read-only: no declaration or folder is rewritten.
-
-### Mini recap
-
-Lowercase zone keys and folders are read, with warnings for the old keys and folders; both forms of a key fail.
 
 ## Discussion
 

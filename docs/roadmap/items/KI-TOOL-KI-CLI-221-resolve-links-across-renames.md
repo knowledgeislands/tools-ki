@@ -36,9 +36,7 @@ Kris, 7 December 2026: file names should move gradually to lowercase kebab-case,
 
 ### Delivered
 
-Delivered at `33fac321` on baseline `3c1ac899`, released in v0.21.0, within the boundary; nothing excluded. The delivery is recorded in `CHANGELOG.md`'s Pre-1.0 baseline (Links resolved across renames).
-
-### Change Summary
+Delivered at `33fac321` on baseline `3c1ac899`, released in v0.21.0, within the boundary; nothing excluded. The delivery is recorded in `CHANGELOG.md`'s Pre-1.0 baseline (Links resolved across renames). Proposed learning: as for KI-TOOL-KI-CLI-220, one resolver for every link reader.
 
 - `src/core/markdown/links.ts`, `src/core/markdown/vault.ts` and `src/core/filesystem/names.ts`: relative links, wiki-links, `ki-inputs` and `ki-outputs` paths and `main` blob links resolve through the one resolver.
 - Tests and `CHANGELOG.md`.
@@ -54,10 +52,6 @@ None for this record; the migration's wider gaps are KI-TOOL-KI-CLI-226's.
 ### Post-change review
 
 The goal holds: a link to a file under either name resolves during the window. Regression risk is low. Ready for acceptance.
-
-### Mini recap
-
-Links resolve across renames, released in v0.21.0, with the gate clean. Proposed learning: as for KI-TOOL-KI-CLI-220, one resolver for every link reader.
 
 ## Discussion
 

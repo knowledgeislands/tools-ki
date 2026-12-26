@@ -64,9 +64,7 @@ ki.tools.
 
 ### Delivered
 
-Delivered at `ca7c054e`, with the reader fix `3c1ac899`, on baseline `5b31d9a1`, released in v0.21.0, within the boundary; nothing excluded. The delivery is recorded in `CHANGELOG.md`'s Pre-1.0 baseline (Paths compared byte by byte).
-
-### Change Summary
+Delivered at `ca7c054e`, with the reader fix `3c1ac899`, on baseline `5b31d9a1`, released in v0.21.0, within the boundary; nothing excluded. The delivery is recorded in `CHANGELOG.md`'s Pre-1.0 baseline (Paths compared byte by byte). Proposed learning: never trust a case-insensitive filesystem's answer about a tracked path.
 
 - `src/core/estate/hooks.ts` and `src/core/estate/host.ts`: tracked paths compared byte for byte, so a case-only rename is seen.
 - Tests and `CHANGELOG.md`.
@@ -82,10 +80,6 @@ None.
 ### Post-change review
 
 The goal holds: estate checks no longer treat a case-only difference as the same path. Regression risk is low. Ready for acceptance.
-
-### Mini recap
-
-Byte-exact path comparison, released in v0.21.0, with the gate clean. Proposed learning: never trust a case-insensitive filesystem's answer about a tracked path.
 
 ## Discussion
 

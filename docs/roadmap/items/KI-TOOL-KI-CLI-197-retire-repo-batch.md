@@ -69,9 +69,7 @@ cairn.summit's Capital layout (12), step 17; keeper Ferris.
 
 ### Delivered
 
-Delivered at `8891ff55` on baseline `aa6ff5a1`, in two commits: `62754478` removes the command, `8891ff55` retires its specification and guide. Nothing excluded from the boundary.
-
-### Change Summary
+Delivered at `8891ff55` on baseline `aa6ff5a1`, in two commits: `62754478` removes the command, `8891ff55` retires its specification and guide. Nothing excluded from the boundary. Proposed learning: a retired skill's command is easiest to retire with the folder decision that ends its contract, not on a later layout step.
 
 - Removed `src/commands/batch/index.ts`, `src/core/batch/` (`codec.ts`, `index.ts`, `operations.ts`), `src/core/work/history.ts`, which only batch close read, and `src/tests/cli/batch.test.ts`.
 - `src/commands/repo/index.ts`: the `createRepoBatchCommand` mount is gone. `src/commands/manage/completion/grammar.ts`: the repeatable `--item` for `repo batch prepare` is gone.
@@ -93,10 +91,6 @@ Delivered at `8891ff55` on baseline `aa6ff5a1`, in two commits: `62754478` remov
 ### Post-change review
 
 The goal holds against CAPITAL-INOUT: `ki` neither reads nor writes `+/_BATCHES/`, and nothing else in tools-ki served the command. Scope held: no backpack file, Capital or store was touched. Regression risk is low: nothing outside the removed modules imported them, and coverage stayed at 100% with every remaining test passing.
-
-### Mini recap
-
-`ki repo batch` and its `+/_BATCHES/` contract are gone from tools-ki. Proposed learning: a retired skill's command is easiest to retire with the folder decision that ends its contract, not on a later layout step.
 
 ## Discussion
 

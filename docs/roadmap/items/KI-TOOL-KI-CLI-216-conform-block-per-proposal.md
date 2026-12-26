@@ -67,9 +67,7 @@ ki.tools.
 
 ### Delivered
 
-Delivered at `f807cf5a` on baseline `a93535be`, released in v0.20.0, within the boundary; nothing excluded. The delivery is recorded in `CHANGELOG.md`'s Pre-1.0 baseline (`ki repo conform` withholds a repair only for a failure in another skill that shares its group).
-
-### Change Summary
+Delivered at `f807cf5a` on baseline `a93535be`, released in v0.20.0, within the boundary; nothing excluded. The delivery is recorded in `CHANGELOG.md`'s Pre-1.0 baseline (`ki repo conform` withholds a repair only for a failure in another skill that shares its group). Proposed learning: block on the dependency that makes a hazard, not on the unit that groups it.
 
 - `src/core/runtime/publication.ts`: `groupConformPublication` blocks a group only for a failure in another skill joined by a declared dependency or shared write target.
 - `src/tests/cli/repo/conform-writes.test.ts` and `CHANGELOG.md`.
@@ -85,10 +83,6 @@ None.
 ### Post-change review
 
 The goal holds: a skill's independent repairs land while an unrelated item of the same skill fails, and the exit code stays 1 while any failure remains. Regression risk is low; the dependency and shared-target hazard is still guarded. Ready for acceptance.
-
-### Mini recap
-
-Conform blocks repairs per proposal, released in v0.20.0, with the gate clean. Proposed learning: block on the dependency that makes a hazard, not on the unit that groups it.
 
 ## Discussion
 

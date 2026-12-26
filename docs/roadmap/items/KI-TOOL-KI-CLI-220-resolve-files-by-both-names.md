@@ -65,9 +65,7 @@ ki.tools.
 
 ### Delivered
 
-Delivered at `5b31d9a1`, with the reader fix `3c1ac899`, on baseline `82d72d23`, released in v0.21.0, within the boundary; nothing excluded. The delivery is recorded in `CHANGELOG.md`'s Pre-1.0 baseline (File names read in both forms).
-
-### Change Summary
+Delivered at `5b31d9a1`, with the reader fix `3c1ac899`, on baseline `82d72d23`, released in v0.21.0, within the boundary; nothing excluded. The delivery is recorded in `CHANGELOG.md`'s Pre-1.0 baseline (File names read in both forms). Proposed learning: resolve a rename window through one resolver every reader shares.
 
 - `src/core/filesystem/names.ts`: the both-names resolver, with one warning for an old name and a failure for both.
 - `src/core/work/base.ts` and `src/commands/work/index.ts`: `ki work base` reads the file the resolver found.
@@ -84,10 +82,6 @@ None for this record; the migration's wider gaps are KI-TOOL-KI-CLI-226's.
 ### Post-change review
 
 The goal holds: a store file is found by its kebab-case name first and its old name second, and both present fails. Regression risk is low. Ready for acceptance.
-
-### Mini recap
-
-Store files resolve by both names, released in v0.21.0, with the gate clean. Proposed learning: resolve a rename window through one resolver every reader shares.
 
 ## Discussion
 
