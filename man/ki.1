@@ -98,6 +98,9 @@ Link a backpack skill into configured user agent skill spaces.
 .TP
 .B ki skill remove <skill>
 Remove a KI-managed user skill link.
+.TP
+.B ki skill retired [--format <text|json>]
+List retired skill names with the skill that takes in each one's settings.
 .SS Repository options
 \&
 .TP
@@ -716,6 +719,20 @@ Add a registered skill in configured user agent skill spaces.
 .TP
 .B ki skill remove <skill>
 Remove a KI-managed user skill link.
+.TP
+.B ki skill retired [--format <text|json>]
+Print ki's whole retired-skill list in its declared order: each retired skill
+name with the skill that takes in its settings, or none. It is the list
+repository operations resolve leftover
+.B [skills.<name>]
+tables against and hand to every repository rubric as
+.BR retiredSkillNames .
+Text prints one line per retired skill.
+.B --format json
+prints a JSON array of objects with \fBskill\fR and \fBsuccessor\fR fields,
+the successor a skill name or null, so a script outside \fBki\fR can read the
+same list. The command reads no repository, configuration,
+installed backpack or network, and runs from any directory.
 .SS Repository options
 \&
 .PP

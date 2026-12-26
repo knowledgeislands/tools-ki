@@ -35,6 +35,8 @@ ki itself called backpacks "harnesses" until ki 0.17. For this one release it st
 - The `[harnesses]` table in `config.toml` is read when `[backpacks]` is absent, and is written as `[backpacks]` whenever `ki` next writes the file. A file with both is refused.
 - The first command moves `$XDG_DATA_HOME/ki/harnesses/` to `backpacks/` with one rename and leaves `harnesses` as a link to it, and moves a slot still named `*-agentic-harness` to its backpack name the same way, so every existing skill link keeps working. `ki repair --apply` and `ki repo --estate repair` then re-point links that still pass through the old names, before the next release removes them.
 
+`ki skill retired` lists the skills retired from the backpacks, each with the skill that takes in its settings or none; `--format json` prints the list as a JSON array of `{ skill, successor }` objects, and the command needs no repository, configuration, backpack or network, so a script anywhere can read the one list `ki` resolves against.
+
 An immutable private GitHub backpack archive may opt into the local GitHub CLI credential without placing a token in configuration, by declaring `auth = "github-cli"` alongside its commit-pinned codeload URL and SHA-256.
 
 [Install backpacks and activate their skills](docs/guides/user/capability-lifecycle.md) covers the installation-versus-activation boundary, the user and repository activation scopes, the private-archive declaration in full, and the refusals that protect an active capability from being removed underneath it.

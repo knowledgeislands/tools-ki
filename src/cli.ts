@@ -114,13 +114,19 @@ export const createProgram = (context: KiContext): Command => {
 const helpOrVersion = (arguments_: readonly string[]): boolean =>
   arguments_.some((argument) => ['--help', '-h', '--version', '-V'].includes(argument))
 
+/** `ki skill retired` prints ki's own retired-skill list, so a script may call it with any configuration or none. */
+const selfContained = (arguments_: readonly string[]): boolean =>
+  arguments_[0] === 'skill' && arguments_[1] === 'retired'
+
 const needsMcpInventory = (arguments_: readonly string[]): boolean =>
-  !helpOrVersion(arguments_) && !['help', 'doctor', 'diag', 'repair', 'git'].includes(arguments_[0] as string)
+  !helpOrVersion(arguments_) &&
+  !selfContained(arguments_) &&
+  !['help', 'doctor', 'diag', 'repair', 'git'].includes(arguments_[0] as string)
 
 // Every command that may read installed backpacks first moves the retired harness layout; help,
-// version and the commit-msg check never read it.
+// version, the commit-msg check and the retired-skill list never read it.
 const needsBackpackMigration = (arguments_: readonly string[]): boolean =>
-  !helpOrVersion(arguments_) && !['help', 'git'].includes(arguments_[0] as string)
+  !helpOrVersion(arguments_) && !selfContained(arguments_) && !['help', 'git'].includes(arguments_[0] as string)
 
 /** Commands that have left `ki`, each answered with one line naming its new home. */
 const movedCommands: ReadonlyMap<string, string> = new Map([

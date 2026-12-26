@@ -354,6 +354,16 @@ _Verify:_ `src/tests/cli/repo/validation.test.ts` — `hands every rubric the wh
 
 _Evidence:_ The named CLI contract test is part of the passing `bun run test:coverage` gate, which enforces 100% coverage across statements, branches, functions, and lines.
 
+### REPO-OPS-035 — Retired-skill list for scripts
+
+`ki skill retired --format json` MUST print the same retired-skill list REPO-OPS-034 hands to rubrics, as a JSON array of `{ skill, successor }` objects in the list's declared order, the successor a skill name or null, so a script outside `ki` can read the one list rather than copy it. Its default text output MUST print one line per retired skill naming its successor or that it has none. The command MUST read no repository, `ki` configuration, installed backpack or network, so it succeeds from any directory, including with a malformed user configuration; any other `--format` value MUST be a usage error.
+
+_Conformance:_ conforming
+
+_Verify:_ `src/tests/cli/skill/retired.test.ts` — `prints the whole retired-skill list as JSON in its declared order`, `prints one aligned line per retired skill by default`, `works outside any repository and without reading configuration or installed backpacks`, and `refuses an unknown format as a usage error`.
+
+_Evidence:_ The named CLI contract tests are part of the passing `bun run test:coverage` gate, which enforces 100% coverage across statements, branches, functions, and lines.
+
 ## Gaps
 
 No unbuilt candidate behaviour is in scope for this area.
