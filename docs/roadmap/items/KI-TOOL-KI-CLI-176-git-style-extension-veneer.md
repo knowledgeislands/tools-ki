@@ -5,13 +5,15 @@ title: Git-style extension veneer
 ki-project: tools-veneer
 ki-priority: medium
 ki-size: m
-ki-status: triage
+ki-status: cancelled
+ki-resolution: merged
+ki-resolution-target: KI-TOOL-KI-CLI-177
 ki-assignee: work/ki.tools
-ki-blocks: [KI-TOOL-KI-CLI-177]
+ki-blocks: []
 ki-blocked-by: []
 ki-baseline-ref: null
 ki-created-at: 2026-11-05T02:20:48Z
-ki-updated-at: 2026-12-04T08:50:00Z
+ki-updated-at: 2026-12-26T20:30:00Z
 ---
 
 # Git-style extension veneer
@@ -31,6 +33,10 @@ The first outside extension is `ki-muninn` (Muninn, Odin's raven of memory), the
 ## Boundary
 
 Dispatch, routes and listing, with completion and diagnostics covering the tools found: no extension registry, installer, version negotiation or shared library for extensions, and no change to built-in commands. The workspace, the core library and splitting tools-ki's own commands into tools are KI-TOOL-KI-CLI-177. Installing `ki-muninn` on `PATH` belongs to krisb/ki-cairn-harbour.
+
+## Cancelled
+
+Merged into KI-TOOL-KI-CLI-177 at the roadmap tidy of 26 December 2026, on Loreward's grant from Kris: the front door's steps 5 and 6 interleave with that record's step 4 and splits, so one record now carries Tools veneer's steps 4 to 11, with this record's goal, context, settled questions, completion and testing notes folded in. Nothing outstanding is left here.
 
 ## Discussion
 

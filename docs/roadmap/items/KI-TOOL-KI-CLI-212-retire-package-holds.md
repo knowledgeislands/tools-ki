@@ -8,13 +8,12 @@ ki-project: cairn
 ki-priority: high
 ki-size: s
 ki-assignee: work/ki.tools
-ki-horizon: now
-ki-status: awaiting-review
+ki-status: done
 ki-blocks: []
 ki-blocked-by: []
 ki-baseline-ref: 3a1521e52ef6ca8487c24c79c9606e2597ffab84
 ki-created-at: 2026-12-05T13:00:00Z
-ki-updated-at: 2026-12-05T13:45:00Z
+ki-updated-at: 2026-12-26T20:30:00Z
 ---
 
 # KI-TOOL-KI-CLI-212: Cairn retires package holds
@@ -82,6 +81,10 @@ Delivered at `007487d6` on baseline `3a1521e5`, in three commits: `080ca4db` res
 ### Post-change review
 
 The goal holds: six states, four views, and an old hold read with a warning. Regression risk is low: a store with no hold reads exactly as before.
+
+## Done
+
+Accepted on the review packet above.
 
 ## Discussion
 

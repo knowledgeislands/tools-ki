@@ -6,12 +6,14 @@ ki-project: tools-veneer
 ki-priority: low
 ki-size: s
 ki-assignee: work/ki.tools
-ki-status: triage
+ki-status: cancelled
+ki-resolution: merged
+ki-resolution-target: KI-TOOL-KI-CLI-177
 ki-blocks: []
 ki-blocked-by: []
 ki-baseline-ref: null
 ki-created-at: 2026-11-29T02:08:00Z
-ki-updated-at: 2026-12-04T09:06:08Z
+ki-updated-at: 2026-12-26T20:30:00Z
 ---
 
 # KI-TOOL-KI-CLI-196: Roadmap components mirror commands
@@ -30,6 +32,10 @@ Found in ki.summit's Tools veneer layout (29), gap 4, which sets the fix at Tool
 
 - **In:** the components list in `.ki.toml`, and any record's component once the list is right.
 - **Out:** the split of `ki` into packages, which KI-TOOL-KI-CLI-177 carries.
+
+## Cancelled
+
+Merged into KI-TOOL-KI-CLI-177 at the roadmap tidy of 26 December 2026, on Loreward's grant from Kris: that record's step 4 sets the components one per package, and it now carries this goal, the drift found and the interim one-line correction as an option. Nothing outstanding is left here.
 
 ## Discussion
 

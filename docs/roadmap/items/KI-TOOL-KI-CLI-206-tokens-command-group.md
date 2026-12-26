@@ -8,13 +8,12 @@ ki-project: tools-burndown
 ki-priority: medium
 ki-size: l
 ki-assignee: work/ki.tools
-ki-horizon: now
-ki-status: awaiting-review
+ki-status: done
 ki-blocks: []
 ki-blocked-by: []
 ki-baseline-ref: f118b96fb75409832e75228d3a7485552049992a
 ki-created-at: 2026-12-04T08:10:56Z
-ki-updated-at: 2026-12-04T19:45:00Z
+ki-updated-at: 2026-12-26T20:30:00Z
 ---
 
 # KI-TOOL-KI-CLI-206: Tokens command group
@@ -131,6 +130,10 @@ An independent review on 4 December 2026 came back accept with fixes; each findi
 - Parity: unchanged; no fix moves a figure `collect.py` produces. Unreadable files still count in `files` as the script counts them, and a vanished file, which stops the script, is skipped.
 - Gate after the fixes: `vitest run --coverage`, 90 files and 1,414 tests, 100% statements, branches, functions and lines, the Orca adapter's 23 unit cases now four CLI tests; `tsc --noEmit`, `biome check`, `knip`, `rumdl check`, `syncpack format --check`, `mandoc -T lint man/ki.1`, the command-inventory check and `ki repo audit --repo .` (FAIL=0): clean.
 - Gap left: another machine's unreadable logs cannot be carried in `token-economics/1`, which has no field for them, so only the snapshotting machine's are stated; the TOKENS area records it.
+
+## Done
+
+Accepted on the review packet above.
 
 ## Discussion
 

@@ -8,13 +8,12 @@ ki-purpose: capability
 ki-priority: medium
 ki-size: s
 ki-assignee: work/ki.tools
-ki-horizon: now
-ki-status: awaiting-review
+ki-status: done
 ki-blocks: []
 ki-blocked-by: []
 ki-baseline-ref: 05b77ff82eefb271eead9c26823b4a942f7317d1
 ki-created-at: 2026-12-05T22:00:00Z
-ki-updated-at: 2026-12-05T23:00:00Z
+ki-updated-at: 2026-12-26T20:30:00Z
 ---
 
 # KI-TOOL-KI-CLI-215: KB lowercase zone keys
@@ -97,6 +96,10 @@ ki.tools.
 ### Post-change review
 
 The change follows the agreed rules. The fallback is read-only: no declaration or folder is rewritten.
+
+## Done
+
+Accepted on the review packet above.
 
 ## Discussion
 

@@ -15,7 +15,7 @@ ki-blocks: []
 ki-blocked-by: []
 ki-baseline-ref: null
 ki-created-at: 2026-11-26T02:47:03Z
-ki-updated-at: 2026-12-03T07:19:08Z
+ki-updated-at: 2026-12-26T20:30:00Z
 ---
 
 # KI-TOOL-KI-CLI-186: Tolerate one bad member
@@ -68,14 +68,14 @@ tools-ki.
 
 Planning settles the exit status when some territories fail and others succeed, and whether `--json` carries the failures beside the results.
 
-Open question moved here from ki.tools' Tool adoptions (14) when ki.tools was regrouped for delivery on 3 December 2026; it waits on this record until the work is picked up, and it is the owner's to answer. Stage 2 is this record, then KI-TOOL-KI-CLI-187 and -188, and it starts only when Kris turns the `ki` tools back on (ki.tools' Held).
+Open question moved here from ki.tools' Tool adoptions (14) when ki.tools was regrouped for delivery on 3 December 2026; it waits on this record until the work is picked up, and it is the owner's to answer. Stage 2 is this record, then KI-TOOL-KI-CLI-187 and -188, the held tool updates one repository at a time. The `ki` tools are back on in local mode, so stage 2 waits only on Kris's adoption of the three. The step's pinned text is in [Tool adoptions at store `b5d84ddc31ef3a1a856f2377c556c62ebbba25bc`](https://github.com/krisb/ki-cairn-store/blob/b5d84ddc31ef3a1a856f2377c556c62ebbba25bc/work/ki/ki.tools/14-tool-adoptions.change.md#71-questions). The dated checkpoint that held this question for 7 December 2026, KI-TOOL-KI-CLI-213, was merged into this record at the roadmap tidy of 26 December 2026.
 
 **TOOLS-STAGE-2: start the switch's stage 2?**
 
-- **Context.** the outline of its ki.tools change document. Kris set the order on 24 November; the `ki` tools stay off until he turns them back on, and Ferris asks when it judges it time (ki.tools' Held).
+- **Context.** Kris set the order on 24 November 2026; the `ki` tools are back on in local mode, so stage 2 waits only on his adoption. KI-TOOL-KI-CLI-186's planning settles the exit status when some territories fail and others succeed.
 - **Query.** Adopt KI-TOOL-KI-CLI-186 to -188 and build them one at a time, each landing on your yes with a diff summary?
 - **Options.**
   - a) (recommended, confidence high - Kris's own order, and each still lands only on his yes) Yes, starting with CLI-186.
   - b) Not yet.
 
-Benefit: high (the dependency-age failures clear) · Cascade: wide (every repository `ki` audits) · Confidence: high · Waits on: Kris turning the `ki` tools back on
+Benefit: high (the dependency-age failures clear) · Cascade: wide (every repository `ki` audits) · Confidence: high · Waits on: Kris's answer

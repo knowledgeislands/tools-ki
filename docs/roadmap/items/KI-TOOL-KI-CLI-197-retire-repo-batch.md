@@ -8,13 +8,12 @@ ki-project: tools-veneer
 ki-priority: medium
 ki-size: s
 ki-assignee: work/ki.tools
-ki-horizon: now
-ki-status: awaiting-review
+ki-status: done
 ki-blocks: []
 ki-blocked-by: []
 ki-baseline-ref: aa6ff5a15c3226616c73f70b3bb55ca655b1677d
 ki-created-at: 2026-11-29T02:08:00Z
-ki-updated-at: 2026-12-04T21:20:00Z
+ki-updated-at: 2026-12-26T20:30:00Z
 ---
 
 # KI-TOOL-KI-CLI-197: Retire repo batch
@@ -91,6 +90,10 @@ Delivered at `8891ff55` on baseline `aa6ff5a1`, in two commits: `62754478` remov
 ### Post-change review
 
 The goal holds against CAPITAL-INOUT: `ki` neither reads nor writes `+/_BATCHES/`, and nothing else in tools-ki served the command. Scope held: no backpack file, Capital or store was touched. Regression risk is low: nothing outside the removed modules imported them, and coverage stayed at 100% with every remaining test passing.
+
+## Done
+
+Accepted on the review packet above.
 
 ## Discussion
 

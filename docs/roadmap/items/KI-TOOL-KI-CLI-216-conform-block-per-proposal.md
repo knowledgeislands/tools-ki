@@ -8,13 +8,12 @@ ki-purpose: capability
 ki-priority: medium
 ki-size: s
 ki-assignee: work/ki.tools
-ki-horizon: now
-ki-status: awaiting-review
+ki-status: done
 ki-blocks: []
 ki-blocked-by: []
 ki-baseline-ref: 7ab43ec8aa96dbd3180f8e5c4db20dd5d8d12e6f
 ki-created-at: 2026-12-06T04:50:00Z
-ki-updated-at: 2026-12-22T15:30:00Z
+ki-updated-at: 2026-12-26T20:30:00Z
 ---
 
 # KI-TOOL-KI-CLI-216: Conform blocks per proposal
@@ -83,6 +82,10 @@ None.
 ### Post-change review
 
 The goal holds: a skill's independent repairs land while an unrelated item of the same skill fails, and the exit code stays 1 while any failure remains. Regression risk is low; the dependency and shared-target hazard is still guarded. Ready for acceptance.
+
+## Done
+
+Accepted on the review packet above.
 
 ## Discussion
 

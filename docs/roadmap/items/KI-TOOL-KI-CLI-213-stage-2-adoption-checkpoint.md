@@ -6,12 +6,14 @@ ki-project: tools-burndown
 ki-priority: medium
 ki-size: s
 ki-assignee: work/ki.tools
-ki-status: triage
+ki-status: cancelled
+ki-resolution: merged
+ki-resolution-target: KI-TOOL-KI-CLI-186
 ki-blocks: []
 ki-blocked-by: []
 ki-baseline-ref: null
 ki-created-at: 2026-12-05T18:00:00Z
-ki-updated-at: 2026-12-05T18:00:00Z
+ki-updated-at: 2026-12-26T20:30:00Z
 ---
 
 # KI-TOOL-KI-CLI-213: Stage 2 adoption checkpoint
@@ -32,6 +34,10 @@ Each record lands only on Kris's yes, with a diff summary. The step's pinned tex
 
 - **In:** Kris's answer on adopting the three records, and starting with KI-TOOL-KI-CLI-186 when he says yes.
 - **Out:** building any of them before the answer.
+
+## Cancelled
+
+Merged into KI-TOOL-KI-CLI-186 at the roadmap tidy of 26 December 2026, on Loreward's grant from Kris: that record already carries the TOOLS-STAGE-2 question, and now carries this checkpoint's current state (the `ki` tools back on in local mode, so stage 2 waits only on adoption) and its pinned source. The 7 December review date has passed; nothing outstanding is left here.
 
 ## Discussion
 

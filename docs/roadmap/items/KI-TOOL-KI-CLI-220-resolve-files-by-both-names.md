@@ -6,15 +6,14 @@ ki-project: tools-burndown
 ki-kind: deliver
 ki-purpose: capability
 ki-priority: medium
-ki-horizon: now
 ki-size: m
 ki-assignee: work/ki.tools
-ki-status: awaiting-review
+ki-status: done
 ki-blocks: []
 ki-blocked-by: []
 ki-baseline-ref: 82d72d23b26fd8a518e103e3e11b11a2b0607830
 ki-created-at: 2026-12-07T15:10:00Z
-ki-updated-at: 2026-12-22T15:30:00Z
+ki-updated-at: 2026-12-26T20:30:00Z
 ---
 
 # KI-TOOL-KI-CLI-220: Resolve both file names
@@ -82,6 +81,10 @@ None for this record; the migration's wider gaps are KI-TOOL-KI-CLI-226's.
 ### Post-change review
 
 The goal holds: a store file is found by its kebab-case name first and its old name second, and both present fails. Regression risk is low. Ready for acceptance.
+
+## Done
+
+Accepted on the review packet above.
 
 ## Discussion
 

@@ -6,15 +6,14 @@ ki-project: tools-burndown
 ki-kind: deliver
 ki-purpose: capability
 ki-priority: medium
-ki-horizon: now
 ki-size: l
 ki-assignee: work/ki.tools
-ki-status: awaiting-review
+ki-status: done
 ki-blocks: []
 ki-blocked-by: []
 ki-baseline-ref: 57dac76f15b77a3a25789a7fd1c1da93cd9363ce
 ki-created-at: 2026-12-07T15:10:00Z
-ki-updated-at: 2026-12-22T15:30:00Z
+ki-updated-at: 2026-12-26T20:30:00Z
 ---
 
 # KI-TOOL-KI-CLI-224: File name migration command
@@ -52,6 +51,10 @@ The Cairn-store references, `STORE.md` and roster paths, and non-Markdown refere
 ### Post-change review
 
 The goal holds: a repository's tracked files are renamed to kebab-case with their links in one run. Regression risk is low; the command changes nothing without `--apply`. Ready for acceptance.
+
+## Done
+
+Accepted on the review packet above.
 
 ## Discussion
 

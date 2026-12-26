@@ -6,15 +6,14 @@ ki-project: tools-burndown
 ki-kind: deliver
 ki-purpose: capability
 ki-priority: medium
-ki-horizon: now
 ki-size: s
 ki-assignee: work/ki.tools
-ki-status: awaiting-review
+ki-status: done
 ki-blocks: []
 ki-blocked-by: []
 ki-baseline-ref: 82d72d23b26fd8a518e103e3e11b11a2b0607830
 ki-created-at: 2026-12-07T15:10:00Z
-ki-updated-at: 2026-12-22T15:30:00Z
+ki-updated-at: 2026-12-26T20:30:00Z
 ---
 
 # KI-TOOL-KI-CLI-223: Write kebab-case file names
@@ -81,6 +80,10 @@ No command names a file from a title yet, so nothing is rewired; a command that 
 ### Post-change review
 
 The goal holds: one function names files in kebab-case under the acceptance's cases. Regression risk is nil while no command calls it. Ready for acceptance.
+
+## Done
+
+Accepted on the review packet above.
 
 ## Discussion
 

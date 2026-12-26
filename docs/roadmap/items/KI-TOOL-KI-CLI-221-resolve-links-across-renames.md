@@ -6,15 +6,14 @@ ki-project: tools-burndown
 ki-kind: deliver
 ki-purpose: capability
 ki-priority: medium
-ki-horizon: now
 ki-size: m
 ki-assignee: work/ki.tools
-ki-status: awaiting-review
+ki-status: done
 ki-blocks: []
 ki-blocked-by: []
 ki-baseline-ref: 3c1ac899914aafad58ff86fda982f9bd446d1126
 ki-created-at: 2026-12-07T15:10:00Z
-ki-updated-at: 2026-12-22T15:30:00Z
+ki-updated-at: 2026-12-26T20:30:00Z
 ---
 
 # KI-TOOL-KI-CLI-221: Resolve links across renames
@@ -52,6 +51,10 @@ None for this record; the migration's wider gaps are KI-TOOL-KI-CLI-226's.
 ### Post-change review
 
 The goal holds: a link to a file under either name resolves during the window. Regression risk is low. Ready for acceptance.
+
+## Done
+
+Accepted on the review packet above.
 
 ## Discussion
 
