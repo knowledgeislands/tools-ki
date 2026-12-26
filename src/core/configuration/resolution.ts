@@ -1,6 +1,6 @@
 import type { BackpackCapability, InstalledBackpack } from '../backpack/inspection.ts'
 import { KiError } from '../errors.ts'
-import type { RetiredSkillTable } from '../rubric/index.ts'
+import type { RetiredSkill, RetiredSkillTable } from '../rubric/index.ts'
 import { type DeclaredSkill, RETIRED_SKILLS, type RepositoryDeclaration } from './declaration.ts'
 import { matchesSkillReference, parseSkillReference } from './skill-reference.ts'
 
@@ -114,6 +114,11 @@ const orderedSkills = (
 
   return ordered
 }
+
+/** ki's whole retired-skill list, in its declared order, as every rubric receives it. */
+export const RETIRED_SKILL_NAMES: readonly RetiredSkill[] = Object.freeze(
+  Object.entries(RETIRED_SKILLS).map(([skill, successor]) => Object.freeze({ skill, successor }))
+)
 
 /**
  * The declared tables resolution skipped as retired skills no declared backpack provides, given every skill it

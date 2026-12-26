@@ -344,6 +344,16 @@ _Verify:_ `src/tests/cli/repo/validation.test.ts` — `resolves a retired name i
 
 _Evidence:_ The named CLI contract tests are part of the passing `bun run test:coverage` gate, which enforces 100% coverage across statements, branches, functions, and lines.
 
+### REPO-OPS-034 — Whole retired-skill list
+
+Every repository rubric session that native `audit` and `conform` open MUST receive `ki`'s whole retired-skill list as `retiredSkillNames`, one entry per retired name in the list's declared order, each the retired `skill` with the `successor` that takes in its settings, or null where none does, whatever the audited repository declares. The list MUST be the same one REPO-OPS-033 resolves against, kept in one place, so a rubric that reads other repositories' declarations, such as `ki-repo-backpack`'s bot skill reach, can tell a retired name from a missing one.
+
+_Conformance:_ conforming
+
+_Verify:_ `src/tests/cli/repo/validation.test.ts` — `hands every rubric the whole retired-skill list with successors, whatever the repository declares`.
+
+_Evidence:_ The named CLI contract test is part of the passing `bun run test:coverage` gate, which enforces 100% coverage across statements, branches, functions, and lines.
+
 ## Gaps
 
 No unbuilt candidate behaviour is in scope for this area.

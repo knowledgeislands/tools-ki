@@ -2156,7 +2156,9 @@ A table for a retired skill resolves as before, settings and all, while a
 declared backpack still provides the skill; once none does, the table is
 skipped rather than refused, and each repository rubric receives it with the
 skill that takes in its settings, so the \fBki-repo\fR audit names it for
-removal. A table for any other skill no declared backpack provides is an error.
+removal. Each repository rubric also receives the whole retired list, every
+name with its successor, whatever the repository declares.
+A table for any other skill no declared backpack provides is an error.
 The retired skills are the shape skills \fBki-repo-project\fR and
 \fBki-repo-specifications\fR (into \fBki-repo\fR) and
 \fBki-repo-homebrew-tap\fR (into \fBki-repo-tools\fR); the knowledge-base

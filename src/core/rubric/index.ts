@@ -110,6 +110,12 @@ export interface RubricContextOptions {
    */
   readonly retiredSkills: readonly RetiredSkillTable[]
   /**
+   * The host's whole retired-skill list, every retired name with the skill that takes in its settings (null where
+   * none does), whatever this repository declares. A rubric that reads other repositories' declarations uses it to
+   * tell a retired name from a missing one.
+   */
+  readonly retiredSkillNames: readonly RetiredSkill[]
+  /**
    * Reports progress while the session works. Absent when the host is not displaying
    * progress; a rubric must produce identical findings either way and must never depend on
    * an emitted event being observed.
@@ -123,10 +129,14 @@ export interface RubricContextOptions {
   readonly gitOverview?: unknown
 }
 
-export interface RetiredSkillTable {
+/** A retired skill, with the skill that takes in its settings, or null where none does. */
+export interface RetiredSkill {
   readonly skill: string
   readonly successor: string | null
 }
+
+/** A declared table for a retired skill that the host skipped, with its successor. */
+export type RetiredSkillTable = RetiredSkill
 
 export interface PackageScriptClaim {
   readonly script: string

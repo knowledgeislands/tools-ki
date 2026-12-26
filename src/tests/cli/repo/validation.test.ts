@@ -52,9 +52,9 @@ export default {
   name: '${skill}',
   concern: 'test governance',
   ${catalogueMetadata}
-  createSession: async ({ repository, configuration, packageScriptClaims, retiredSkills }) => {
+  createSession: async ({ repository, configuration, packageScriptClaims, retiredSkills, retiredSkillNames }) => {
     const proposals = []
-    const context = { repository, configuration, packageScriptClaims, retiredSkills, propose: (proposal) => proposals.push(proposal) }
+    const context = { repository, configuration, packageScriptClaims, retiredSkills, retiredSkillNames, propose: (proposal) => proposals.push(proposal) }
     return {
       subjects: [{ families: Array.isArray(families) ? families.map(({ code }) => code) : [], context: () => context }],
       proposal: () => proposals.length === 1 ? proposals[0] : ({
@@ -1155,6 +1155,53 @@ script_exclusions = ["vendor:generate"]
           expect(result.exitCode).toBe(0)
           expect(result.output).not.toContain('provided by no declared backpack')
           expect(result.output).not.toContain('example/backpack:ki-env-binding-claude')
+          expect(result.output).toContain('example/backpack:ki-auditor')
+        }
+      })
+
+      // A rubric that reads other repositories' declarations, such as ki-repo-backpack's bot skill reach, needs the
+      // whole list to tell a retired name from a missing one, whatever the audited repository declares.
+      test('hands every rubric the whole retired-skill list with successors, whatever the repository declares', async () => {
+        const box = await sandbox()
+        await installSkillsBackpack(box.data, [{ name: 'ki-auditor', deps: [] }])
+        await box.data.write(
+          'ki/backpacks/example/backpack/skills/ki-auditor/scripts/rubric/items/index.ts',
+          expecting('ki-auditor', 'context.retiredSkillNames', [
+            { skill: 'ki-repo-project', successor: 'ki-repo' },
+            { skill: 'ki-repo-homebrew-tap', successor: 'ki-repo-tools' },
+            { skill: 'ki-repo-specifications', successor: 'ki-repo' },
+            { skill: 'ki-repo-kb-activities', successor: 'ki-repo-kb' },
+            { skill: 'ki-repo-kb-live-artifacts', successor: 'ki-repo-kb' },
+            { skill: 'ki-repo-kb-principal', successor: 'ki-repo-kb' },
+            { skill: 'ki-repo-kb-streams', successor: 'ki-repo-kb' },
+            { skill: 'ki-trades', successor: null },
+            { skill: 'ki-env-binding-claude', successor: 'ki-env-binding' },
+            { skill: 'ki-env-binding-chatgpt', successor: 'ki-env-binding' },
+            { skill: 'ki-env-binding-chezmoi', successor: 'ki-repo-dotfiles-chezmoi' },
+            { skill: 'ki-env-housekeeping-claude', successor: 'ki-env-housekeeping' },
+            { skill: 'ki-env-housekeeping-chatgpt', successor: 'ki-env-housekeeping' },
+            { skill: 'ki-env-tokenomics-claude', successor: 'ki-env-tokenomics' },
+            { skill: 'ki-env-tokenomics-chatgpt', successor: 'ki-env-tokenomics' },
+            { skill: 'ki-subagents-claude', successor: 'ki-subagents' },
+            { skill: 'ki-subagents-chatgpt', successor: 'ki-subagents' },
+            { skill: 'ki-acquire-chatgpt', successor: 'ki-acquire' },
+            { skill: 'ki-acquire-granola', successor: 'ki-acquire' },
+            { skill: 'ki-work-linear', successor: 'ki-work' },
+            { skill: 'ki-work-recurring', successor: 'ki-work' },
+            { skill: 'ki-repo-website-app', successor: 'ki-repo-website' },
+            { skill: 'ki-repo-website-content', successor: 'ki-repo-website' },
+            { skill: 'ki-repo-website-interactive', successor: 'ki-repo-website' },
+            { skill: 'ki-design-inspiration', successor: 'ki-design' }
+          ])
+        )
+        await box.project.write('.ki.toml', '[repo]\nbackpacks = ["example/backpack"]\n\n[skills.ki-auditor]\n')
+
+        const audit = await box.run('ki repo audit --reporter-levels info')
+        const conform = await box.run('ki repo conform --dry-run --reporter-levels info')
+
+        for (const result of [audit, conform]) {
+          expect(result.output).not.toContain('VIOLATION')
+          expect(result.exitCode).toBe(0)
           expect(result.output).toContain('example/backpack:ki-auditor')
         }
       })
