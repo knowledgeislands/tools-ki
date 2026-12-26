@@ -52,8 +52,7 @@ export interface LocalRegistryInspection {
 }
 
 export type LocalRegistryRemovalSelector =
-  | { readonly kind: 'key'; readonly value: string }
-  | { readonly kind: 'path'; readonly value: string }
+  { readonly kind: 'key'; readonly value: string } | { readonly kind: 'path'; readonly value: string }
 
 export interface LocalRegistryRemoval {
   readonly removed: LocalRegistryEntry

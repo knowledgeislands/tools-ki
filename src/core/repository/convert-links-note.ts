@@ -10,14 +10,7 @@ import { type Region, type Scan, scanMarkdown } from '../markdown/scan.ts'
 
 /** The ways a link is converted, each counted. */
 export type ConvertedKind =
-  | 'plain'
-  | 'alias'
-  | 'heading'
-  | 'heading-dropped'
-  | 'block-ref'
-  | 'embed-image'
-  | 'embed-note'
-  | 'embed-other'
+  'plain' | 'alias' | 'heading' | 'heading-dropped' | 'block-ref' | 'embed-image' | 'embed-note' | 'embed-other'
 
 /** The reasons a link is left as written, each counted. */
 export type LeftKind =

@@ -18,8 +18,7 @@ export interface OpenTargetAdapter {
 }
 
 export type ObservedTargetRoot =
-  | { readonly kind: 'path'; readonly value: string }
-  | { readonly kind: 'external'; readonly value: string }
+  { readonly kind: 'path'; readonly value: string } | { readonly kind: 'external'; readonly value: string }
 
 export interface TargetObservation {
   readonly source: string

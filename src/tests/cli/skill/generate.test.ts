@@ -65,7 +65,7 @@ describe('[ki dev skill generate]', () => {
     expect(await box.root.read('linked/hooks/rendered.sh')).toBe("line='worktree source'\n")
     await expect(box.root.read('local/hooks/rendered.sh')).rejects.toThrow()
     expect(await box.root.git(['status', '--porcelain'], 'local')).toBe('')
-    expect(result.output).not.toContain(primary + '/hooks/rendered.sh')
+    expect(result.output).not.toContain(`${primary}/hooks/rendered.sh`)
   })
 
   test('reports each missing and stale surface and fails until they are written', async () => {

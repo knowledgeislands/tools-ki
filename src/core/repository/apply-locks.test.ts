@@ -203,7 +203,7 @@ describe('a failure part way', () => {
       failingCommit(1, () => Promise.resolve())
     )
     const error = (await applyFileRenames(run, root, undefined, options).catch((caught: unknown) => caught)) as Error
-    expect(error.message).toBe('git commit failed in ' + root + '\nfatal: commit refused')
+    expect(error.message).toBe(`git commit failed in ${root}\nfatal: commit refused`)
     expect(String((error as { next?: string }).next)).toContain(`repository is at ${before}`)
     expect(await exists(join(root, 'docs/My Notes.md'))).toBe(true)
     expect(await exists(join(root, 'docs/my-notes.md'))).toBe(false)

@@ -70,8 +70,7 @@ export interface MechanicalRubric<Context> {
 }
 
 export type MechanicalRemediation =
-  | { readonly class: 'automatic' }
-  | { readonly class: 'diagnostic' | 'guarded'; readonly guidance: string }
+  { readonly class: 'automatic' } | { readonly class: 'diagnostic' | 'guarded'; readonly guidance: string }
 
 export interface JudgmentRubric {
   readonly scope: string
