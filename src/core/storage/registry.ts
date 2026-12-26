@@ -25,8 +25,8 @@ export interface BackpackRelease {
  */
 export const canonicalBackpackRelease: BackpackRelease = {
   id: canonicalBackpackIdentifier,
-  url: 'https://codeload.github.com/knowledgeislands/ki-agent-backpack/tar.gz/deb46d92215f1854d4b8b15ecbba832b3adb1b90',
-  sha256: 'f4c9805179b99ac251623173f04e72e154d8134bf25dfd9a59cb422c02dfc58b'
+  url: 'https://codeload.github.com/knowledgeislands/ki-agent-backpack/tar.gz/0dffc931f36b91fac2f08598056260c872a11df3',
+  sha256: '9f2200af64690818fbaa3c5008e417dc01f37fd439d8647c22386c9fc1c753fc'
 }
 
 type RegistryValue = Record<string, unknown>
