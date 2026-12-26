@@ -27,7 +27,7 @@ Kris asked for this: a `ki work` veneer with commands such as `ki work step add`
 ## Boundary
 
 - **In:** the command model for writing change documents and a package's state, put to Kris first, then the commands he agrees.
-- **Out:** the change format and the work-package standard themselves, which the backpack owns; `ki`'s wider command surface and its split into tools, which KI-TOOL-KI-CLI-176 and KI-TOOL-KI-CLI-177 carry.
+- **Out:** the change format and the work-package standard themselves, which the backpack owns; `ki`'s wider command surface and its split into tools, which KI-TOOL-KI-CLI-177 carries.
 
 ## Discussion
 
