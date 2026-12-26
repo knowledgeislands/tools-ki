@@ -194,7 +194,7 @@ describe('ki tokens collect against the baseline collect.py', () => {
     expect(Object.keys(command.bots).sort()).toEqual(Object.keys(script.bots).sort())
     // The baseline script has no background-run split, so `runs` is compared apart.
     for (const [slug, agent] of Object.entries(script.bots))
-      expect({ ...command.bots[slug], runs: undefined }).toEqual({
+      expect({ ...command.bots[slug], account: undefined, runs: undefined }).toEqual({
         ...(agent as object),
         machine: 'terra',
         runs: undefined

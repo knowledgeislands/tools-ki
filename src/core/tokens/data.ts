@@ -72,8 +72,9 @@ const block = object({ i: number, cc: number, cr: number, o: number, calls: numb
 const median = nullable(number)
 
 /**
- * The parts of `token-economics/1` (§4.7) that `merge`, `report` and `snapshot` read. Fields this command does not
- * read, such as an agent's `account`, are let be, and a wake kind it does not know is read under `other`.
+ * The parts of `token-economics/1` (§4.7) that `merge`, `report` and `snapshot` read, with the seats, which a file may
+ * leave out (§4.7's Seats). Fields this command does not read are let be, and a wake kind it does not know is read
+ * under `other`.
  */
 const DATA_FILE = object({
   kind: optional(text),
@@ -86,6 +87,7 @@ const DATA_FILE = object({
   bots: each(
     object({
       machine: text,
+      account: optional(text),
       total: block,
       models: each(block),
       kinds: each(block),
@@ -125,7 +127,8 @@ const DATA_FILE = object({
       sessions: list(object({ session: text, model: text, t: count, w: number }))
     })
   ),
-  changes: optional(list(object({ at: text, what: text, ref: text })))
+  changes: optional(list(object({ at: text, what: text, ref: text }))),
+  accounts: optional(each(object({ total: block, bots: list(text) })))
 })
 
 const WRITTEN_BY = 'pass a data file written by ki tokens collect, merge or snapshot'

@@ -130,6 +130,8 @@ export interface FirstCall {
 
 export interface AgentTotals {
   machine: string
+  /** The seat, by account alias, holding most of the agent's weighted tokens in the window (§4.7's Seats). */
+  account?: string
   total: TokenBlock
   models: Record<string, TokenBlock>
   kinds: Partial<Record<'main' | 'sub', TokenBlock>>
@@ -173,6 +175,12 @@ export interface CodexTotals {
   sessions: CodexSession[]
 }
 
+/** One account's tokens in the window, by the seat each session ran on, and the agents that drew on it (§5.1). */
+export interface AccountTotals {
+  total: TokenBlock
+  bots: string[]
+}
+
 export interface MachineTotals {
   files: number
   api_calls: number
@@ -202,6 +210,7 @@ export interface TokenData {
   top_sessions: SessionTotals[]
   codex: Record<string, CodexTotals>
   changes?: Change[]
+  accounts?: Record<string, AccountTotals>
 }
 
 /** The window of §4.2 ending at `end`, in milliseconds. */

@@ -5,6 +5,7 @@ import { type Sandbox, sandbox } from '../_cli_helper.ts'
 import {
   answer,
   botProject,
+  claudeSwap,
   compaction,
   END,
   HAIKU,
@@ -21,6 +22,8 @@ import {
 } from './_logs.ts'
 
 const FERRIS = botProject('ferris')
+/** Claude Swap with the `work` account logged in. */
+const LOGGED_IN = claudeSwap([{ alias: 'personal' }, { alias: 'work', active: true }])
 const SESSION = 'aaaaaaaa-1111-4111-8111-111111111111'
 
 /** Strings planted in message text, tool input and tool output, which no output may carry. */
@@ -87,7 +90,7 @@ describe('ki tokens collect', () => {
     const box = await sandbox()
     await ferrisWeek(box)
     await codexWeek(box)
-    const result = await tokens(box, `collect --machine terra --end ${END}`)
+    const result = await tokens(box, `collect --machine terra --end ${END}`, { cswap: LOGGED_IN })
     expect(result.stderr).toBe('')
     expect(result.exitCode).toBe(0)
     const data = parsed(result.stdout)
@@ -102,7 +105,8 @@ describe('ki tokens collect', () => {
       'machines',
       'bots',
       'top_sessions',
-      'codex'
+      'codex',
+      'accounts'
     ])
     expect(data.schema).toBe('token-economics/1')
     expect(data.method).toBe(`ki tokens ${version}`)
@@ -132,7 +136,10 @@ describe('ki tokens collect', () => {
     expect(ferris.first_turn_ctx_median).toBe(1010)
     expect(ferris.first_turn_ctx_n).toBe(1)
     expect(ferris.daily).toEqual({ '2026-12-01': 2204 })
-    expect(ferris.account).toBeUndefined()
+    // No store and no launch record: the live login places the whole week.
+    expect(Object.keys(ferris).slice(0, 2)).toEqual(['machine', 'account'])
+    expect(ferris.account).toBe('work')
+    expect(data.accounts).toEqual({ work: { total: ferris.total, bots: ['ferris'] } })
 
     expect(data.top_sessions).toHaveLength(2)
     expect(data.top_sessions[0]).toEqual({
@@ -174,8 +181,8 @@ describe('ki tokens collect', () => {
     await ferrisWeek(box)
     await codexWeek(box)
     const output = join(box.project.path, 'terra.json')
-    const printed = await tokens(box, `collect --machine terra --end ${END}`)
-    const written = await tokens(box, `collect --machine terra --end ${END} --output terra.json`)
+    const printed = await tokens(box, `collect --machine terra --end ${END}`, { cswap: LOGGED_IN })
+    const written = await tokens(box, `collect --machine terra --end ${END} --output terra.json`, { cswap: LOGGED_IN })
     expect(written).toMatchObject({ exitCode: 0, output: '' })
     for (const text of [printed.output, await readFile(output, 'utf8')]) {
       for (const marker of MARKERS) expect(text).not.toContain(marker)
@@ -329,7 +336,7 @@ describe('ki tokens collect', () => {
     await chmod(locked, 0o000)
     for (const folder of unsearchable) await chmod(folder, 0o444)
     try {
-      const result = await tokens(box, `collect --machine sol --end ${END}`)
+      const result = await tokens(box, `collect --machine sol --end ${END}`, { cswap: LOGGED_IN })
       expect(result.exitCode).toBe(0)
       expect(result.stderr).toBe(
         'ki: warning: sol: could not read 3 log files, counted as empty; check their permissions, then collect again\n'

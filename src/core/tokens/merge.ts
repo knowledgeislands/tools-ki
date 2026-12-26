@@ -1,6 +1,14 @@
 import { KiError } from '../errors.ts'
 import { heaviest } from './collect.ts'
-import { type AgentTotals, type SessionTotals, TOKENS_SCHEMA, type TokenData } from './model.ts'
+import {
+  type AccountTotals,
+  type AgentTotals,
+  block,
+  emptyCount,
+  type SessionTotals,
+  TOKENS_SCHEMA,
+  type TokenData
+} from './model.ts'
 import { isCatchAll } from './orca.ts'
 
 /** One input to a merge: a data file and where it came from, for errors. */
@@ -24,8 +32,33 @@ const sameValues = (left: object, right: object): boolean => {
 }
 
 /**
+ * Each account's tokens summed across the inputs, with the agents that drew on it under their merged labels; none
+ * where an input carries no `accounts`, since the sums would then not reach the estate's total.
+ */
+const mergeAccounts = (
+  inputs: readonly MergeInput[],
+  labels: readonly ReadonlyMap<string, string>[]
+): Record<string, AccountTotals> | undefined => {
+  if (inputs.some(({ data }) => data.accounts === undefined)) return undefined
+  const sums = new Map<string, { readonly t: ReturnType<typeof emptyCount>; readonly bots: Set<string> }>()
+  for (const [index, { data }] of inputs.entries())
+    for (const [alias, account] of Object.entries(data.accounts as Record<string, AccountTotals>)) {
+      const sum = sums.get(alias) ?? { t: emptyCount(), bots: new Set<string>() }
+      sums.set(alias, sum)
+      for (const key of ['i', 'cc', 'cr', 'o', 'calls'] as const) sum.t[key] += account.total[key]
+      // An agent the input's accounts name but its agents do not keeps its slug.
+      for (const slug of account.bots) sum.bots.add((labels[index] as ReadonlyMap<string, string>).get(slug) ?? slug)
+    }
+  return Object.fromEntries(
+    [...sums]
+      .sort(([left], [right]) => left.localeCompare(right))
+      .map(([alias, { t, bots }]) => [alias, { total: block(t), bots: [...bots].sort() }])
+  )
+}
+
+/**
  * Combines per-machine data files into one holding every input machine's entries, with the ten heaviest sessions
- * across them. It stops where two inputs name the same machine, where their windows or weights differ, or where one
+ * across them, and each account's tokens summed across them. It stops where two inputs name the same machine, where their windows or weights differ, or where one
  * agent's slug appears on two machines with no merge rule for it.
  */
 export const mergeTokens = (inputs: readonly MergeInput[], taken: string, method: string): TokenData => {
@@ -43,7 +76,10 @@ export const mergeTokens = (inputs: readonly MergeInput[], taken: string, method
   }
   const sessions: SessionTotals[] = []
   const machineOf = new Map<string, string>()
+  const labels: Map<string, string>[] = []
   for (const { path, data } of inputs) {
+    const labelled = new Map<string, string>()
+    labels.push(labelled)
     if (!sameValues(data.window, first.data.window))
       throw new KiError(
         `${path} covers another window than ${first.path}: it ends ${data.window.end}, not ${first.data.window.end}`,
@@ -68,6 +104,7 @@ export const mergeTokens = (inputs: readonly MergeInput[], taken: string, method
           'give the agent one home machine, or collect one machine without it'
         )
       merged.bots[label] = agent
+      labelled.set(slug, label)
     }
     for (const session of data.top_sessions)
       sessions.push({
@@ -78,5 +115,6 @@ export const mergeTokens = (inputs: readonly MergeInput[], taken: string, method
     Object.assign(merged.codex, data.codex)
   }
   merged.top_sessions = heaviest(sessions)
-  return merged
+  const accounts = mergeAccounts(inputs, labels)
+  return accounts === undefined ? merged : { ...merged, accounts }
 }

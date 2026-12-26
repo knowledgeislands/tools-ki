@@ -3,9 +3,10 @@ import { basename, dirname, resolve } from 'node:path'
 import { Command, Option } from 'commander'
 import type { KiContext } from '../../context.ts'
 import { grammarError, KiError } from '../../core/errors.ts'
-import { xdgConfigHome } from '../../core/paths.ts'
+import { xdgConfigHome, xdgStateHome } from '../../core/paths.ts'
 import { gitWorkingTreeRoot } from '../../core/runtime/git.ts'
 import {
+  activeAlias,
   collectTokens,
   findPreviousSnapshot,
   formatTokenData,
@@ -21,7 +22,7 @@ import {
   utc,
   writeSnapshot
 } from '../../core/tokens/index.ts'
-import { readCairnConfiguration, resolveCairnStore } from '../../core/work/store.ts'
+import { configuredCairnStore, readCairnConfiguration, resolveCairnStore } from '../../core/work/store.ts'
 import { KI_VERSION } from '../../version.ts'
 import { type PreviousState, renderTokenReport } from './report.ts'
 
@@ -41,15 +42,31 @@ const parseEnd = (value: string): number => {
 interface CollectCommandOptions {
   readonly machine?: string
   readonly end?: number
+  readonly store?: string
 }
 
-/** The machine's estate name: `--machine`, then the rig's name in its Cairn configuration, then the host name. */
-const machineName = async (context: KiContext, given: string | undefined): Promise<string> =>
-  given ??
-  (await readCairnConfiguration(xdgConfigHome(context.environment), context.homeDirectory)).rig ??
-  (context.hostName.split('.')[0] as string)
+/**
+ * The live login's account alias, read as the Beacon reads it, from Claude Swap's `cswap list --json`; undefined where
+ * Claude Swap is not installed, fails or names no active account with an alias.
+ */
+const liveLogin = (context: KiContext) => async (): Promise<string | undefined> => {
+  const listed = await context
+    .runner('cswap', ['list', '--json'], context.environment, {
+      timeoutMs: 45_000,
+      maxBytes: 2 * 1024 * 1024,
+      platform: context.platform
+    })
+    .catch(() => undefined)
+  return listed === undefined ? undefined : activeAlias(listed.stdout ?? listed.output)
+}
 
-/** This machine's data file, and the gaps to state in its report: the log files it could not read, if any. */
+/** The sessions of a count, in words. */
+const sessions = (count: number): string => `${count} ${count === 1 ? 'session' : 'sessions'}`
+
+/**
+ * This machine's data file, and the gaps to state in its report: the log files it could not read, and the sessions
+ * whose seat is uncertain, if any.
+ */
 interface Collected {
   readonly data: TokenData
   readonly gaps: readonly string[]
@@ -57,18 +74,45 @@ interface Collected {
 
 const collectHere = async (context: KiContext, options: CollectCommandOptions): Promise<Collected> => {
   const taken = context.now()
-  const machine = await machineName(context, options.machine)
-  const { data, unreadable } = await collectTokens({
+  // The machine's estate name: `--machine`, then the rig's name in its Cairn configuration, then the host name. The
+  // store holding its seat rounds: `--store`, then the rig's store; with none, seats come from the other sources.
+  const configuration = await readCairnConfiguration(xdgConfigHome(context.environment), context.homeDirectory)
+  const machine = options.machine ?? configuration.rig ?? (context.hostName.split('.')[0] as string)
+  const store =
+    options.store === undefined
+      ? configuredCairnStore(context.environment, configuration, context.workingDirectory)
+      : resolve(context.workingDirectory, options.store)
+  const { data, unreadable, seats } = await collectTokens({
     home: context.homeDirectory,
     machine,
     end: options.end ?? taken,
     taken,
-    method: METHOD
+    method: METHOD,
+    store,
+    stateHome: xdgStateHome(context.environment),
+    liveLogin: liveLogin(context)
   })
-  if (!unreadable) return { data, gaps: [] }
-  const gap = `${machine}: could not read ${unreadable} log ${unreadable === 1 ? 'file' : 'files'}, counted as empty`
-  context.stderr.write(`ki: warning: ${gap}; check their permissions, then collect again\n`)
-  return { data, gaps: [gap] }
+  const gaps: string[] = []
+  const warn = (gap: string, next: string): void => {
+    gaps.push(gap)
+    context.stderr.write(`ki: warning: ${gap}; ${next}\n`)
+  }
+  if (unreadable)
+    warn(
+      `${machine}: could not read ${unreadable} log ${unreadable === 1 ? 'file' : 'files'}, counted as empty`,
+      'check their permissions, then collect again'
+    )
+  if (seats.disagreements)
+    warn(
+      `${machine}: ${sessions(seats.disagreements)} launched on another seat than the seat round in force at the first call, counted under the launch record's seat`,
+      'the bot had not been relaunched since the round moved it'
+    )
+  if (seats.unknown)
+    warn(
+      `${machine}: ${sessions(seats.unknown)} on no known seat, counted under account unknown`,
+      "check the store's account-switching record for this rig, or the live login"
+    )
+  return { data, gaps }
 }
 
 const writeOutput = async (context: KiContext, output: string | undefined, text: string): Promise<void> => {
@@ -149,7 +193,7 @@ const snapshot = async (context: KiContext, files: readonly string[], options: S
   // With no --end, this machine's window ends where the other machines' files end, as each was collected at its own
   // moment; a file that ends elsewhere is then refused by the merge.
   const end = options.end ?? (others[0] && Date.parse(others[0].data.window.end))
-  const here = await collectHere(context, { ...options, end })
+  const here = await collectHere(context, { ...options, end, store })
   const merged = mergeTokens([{ path: 'this machine', data: here.data }, ...others], here.data.taken, METHOD)
   const stem = snapshotStem(merged.window.end, options.kind)
   const paths = snapshotPaths(store, stem)
@@ -169,7 +213,8 @@ const snapshot = async (context: KiContext, files: readonly string[], options: S
     top_sessions: merged.top_sessions,
     codex: merged.codex,
     // What landed since the previous snapshot is the SNAPSHOT mode's to add.
-    changes: []
+    changes: [],
+    ...(merged.accounts === undefined ? {} : { accounts: merged.accounts })
   }
   const report = renderTokenReport(
     stem,
@@ -205,6 +250,10 @@ export const createTokensCommand = (context: KiContext): Command => {
       .description("write this machine's token totals for the seven-day window, read-only from its own session logs")
       .addOption(machineOption())
       .addOption(endOption('now'))
+      .option(
+        '--store <dir>',
+        "the Cairn store clone holding this rig's seat rounds; default, MCP_CAIRN_STORE, then [store] path in the rig's cairn/config.toml"
+      )
       .option('--output <file>', 'write the data file here instead of standard output')
       .action(async (options: CollectCommandOptions & { readonly output?: string }) => {
         await writeOutput(context, options.output, formatTokenData((await collectHere(context, options)).data))

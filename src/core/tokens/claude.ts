@@ -27,6 +27,7 @@ import {
   weighted
 } from './model.ts'
 import { type HostAdapter, isCatchAll, mergedKind, type Opening, recogniseHost, UNNAMED_AGENT } from './orca.ts'
+import type { SeatSession } from './seats.ts'
 
 /**
  * The Claude Code reader: main chats at `~/.claude/projects/<project>/<session>.jsonl` and subagent work under
@@ -82,6 +83,8 @@ export interface ClaudeTotals {
   readonly apiCalls: number
   readonly sessions: readonly SessionTotals[]
   readonly agents: Readonly<Record<string, AgentTotals>>
+  /** Each session's tokens in the window, its main chat and subagents together, with its first call, for its seat. */
+  readonly seatSessions: readonly SeatSession[]
 }
 
 const accumulator = (): AgentAccumulator => ({
@@ -212,6 +215,7 @@ interface ReadState {
   readonly seen: Set<unknown>
   readonly agents: Map<string, AgentAccumulator>
   readonly sessions: SessionTotals[]
+  readonly seatSessions: Map<string, { readonly bot: string; readonly t: TokenCount; first: number }>
   readonly unreadable: Unreadable
 }
 
@@ -348,6 +352,15 @@ const readFile = async (state: ReadState, file: LogFile): Promise<void> => {
   }
   closeWake(state, agent, wake)
   if (!total.calls) return
+  // The session's first call, in the window or before it, decides its seat; a file with a call counted has one.
+  const opened = [...calls.values()].reduce(
+    (earliest, call) => (call.synthetic || call.at === null ? earliest : Math.min(earliest, call.at)),
+    Number.POSITIVE_INFINITY
+  )
+  const seat = state.seatSessions.get(file.session) ?? { bot: slug, t: emptyCount(), first: opened }
+  state.seatSessions.set(file.session, seat)
+  seat.first = Math.min(seat.first, opened)
+  addCount(seat.t, total)
   state.sessions.push({
     session: file.session.slice(0, 8),
     bot: slug,
@@ -418,12 +431,22 @@ export const readClaudeCode = async (
   const all = await claudeLogFiles(root)
   const host = recogniseHost([...new Set(all.map((file) => file.project))])
   const files = await modifiedSince(all, window.start, unreadable)
-  const state: ReadState = { window, machine, host, seen: new Set(), agents: new Map(), sessions: [], unreadable }
+  const state: ReadState = {
+    window,
+    machine,
+    host,
+    seen: new Set(),
+    agents: new Map(),
+    sessions: [],
+    seatSessions: new Map(),
+    unreadable
+  }
   for (const file of files) await readFile(state, file)
   return {
     files: files.length,
     apiCalls: state.seen.size,
     sessions: state.sessions,
+    seatSessions: [...state.seatSessions].map(([session, { bot, t, first }]) => ({ session, bot, t, first })),
     agents: Object.fromEntries(
       [...state.agents]
         .filter(([, agent]) => agent.models.size || agent.wakes.size)

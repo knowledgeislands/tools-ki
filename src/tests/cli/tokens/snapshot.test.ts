@@ -59,6 +59,11 @@ const store = async (box: Sandbox): Promise<string> => {
   await box.root.write(`store/${FOLDER}/20261203-broken.json`, '{')
   await box.root.write(`store/${FOLDER}/20261203-folder/notes.md`, 'no data file\n')
   await box.root.write(`store/${FOLDER}/README.md`, 'Token economics.\n')
+  // sol's account-switching record: one switch, so its sessions sit on `work`.
+  await box.root.write(
+    'store/data/account-switching/sol.jsonl',
+    `${JSON.stringify({ at: '2026-11-01T00:00:00Z', rig: 'sol', from: 'personal', to: 'work', urgency: 'pace' })}\n`
+  )
   await box.root.git(['init', '--quiet', '--initial-branch=main'], 'store')
   await box.root.git(['add', '.'], 'store')
   await box.root.git(['commit', '--quiet', '-m', 'store'], 'store')
@@ -113,7 +118,10 @@ describe('ki tokens snapshot', () => {
     const root = await store(box)
     await thisWeek(box)
     const head = await box.root.git(['rev-parse', 'HEAD'], 'store')
-    await box.project.write('terra.json', JSON.stringify(earlier(END, '2026-12-04T08:04:00Z', 'terra')))
+    await box.project.write(
+      'terra.json',
+      JSON.stringify({ ...earlier(END, '2026-12-04T08:04:00Z', 'terra'), accounts: {} })
+    )
     box.setEnv({ MCP_CAIRN_STORE: root })
     const result = await tokens(box, `snapshot terra.json --machine sol --end ${END} --write`)
     expect(result.exitCode).toBe(0)
@@ -139,7 +147,8 @@ describe('ki tokens snapshot', () => {
       'bots',
       'top_sessions',
       'codex',
-      'changes'
+      'changes',
+      'accounts'
     ])
     expect(data).toMatchObject({
       schema: 'token-economics/1',
@@ -150,6 +159,8 @@ describe('ki tokens snapshot', () => {
       changes: []
     })
     expect(Object.keys(data.machines)).toEqual(['sol', 'terra'])
+    expect(data.bots.ferris.account).toBe('work')
+    expect(data.accounts).toEqual({ work: { total: data.bots.ferris.total, bots: ['ferris'] } })
     const report = await readFile(join(root, FOLDER, '20261204-weekly.md'), 'utf8')
     expect(report).toMatch(/^# Token snapshot 20261204-weekly\n/)
     expect(report).not.toMatch(/Headline findings|Recommendations/)

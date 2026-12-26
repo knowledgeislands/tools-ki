@@ -332,7 +332,7 @@ Read work ids and paths with each old top id as its new one, read-only.
 .SS Token economics
 \&
 .TP
-.B ki tokens collect [--machine <name>] [--end <time>] [--output <file>]
+.B ki tokens collect [--machine <name>] [--end <time>] [--store <dir>] [--output <file>]
 Write this machine's token totals for a seven-day window, read-only.
 .TP
 .B ki tokens merge <file>... [--output <file>]
@@ -1851,7 +1851,7 @@ snapshot standard, in the
 format. Each command reads session logs for their totals only, never a
 message's text, and writes nothing outside its named output.
 .TP
-.B ki tokens collect [--machine <name>] [--end <time>] [--output <file>]
+.B ki tokens collect [--machine <name>] [--end <time>] [--store <dir>] [--output <file>]
 Read this machine's Claude Code logs under
 .I ~/.claude/projects/
 and Codex logs under
@@ -1872,7 +1872,27 @@ then
 .B [rig] name
 in the rig's
 .IR cairn/config.toml ,
-then the host name.
+then the host name. Each session counts whole under the seat it was
+launched on, by account alias, in
+.B accounts
+and each agent's
+.BR account :
+the seat round in force at its first call in the store's
+.IR data/account-switching/<machine>.jsonl ,
+a seat-launch record for the session under
+.IR $XDG_STATE_HOME/ki/cairn/seat-launch/ ,
+the rig's account switches in the same file, and, only where it records no
+switch, the live login through Claude Swap; anything else is
+.BR unknown ,
+with a warning, as is a launch record that disagrees with the round. The
+store is
+.BR --store ,
+then
+.BR MCP_CAIRN_STORE ,
+then
+.B [store] path
+in the rig's
+.IR cairn/config.toml .
 .TP
 .B ki tokens merge <file>... [--output <file>]
 Combine data files collected on their own machines into one. Each must

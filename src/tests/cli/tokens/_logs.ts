@@ -3,7 +3,7 @@
 
 import { utimes } from 'node:fs/promises'
 import { join } from 'node:path'
-import type { Sandbox } from '../_cli_helper.ts'
+import { runCommand, type Sandbox } from '../_cli_helper.ts'
 
 export type Entry = Record<string, unknown>
 
@@ -105,17 +105,36 @@ export const writeLog = async (
   return path
 }
 
-/** Runs a `ki tokens` command at the test's fixed time, or another, with Git for the store check. */
+/** What Claude Swap's `cswap list --json` answers in a test; with none, it is not installed. */
+export type ClaudeSwap = { readonly output: string; readonly stdout?: string }
+
+/** `cswap list --json` output naming the active account by its alias; no email address, as no fixture holds one. */
+export const claudeSwap = (
+  accounts: readonly { readonly alias?: unknown; readonly active?: boolean }[]
+): ClaudeSwap => {
+  const stdout = JSON.stringify({ schemaVersion: 1, accounts })
+  return { output: stdout, stdout }
+}
+
+/**
+ * Runs a `ki tokens` command at the test's fixed time, or another, with Git for the store check and Claude Swap as the
+ * test gives it, never the machine's own.
+ */
 export const tokens = (
   box: Sandbox,
   command: string | readonly string[],
-  options: { readonly now?: number; readonly hostName?: string } = {}
-) =>
-  box.run(typeof command === 'string' ? `ki tokens ${command}` : ['ki', 'tokens', ...command], {
+  options: { readonly now?: number; readonly hostName?: string; readonly cswap?: ClaudeSwap } = {}
+) => {
+  box.setRunner(async (name, args, environment, limits) => {
+    if (name !== 'cswap') return runCommand(name, args, environment, limits)
+    if (options.cswap === undefined) throw new Error('spawn cswap ENOENT')
+    return { exitCode: 0, ...options.cswap }
+  })
+  return box.run(typeof command === 'string' ? `ki tokens ${command}` : ['ki', 'tokens', ...command], {
     now: () => options.now ?? TAKEN,
-    runner: 'default',
     ...(options.hostName === undefined ? {} : { hostName: options.hostName })
   })
+}
 
 /** The data file a command printed. */
 export const parsed = (output: string): any => JSON.parse(output)

@@ -2,7 +2,7 @@
 
 This area specifies `ki tokens`, the command group that collects, merges and reports one estate's token use as a token snapshot; see the [Specifications index](_index.md) for corpus conventions and registered prefixes.
 
-**Status: built, awaiting review.** Built under KI-TOOL-KI-CLI-206 for cairn.summit's Token economics step 10, with these settled: seats are left for later, `changes` is left for the SNAPSHOT mode to fill, catch-all agent classes are labelled with their machine when merged, and the report leaves out the findings and recommendations headings. Every requirement is `conforming` over synthetic fixture logs. The real-machine run on sol, against its own session logs, is clean, as TOKENS-008 notes; the run on terra, and `merge` over the two machines' files, are still to do. This area is settled when terra's run is reported and the owner accepts the record.
+**Status: built, awaiting review.** Built under KI-TOOL-KI-CLI-206 for cairn.summit's Token economics step 10, with these settled: seats followed as that record's follow-up (TOKENS-019 to TOKENS-021), `changes` is left for the SNAPSHOT mode to fill, catch-all agent classes are labelled with their machine when merged, and the report leaves out the findings and recommendations headings. Every requirement is `conforming` over synthetic fixture logs. The real-machine run on sol, against its own session logs, is clean, as TOKENS-008 notes; the run on terra, and `merge` over the two machines' files, are still to do. This area is settled when terra's run is reported and the owner accepts the record.
 
 `ki-env-tokenomics`' [snapshot standard](https://github.com/knowledgeislands/ki-agent-backpack/blob/main/skills/environment/ki-env-tokenomics/references/standard-snapshot.md) owns the method: the window, the components and cost weights, the measures and their definitions (fixed reload, cold wake, NO_REPLY wake), the breakdowns, the privacy rule, the folder layout and the data format, `token-economics/1` (proposed, at ki-agent-backpack `091a066c5c1cd25ab5297f51d5480ec103603b3c`). This area cites that standard and does not restate it; `§` references below are to its sections. Where this area and the standard differ, the standard wins and the command is corrected. The Python scripts in the Cairn store's `data/token-economics/20261202-baseline/`, `collect.py` and `render.py`, are the reference the command ports, for the computations the standard leaves open.
 
@@ -78,13 +78,13 @@ _Conformance:_ conforming
 
 _Verify:_ inspection of `src/core/tokens/`: the readers take only local paths, and no network or remote-shell capability is injected.
 
-_Evidence:_ inspection of `src/core/tokens/`: `readClaudeCode` and `readCodex` take only the local home folder, and nothing there opens a network or remote shell; other machines arrive only as files, in `merge.test.ts` and `snapshot.test.ts`, which pass in the `bun run test:coverage` gate.
+_Evidence:_ inspection of `src/core/tokens/`: `readClaudeCode` and `readCodex` take only the local home folder, and nothing there opens a network or remote shell; the seat sources are this rig's own file in the store and this machine's launch records, and the live login is asked of the local Claude Swap through an injected port, as the Beacon asks it, only where the rig records no switch (TOKENS-019); other machines arrive only as files, in `merge.test.ts` and `snapshot.test.ts`, which pass in the `bun run test:coverage` gate.
 
 ## Collect
 
 ### TOKENS-008 — One machine's totals file
 
-`ki tokens collect` MUST write one machine's totals for the window as a data file in §4.7's format holding `schema`, `taken`, `method`, `window`, `weights` and that machine's entries under `machines`, `bots`, `top_sessions` and `codex`. The machine MUST be named by `--machine`, otherwise by the rig's name in its Cairn configuration, otherwise by the host name.
+`ki tokens collect` MUST write one machine's totals for the window as a data file in §4.7's format holding `schema`, `taken`, `method`, `window`, `weights` and that machine's entries under `machines`, `bots`, `top_sessions`, `codex` and `accounts`. The machine MUST be named by `--machine`, otherwise by the rig's name in its Cairn configuration, otherwise by the host name.
 
 _Conformance:_ conforming
 
@@ -142,17 +142,54 @@ _Verify:_ a parity test runs `collect` and the baseline's `collect.py` over the 
 
 _Evidence:_ `parity.test.ts` — `the vendored script is the baseline unchanged` and `agrees on every figure both produce over the same logs`, running the baseline's `collect.py`, vendored byte for byte, with `python3 -I`. They pass in the `bun run test:coverage` gate, at 100% coverage.
 
+### TOKENS-019 — Each session under the seat it was launched on
+
+`collect` MUST attribute each Claude Code session, its main chat and its subagents together, whole to one seat by account alias: the seat in force at the session's first call, whenever that call fell, under §4.7's Seats rule. It MUST take the seat from these sources, in order:
+
+1. the latest seat round at or before the first call in this rig's own `data/account-switching/<machine>.jsonl` in the Cairn store, a line with `"kind": "seats"` whose `seats` names the agent's slug, where that file records a round at or after the first call; a first call after the last round recorded is not covered, since a later round may not be in the store yet, which is so of the current day's sessions while the store is committed daily;
+2. a seat-launch record on this machine, `$XDG_STATE_HOME/ki/cairn/seat-launch/*.json` in `cairn/seat-launch/v1`, naming the session and launched at or before its first call, which is exact and wins over the round; a launch after the first call is a resumed session's later launch and says nothing of the seat it began on;
+3. the rig's account at the first call from the same file's switch lines, those with no `kind`: the latest switch's `to` at or before it, or, before the first switch, that switch's `from`;
+4. only where the file records no switch at all, the live login, read as the Beacon reads it, the active account's alias in Claude Swap's `cswap list --json`;
+
+and otherwise MUST count the session under `unknown`. The store MUST be found by `--store`, then `MCP_CAIRN_STORE`, then the rig's Cairn configuration; with none, the sources it holds are absent. Only aliases, slugs, times and session identifiers MUST be read from these sources, and a value holding `@` or a space MUST NOT be taken as an alias.
+
+_Conformance:_ conforming
+
+_Verify:_ CLI tests over a fixture store, fixture launch records and a stubbed Claude Swap, with sessions either side of each round and switch.
+
+_Evidence:_ `seats.test.ts` — `counts each session whole under the seat in force at its first call; a launch record wins, counted as a gap`, which covers a session begun before the window, a subagent counted with its session, a launch record that agrees, one that disagrees, one after the first call, a session after the last round, and a switch's `from` before the first switch; and `falls back to the switches, then the live login, then unknown, passing over records it cannot read`. They pass in the `bun run test:coverage` gate, at 100% coverage.
+
+### TOKENS-020 — The seat fields
+
+`collect` MUST write `accounts.<alias>` as §5.1's `{total, bots}`: each seat's token block summed over the sessions attributed to it, and the sorted slugs of the agents that drew on it, so the accounts add up to the agents' total; and MUST write `bots.<slug>.account`, after `machine`, as the seat holding most of that agent's weighted tokens in the window, the first by alias among equals. An agent with no call in the window has no `account`. A reader MUST treat both as optional, and MUST stop, naming the field, where either is present and not in the format.
+
+_Conformance:_ conforming
+
+_Verify:_ CLI tests assert both fields' values and places, the accounts' sum against the agents' total, and the refusal of a malformed field.
+
+_Evidence:_ `seats.test.ts` — all three tests; `collect.test.ts` — `writes one machine's totals with the standard's fields and hand-computed figures`; `snapshot.test.ts` — `writes both files into the store's working tree uncommitted, and refuses an existing stem`. They pass in the `bun run test:coverage` gate, at 100% coverage.
+
+### TOKENS-021 — Seat gaps stated
+
+Where a launch record wins over a seat round that disagrees, or a session is counted under `unknown`, `collect` and `snapshot` MUST warn of how many sessions, and `snapshot` MUST state each as a gap in the report.
+
+_Conformance:_ conforming
+
+_Verify:_ CLI tests assert the warnings for a disagreement and for unknown sessions.
+
+_Evidence:_ `seats.test.ts` — `counts each session whole under the seat in force at its first call; a launch record wins, counted as a gap` and `falls back to the switches, then the live login, then unknown, passing over records it cannot read`. They pass in the `bun run test:coverage` gate, at 100% coverage.
+
 ## Merge
 
 ### TOKENS-014 — Merge per-machine files
 
-`ki tokens merge <file>...` MUST combine per-machine totals files into one data file whose `machines`, `bots`, `top_sessions` and `codex` hold every input machine's entries, with `top_sessions` the ten heaviest across all machines. It MUST stop with a non-zero exit when two inputs name the same machine, when their windows or weights differ, or when one agent's slug appears on two machines and no merge rule for it is set.
+`ki tokens merge <file>...` MUST combine per-machine totals files into one data file whose `machines`, `bots`, `top_sessions` and `codex` hold every input machine's entries, with `top_sessions` the ten heaviest across all machines, and whose `accounts` sum each seat's tokens across the inputs, naming each agent by its merged label, where every input carries `accounts`; where one does not, the merged file has none, since the sums would not reach the estate's total. It MUST stop with a non-zero exit when two inputs name the same machine, when their windows or weights differ, or when one agent's slug appears on two machines and no merge rule for it is set.
 
 _Conformance:_ conforming
 
 _Verify:_ CLI tests merge two fixture machines' files and assert the union, the ten heaviest sessions, and each refusal.
 
-_Evidence:_ `merge.test.ts` — `combines machines' files, keeping catch-all classes apart by machine and the ten heaviest sessions`, `refuses a machine twice, another window, other weights and one agent on two machines`, whose window refusal names the `--end` to collect again with, and `compares windows and weights by their values, whatever order their keys are written in`. They pass in the `bun run test:coverage` gate, at 100% coverage.
+_Evidence:_ `merge.test.ts` — `combines machines' files, keeping catch-all classes apart by machine and the ten heaviest sessions`, `refuses a machine twice, another window, other weights and one agent on two machines`, whose window refusal names the `--end` to collect again with, and `compares windows and weights by their values, whatever order their keys are written in`; `seats.test.ts` — `attributes each rig's sessions from its own record, and merge sums the accounts`. They pass in the `bun run test:coverage` gate, at 100% coverage.
 
 ## Report
 
@@ -200,7 +237,7 @@ _Evidence:_ `snapshot.test.ts` — `writes both files into the store's working t
 
 ## Gaps
 
-- **Seats:** attributing each session to its account under §4.7's Seats rule, filling `bots.<slug>.account` and `accounts`, waits on where the estate's seat-launch records and seat history are read from; until then both are omitted, which §4.7 allows.
+- **Seats for an agent:** §5.1 describes `bots.<slug>.account` as the seat the agent was on at collection; the command writes the seat holding most of its tokens in the window, as the standard's owner settled for this follow-up, until §5.1 says the same.
 - **Memory lines:** whether `collect` counts an Orca bot's memory-index lines into the optional `memory_lines`.
 - **Unreadable logs on another machine:** `token-economics/1` has no field for log files a machine could not read, so `snapshot` states only its own machine's as a gap in the report; another machine's are warned of when it runs `collect`, and carrying them in the data file waits on the format.
 - **Previous snapshot across formats:** the first snapshot, `20261202-baseline`, predates `token-economics/1`, so `snapshot` passes over it with a warning and the first weekly reports no earlier snapshot until the baseline's data file is converted to the format.
