@@ -334,6 +334,16 @@ _Verify:_ `src/tests/cli/work/base.test.ts` — `checks each ki-inputs entry of 
 
 _Evidence:_ The named CLI contract tests are part of the passing `bun run test:coverage` gate, which enforces 100% coverage across statements, branches, functions, and lines.
 
+### REPO-OPS-033 — Retired skill tables
+
+A declared `[skills.<name>]` table for a skill on `ki`'s retired-skill list, which records each retired name with the skill that takes in its settings or none, MUST resolve exactly as any other declared skill, its configuration intact, while a declared backpack provides that name. Only where no declared backpack provides it MUST native repository operations skip the table rather than refuse it as provided by no declared backpack, and MUST hand every skipped table, with its successor, to each repository rubric as `retiredSkills`, so `ki-repo`'s STRUCT-2 can name it for removal; a skipped table's dangling `ki-` link MUST stay an orphan to repair. A table for any other name no declared backpack provides MUST still be refused.
+
+_Conformance:_ conforming
+
+_Verify:_ `src/tests/cli/repo/validation.test.ts` — `resolves a retired name its declared backpack still provides, keeping its settings`, `skips a retired name no declared backpack provides and hands it to the rubric with its successor`, and `still refuses an unknown name that is not retired`; `src/tests/cli/repo/repair.test.ts` — `removes the link of a retired skill whose leftover table no declared backpack provides`.
+
+_Evidence:_ The named CLI contract tests are part of the passing `bun run test:coverage` gate, which enforces 100% coverage across statements, branches, functions, and lines.
+
 ## Gaps
 
 No unbuilt candidate behaviour is in scope for this area.

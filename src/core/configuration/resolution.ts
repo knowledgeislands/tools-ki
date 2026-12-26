@@ -1,6 +1,7 @@
 import type { BackpackCapability, InstalledBackpack } from '../backpack/inspection.ts'
 import { KiError } from '../errors.ts'
-import type { DeclaredSkill, RepositoryDeclaration } from './declaration.ts'
+import type { RetiredSkillTable } from '../rubric/index.ts'
+import { type DeclaredSkill, RETIRED_SKILLS, type RepositoryDeclaration } from './declaration.ts'
 import { matchesSkillReference, parseSkillReference } from './skill-reference.ts'
 
 export interface InstalledBackpackSkillProvider {
@@ -114,6 +115,20 @@ const orderedSkills = (
   return ordered
 }
 
+/**
+ * The declared tables resolution skipped as retired skills no declared backpack provides, given every skill it
+ * resolved from the same declaration. Any other unresolved table has already stopped resolution.
+ */
+export const skippedRetiredSkills = (
+  declaration: RepositoryDeclaration,
+  resolved: readonly ResolvedSkill[]
+): readonly RetiredSkillTable[] => {
+  const names = new Set(resolved.map((skill) => skill.declaration.name))
+  return declaration.skills
+    .filter((skill) => skill.mode !== 'vendored' && !names.has(skill.name))
+    .map((skill) => ({ skill: skill.name, successor: RETIRED_SKILLS[skill.name] as string | null }))
+}
+
 /** Resolves one installed skill by capability name, independent of any repository declaration. */
 export const resolveInstalledSkill = (backpacks: readonly InstalledBackpack[], name: string): ResolvedSkill => {
   const [candidate] = skillCandidates(backpacks, name)
@@ -146,15 +161,17 @@ export const resolveDeclaredSkills = (
     throw new KiError(`--skill ${selected} names a vendored skill, which ki does not run`, 2)
   const resolved = declaration.skills
     .filter((skill) => skill.mode !== 'vendored')
-    .map((skill) => {
+    .flatMap((skill): readonly ResolvedSkill[] => {
       const local = localCandidates.find((candidate) => candidate.capability.name === skill.name)
       if (local) {
-        return {
-          identity: `repository-local:${local.capability.name}`,
-          declaration: skill,
-          provider: local.provider,
-          capability: local.capability
-        }
+        return [
+          {
+            identity: `repository-local:${local.capability.name}`,
+            declaration: skill,
+            provider: local.provider,
+            capability: local.capability
+          }
+        ]
       }
 
       const providers = declared.flatMap((backpack) => {
@@ -162,6 +179,9 @@ export const resolveDeclaredSkills = (
         return capability ? [{ backpack, capability }] : []
       })
       const [provider] = providers
+      // A retired skill's leftover table is skipped only where no declared backpack provides the name; while one
+      // does, it resolves with its settings like any other skill.
+      if (!provider && Object.hasOwn(RETIRED_SKILLS, skill.name)) return []
       if (!provider) {
         throw new KiError(
           `declared skill ${skill.name} is provided by no declared backpack (${declaration.backpacks.join(', ')})${
@@ -170,12 +190,14 @@ export const resolveDeclaredSkills = (
           1
         )
       }
-      return {
-        identity: `${provider.backpack.id}:${skill.name}`,
-        declaration: skill,
-        provider: installedProvider(provider.backpack),
-        capability: provider.capability
-      }
+      return [
+        {
+          identity: `${provider.backpack.id}:${skill.name}`,
+          declaration: skill,
+          provider: installedProvider(provider.backpack),
+          capability: provider.capability
+        }
+      ]
     })
   const ordered = orderedSkills(resolved, vendored)
   if (!selected) return ordered

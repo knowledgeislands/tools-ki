@@ -134,11 +134,15 @@ export const inspectRepositoryHealth = async (
           )
       )
     ).sort((left, right) => left.path.localeCompare(right.path))
-    // A vendored skill's committed links are the repository's, never an orphan to remove.
+    // A vendored skill's committed links are the repository's, never an orphan to remove; a retired skill's
+    // leftover table that resolution skipped keeps no link, so its link is an orphan.
     const orphans = await inspectOrphans(
       repositoryAgents,
       location.root,
-      new Set(declarations.skills.map((skill) => skill.name))
+      new Set([
+        ...skills.map((skill) => skill.declaration.name),
+        ...declarations.skills.filter((skill) => skill.mode === 'vendored').map((skill) => skill.name)
+      ])
     )
     const broken = projections.filter((projection) => projection.state !== 'linked')
     const health: Health = broken.some((projection) => projection.state === 'foreign')

@@ -1,4 +1,5 @@
 import { discoverInstalledBackpacks } from '../../backpack/inspection.ts'
+import { skippedRetiredSkills } from '../../configuration/index.ts'
 import { KiError } from '../../errors.ts'
 import { prepareScopedWrites, prepareWrites, publishWrites } from '../../filesystem/publication.ts'
 import type { PackageScriptClaim } from '../../rubric/index.ts'
@@ -90,7 +91,8 @@ export const conformRepositories = async (
     // The one-element input above guarantees this result; retain a guard for a future resolver change.
     /* v8 ignore next */
     if (!selected) throw new KiError('repository conform lost its selected repository before resolution', 1)
-    const { skills, resolvedSkills } = selected
+    const { declaration, skills, resolvedSkills } = selected
+    const retiredSkills = skippedRetiredSkills(declaration, resolvedSkills)
     let packageScriptClaims: readonly PackageScriptClaim[] = []
     const gitEvidence = await gatherGitOverview(context, repository.root, skills)
     const repositorySkills = await repositorySkillActivation(context, repository, skills)
@@ -133,6 +135,7 @@ export const conformRepositories = async (
                 userHome: context.homeDirectory,
                 lstat: context.lstat,
                 packageScriptClaims,
+                retiredSkills,
                 gitOverview: gitEvidence.gitOverview,
                 ...(repositorySkills ? { repositorySkills: repositorySkills.rubric } : {})
               },
@@ -177,6 +180,7 @@ export const conformRepositories = async (
                   userHome: context.homeDirectory,
                   lstat: context.lstat,
                   packageScriptClaims,
+                  retiredSkills,
                   gitOverview: reAuditGitEvidence.gitOverview,
                   ...(reAuditRepositorySkills ? { repositorySkills: reAuditRepositorySkills.rubric } : {})
                 },

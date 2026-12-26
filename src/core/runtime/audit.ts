@@ -207,6 +207,7 @@ const gatherSkillAudit = async (
       userHome: scope.userHome,
       configuration: skill.declaration.configuration,
       packageScriptClaims: scope.packageScriptClaims,
+      retiredSkills: scope.retiredSkills,
       ...(skill.declaration.name === 'ki-git' && scope.gitOverview !== undefined
         ? { gitOverview: scope.gitOverview }
         : {}),

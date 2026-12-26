@@ -106,6 +106,11 @@ export interface RubricContextOptions {
   /** Exact, duplicate-free claims aggregated from this repository's resolved skills. */
   readonly packageScriptClaims: readonly PackageScriptClaim[]
   /**
+   * The repository's declared tables for retired skills that no declared backpack provides, which the host
+   * skipped rather than resolved, each with the skill that takes in its settings (null where none does).
+   */
+  readonly retiredSkills: readonly RetiredSkillTable[]
+  /**
    * Reports progress while the session works. Absent when the host is not displaying
    * progress; a rubric must produce identical findings either way and must never depend on
    * an emitted event being observed.
@@ -117,6 +122,11 @@ export interface RubricContextOptions {
   readonly repositorySkills?: RepositorySkillActivation
   /** Unmodified producer document; only the ki-git catalogue interprets it. */
   readonly gitOverview?: unknown
+}
+
+export interface RetiredSkillTable {
+  readonly skill: string
+  readonly successor: string | null
 }
 
 export interface PackageScriptClaim {

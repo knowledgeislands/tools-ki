@@ -2152,21 +2152,35 @@ list before its skill can be added; backpack-qualified skill keys are invalid.
 Installed backpacks declare distinct capability prefixes through
 \fB[skills.ki-repo-backpack]\fR in their own root configuration; the retired
 \fB[skills.ki-repo-harness]\fR is still read for this one release.
-The retired shape tables \fB[skills.ki-repo-project]\fR,
-\fB[skills.ki-repo-homebrew-tap]\fR and \fB[skills.ki-repo-specifications]\fR
-are skipped for this one release;
+A table for a retired skill resolves as before, settings and all, while a
+declared backpack still provides the skill; once none does, the table is
+skipped rather than refused, and each repository rubric receives it with the
+skill that takes in its settings, so the \fBki-repo\fR audit names it for
+removal. A table for any other skill no declared backpack provides is an error.
+The retired skills are the shape skills \fBki-repo-project\fR and
+\fBki-repo-specifications\fR (into \fBki-repo\fR) and
+\fBki-repo-homebrew-tap\fR (into \fBki-repo-tools\fR); the knowledge-base
+skills \fBki-repo-kb-activities\fR, \fBki-repo-kb-live-artifacts\fR,
+\fBki-repo-kb-principal\fR and \fBki-repo-kb-streams\fR (into
+\fBki-repo-kb\fR); \fBki-trades\fR, with no successor, as no repository keeps
+a trades area; and the skills the backpack skill merge folds into their family
+leads: \fBki-env-binding-claude\fR and \fBki-env-binding-chatgpt\fR (into
+\fBki-env-binding\fR), \fBki-env-binding-chezmoi\fR (into
+\fBki-repo-dotfiles-chezmoi\fR), \fBki-env-housekeeping-claude\fR and
+\fBki-env-housekeeping-chatgpt\fR (into \fBki-env-housekeeping\fR),
+\fBki-env-tokenomics-claude\fR and \fBki-env-tokenomics-chatgpt\fR (into
+\fBki-env-tokenomics\fR), \fBki-subagents-claude\fR and
+\fBki-subagents-chatgpt\fR (into \fBki-subagents\fR),
+\fBki-acquire-chatgpt\fR and \fBki-acquire-granola\fR (into
+\fBki-acquire\fR), \fBki-work-linear\fR and \fBki-work-recurring\fR (into
+\fBki-work\fR), \fBki-repo-website-app\fR, \fBki-repo-website-content\fR
+and \fBki-repo-website-interactive\fR (into \fBki-repo-website\fR), and
+\fBki-design-inspiration\fR (into \fBki-design\fR).
 \fBprimary_shape = "ki-repo-project"\fR names the general Project shape
 \fBki-repo\fR owns, and the Homebrew tap shape needs
 \fB[skills.ki-repo-tools]\fR.
-The retired knowledge-base tables \fB[skills.ki-repo-kb-activities]\fR,
-\fB[skills.ki-repo-kb-live-artifacts]\fR, \fB[skills.ki-repo-kb-principal]\fR
-and \fB[skills.ki-repo-kb-streams]\fR are skipped for this one release.
 The \fBkb-streams\fR adapter is retired and refused: a Knowledge Base declares
 the one \fBroadmap\fR adapter, with \fB[skills.ki-work-roadmap]\fR.
-The table of the renamed skill \fB[skills.ki-repo-website-app]\fR is skipped
-for this one release; rename it to \fB[skills.ki-repo-website-interactive]\fR.
-A leftover \fB[skills.ki-trades]\fR table is skipped for this one release, as
-no repository keeps a trades area; remove it.
 A backpack is published from an \fIowner\fR/\fIterritory\fR-agent-backpack
 repository. For this one release, an identifier spelt with the retired
 -agentic-harness suffix, in any configuration, declaration or argument, names

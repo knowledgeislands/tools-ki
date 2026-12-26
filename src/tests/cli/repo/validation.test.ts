@@ -52,9 +52,9 @@ export default {
   name: '${skill}',
   concern: 'test governance',
   ${catalogueMetadata}
-  createSession: async ({ repository, packageScriptClaims }) => {
+  createSession: async ({ repository, configuration, packageScriptClaims, retiredSkills }) => {
     const proposals = []
-    const context = { repository, packageScriptClaims, propose: (proposal) => proposals.push(proposal) }
+    const context = { repository, configuration, packageScriptClaims, retiredSkills, propose: (proposal) => proposals.push(proposal) }
     return {
       subjects: [{ families: Array.isArray(families) ? families.map(({ code }) => code) : [], context: () => context }],
       proposal: () => proposals.length === 1 ? proposals[0] : ({
@@ -1095,6 +1095,85 @@ script_exclusions = ["vendor:generate"]
 
       expect(result.exitCode).toBe(1)
       expect(result.output).toContain('has a dependency cycle')
+    })
+
+    // A retired skill's leftover table is skipped only where no declared backpack provides the name, so one
+    // release can ship before the backpack drops the skill without losing a live skill's settings.
+    describe('retired skills', () => {
+      // The rubric passes only when the host hands it exactly the expected evidence, and otherwise names what it got.
+      const expecting = (name: string, evidence: string, expected: unknown): string =>
+        rubric(
+          `[{ code: 'F', title: 'Family', items: [{ kind: 'mechanical', code: 'R-1', title: 'Evidence', level: 'FAIL', phase: 'PRIMARY', audit: async (context) => [{ status: JSON.stringify(${evidence}) === ${JSON.stringify(JSON.stringify(expected))} ? 'PASS' : 'VIOLATION', message: '${name} ' + JSON.stringify(${evidence}) }] }] }]`,
+          name
+        )
+
+      test('resolves a retired name its declared backpack still provides, keeping its settings', async () => {
+        const box = await sandbox()
+        await installSkillsBackpack(box.data, [
+          { name: 'ki-auditor', deps: [] },
+          { name: 'ki-env-binding-claude', deps: [] }
+        ])
+        await box.data.write(
+          'ki/backpacks/example/backpack/skills/ki-auditor/scripts/rubric/items/index.ts',
+          expecting('ki-auditor', 'context.retiredSkills', [])
+        )
+        await box.data.write(
+          'ki/backpacks/example/backpack/skills/ki-env-binding-claude/scripts/rubric/items/index.ts',
+          expecting('ki-env-binding-claude', 'context.configuration', { surface: 'desktop' })
+        )
+        await box.project.write(
+          '.ki.toml',
+          '[repo]\nbackpacks = ["example/backpack"]\n\n[skills.ki-auditor]\n\n[skills.ki-env-binding-claude]\nsurface = "desktop"\n'
+        )
+
+        const result = await box.run('ki repo audit --reporter-levels info')
+
+        expect(result.exitCode).toBe(0)
+        expect(result.output).toContain('example/backpack:ki-env-binding-claude')
+      })
+
+      test('skips a retired name no declared backpack provides and hands it to the rubric with its successor', async () => {
+        const box = await sandbox()
+        await installSkillsBackpack(box.data, [{ name: 'ki-auditor', deps: [] }])
+        await box.data.write(
+          'ki/backpacks/example/backpack/skills/ki-auditor/scripts/rubric/items/index.ts',
+          expecting('ki-auditor', 'context.retiredSkills', [
+            { skill: 'ki-env-binding-claude', successor: 'ki-env-binding' },
+            { skill: 'ki-design-inspiration', successor: 'ki-design' },
+            { skill: 'ki-trades', successor: null }
+          ])
+        )
+        await box.project.write(
+          '.ki.toml',
+          '[repo]\nbackpacks = ["example/backpack"]\n\n[skills.ki-auditor]\n\n[skills.ki-env-binding-claude]\nsurface = "desktop"\n\n[skills.ki-design-inspiration]\n\n[skills.ki-trades]\n'
+        )
+
+        const audit = await box.run('ki repo audit --reporter-levels info')
+        const conform = await box.run('ki repo conform --dry-run --reporter-levels info')
+
+        for (const result of [audit, conform]) {
+          expect(result.exitCode).toBe(0)
+          expect(result.output).not.toContain('provided by no declared backpack')
+          expect(result.output).not.toContain('example/backpack:ki-env-binding-claude')
+          expect(result.output).toContain('example/backpack:ki-auditor')
+        }
+      })
+
+      test('still refuses an unknown name that is not retired', async () => {
+        const box = await sandbox()
+        await installSkillsBackpack(box.data, [{ name: 'ki-auditor', deps: [] }])
+        await box.project.write(
+          '.ki.toml',
+          '[repo]\nbackpacks = ["example/backpack"]\n\n[skills.ki-auditor]\n\n[skills.ki-env-binding-claude]\n\n[skills.ki-env-binding-codex]\n'
+        )
+
+        const result = await box.run('ki repo audit')
+
+        expect(result.exitCode).toBe(1)
+        expect(result.output).toContain(
+          'declared skill ki-env-binding-codex is provided by no declared backpack (example/backpack)'
+        )
+      })
     })
 
     test('refuses --skill naming a skill not among the declared skills', async () => {

@@ -174,6 +174,20 @@ describe('[ki repo repair]', () => {
     expect(diag.output).toContain('HEALTHY=1')
   })
 
+  test('removes the link of a retired skill whose leftover table no declared backpack provides', async () => {
+    const box = await preparedRepository()
+    await box.project.write('.ki.toml', `${repositoryConfiguration}\n[skills.ki-env-binding-claude]\n`)
+    const orphan = `${box.project.path}/.agents/skills/ki-env-binding-claude`
+    await box.project.mkdir('.agents/skills')
+    await symlink(`${box.root.path}/retired`, orphan, 'dir')
+
+    const repair = await box.run('ki repo repair')
+
+    expect(repair.exitCode).toBe(0)
+    expect(repair.output).toContain('result: healthy')
+    await expect(lstat(orphan)).rejects.toThrow()
+  })
+
   test('uses repository discovery by default and accepts explicit repository selectors', async () => {
     const box = await preparedRepository()
     await box.project.mkdir('child')

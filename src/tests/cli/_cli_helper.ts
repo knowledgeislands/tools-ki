@@ -157,7 +157,8 @@ const setupExampleBackpack = async (
   await data.write(`${base}/SKILL.md`, `---\nname: ${name}\nki-depends-on: []\n---\n`)
   if (name === 'ki-repo') {
     await data.write(`${base}/scripts/rubric/contexts/canonical-hooks.ts`, 'export const canonicalHooks = () => null\n')
-    for (const shape of ['ki-repo-project', 'ki-repo-kb']) {
+    // The canonical backpack folded ki-repo-project into ki-repo, so the example ships only the Knowledge Base shape.
+    for (const shape of ['ki-repo-kb']) {
       await data.write(`${root}/skills/${shape}/SKILL.md`, `---\nname: ${shape}\nki-depends-on: []\n---\n`)
       await data.write(
         `${root}/skills/${shape}/scripts/rubric/items/index.ts`,
