@@ -1872,19 +1872,21 @@ then
 .B [rig] name
 in the rig's
 .IR cairn/config.toml ,
-then the host name. Each session counts whole under the seat it was
-launched on, by account alias, in
-.B accounts
-and each agent's
-.BR account :
-the seat round in force at its first call in the store's
-.IR data/account-switching/<machine>.jsonl ,
-a seat-launch record for the session under
-.IR $XDG_STATE_HOME/ki/cairn/seat-launch/ ,
-the rig's account switches in the same file, and, only where it records no
+then the host name. Each model call counts under the seat its bot held
+when it was made, by account alias, in
+.BR accounts ,
+so one session may span several seats, and each agent's
+.B account
+is the seat holding most of its weighted tokens: the seat round in force at
+the call in the store's
+.IR data/account-switching/<machine>.jsonl ;
+after the last round recorded, the bot's latest seat-launch record at or
+before the call under
+.IR $XDG_STATE_HOME/ki/cairn/seat-launch/ ;
+the rig's account switches in the same file; and, only where it records no
 switch, the live login through Claude Swap; anything else is
 .BR unknown ,
-with a warning, as is a launch record that disagrees with the round. The
+with a warning, as is a call whose launch record disagrees with the round. The
 store is
 .BR --store ,
 then

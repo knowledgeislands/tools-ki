@@ -1,6 +1,6 @@
-// Seat attribution in `ki tokens collect` and `merge`, under the snapshot standard's Seats rule (§4.7): every session
-// counts whole under the seat in force at its first call. Aliases, slugs and sessions are synthetic; no fixture holds an
-// email address.
+// Seat attribution in `ki tokens collect` and `merge`, under the snapshot standard's Seats rule (§4.7): every model call
+// counts under the seat its bot held when the call was made, so one session may span several seats. Aliases, slugs and
+// sessions are synthetic; no fixture holds an email address.
 
 import { join } from 'node:path'
 import { describe, expect, test } from 'vitest'
@@ -54,49 +54,57 @@ const id = (letter: string): string => `${letter.repeat(8)}-0000-4000-8000-00000
 const output = (calls: number, o: number) => ({ i: 0, cc: 0, cr: 0, o, calls, w: 5 * o })
 
 describe('ki tokens collect: seats', () => {
-  test('counts each session whole under the seat in force at its first call; a launch record wins, counted as a gap', async () => {
+  test('counts each call under the seat its bot held then, from the rounds, then the launch records past the last round', async () => {
     const box = await sandbox()
     await switching(box, 'sol', [
-      round('2026-11-20T00:00:00Z', 'sol', { ferris: 'personal', gilder: 'work' }),
-      switched('2026-11-25T00:00:00Z', 'sol', 'personal', 'work'),
+      round('2026-11-28T00:00:00Z', 'sol', { ferris: 'personal', gilder: 'work' }),
+      switched('2026-11-29T00:00:00Z', 'sol', 'personal', 'work'),
       round('2026-12-01T12:00:00Z', 'sol', { ferris: 'work', gilder: 'work' }),
       round('2026-12-03T00:00:00Z', 'sol', { ferris: 'work', gilder: 'spare' })
     ])
+    // Ferris's latest launch, and an earlier process still running; Gilder's launch, which the rounds disagree with;
+    // Lumen's, a bot no round names.
+    await launch(box, 'ferris.json', launched('ferris', 'spare', id('c'), '2026-12-03T09:00:00Z'))
+    await launch(box, 'pids/ferris.4242.json', launched('ferris', 'personal', id('c'), '2026-12-03T06:00:00Z'))
+    await launch(box, 'gilder.json', launched('gilder', 'personal', id('e'), '2026-12-02T09:00:00Z'))
+    await launch(box, 'lumen.json', launched('lumen', 'spare', id('l'), '2026-11-28T00:00:00Z'))
     const ferris = botProject('ferris')
     const gilder = botProject('gilder')
-    // A: launched before the window under the first round; its calls after the second round still count there.
+    // A: one session across a round: its first call under the first round's seat, its second under the second's; a call
+    // before the window counts nowhere.
     await session(box, ferris, id('a'), [
       ['2026-11-26T10:00:00Z', 1000],
-      ['2026-12-02T10:00:00Z', 10]
+      ['2026-11-28T10:00:00Z', 10],
+      ['2026-12-02T10:00:00Z', 20]
     ])
-    // B: first call after the second round, its subagent with it; its launch record agrees with the round.
-    await session(box, ferris, id('b'), [['2026-12-01T13:00:00Z', 20]])
+    // B: a subagent's call counts under the seat its bot held when it was made, as the main chat's does.
+    await session(box, ferris, id('b'), [['2026-12-01T13:00:00Z', 30]])
     await writeLog(box, `.claude/projects/${ferris}/${id('b')}/subagents/agent-1.jsonl`, [
       answer('b-sub', '2026-12-01T13:05:00Z', [0, 0, 0, 5], { text: 'ok' })
     ])
-    await launch(box, 'ferris-b.json', launched('ferris', 'work', id('b'), '2026-12-01T12:59:59Z'))
-    // C: after the last round recorded, so the rounds do not cover it, and launched on `spare`.
-    await session(box, ferris, id('c'), [['2026-12-03T10:00:00Z', 30]])
-    await launch(box, 'ferris.json', launched('ferris', 'spare', id('c'), '2026-12-03T09:59:00Z'))
-    // D: after the last round with no launch record: the rig's account at the time.
-    await session(box, ferris, id('d'), [['2026-12-03T11:00:00Z', 40]])
-    // E: the round says `work`, but its launch record says `personal`: the launch record wins.
-    await session(box, gilder, id('e'), [['2026-12-02T10:00:00Z', 50]])
-    await launch(box, 'gilder.json', launched('gilder', 'personal', id('e'), '2026-12-02T09:59:00Z'))
-    // F: resumed by a launch after its first call, so that launch says nothing of the seat it began on.
-    await session(box, gilder, id('f'), [['2026-12-02T11:00:00Z', 60]])
-    await launch(box, 'gilder-f.json', launched('gilder', 'spare', id('f'), '2026-12-02T12:00:00Z'))
-    // G and H: before any round names them and before the first switch: that switch's `from`.
-    await session(box, gilder, id('g'), [
-      ['2026-11-19T10:00:00Z', 1000],
-      ['2026-12-02T12:00:00Z', 90]
+    // C: past the last round: before any launch, the rig's account; then the running process's seat; then the latest
+    // launch's.
+    await session(box, ferris, id('c'), [
+      ['2026-12-03T05:00:00Z', 40],
+      ['2026-12-03T07:00:00Z', 50],
+      ['2026-12-03T10:00:00Z', 60]
     ])
+    // E: the rounds cover its first two calls, one at the last round's time, and win over the launch record in force,
+    // counted as a gap; the launch record covers its third.
+    await session(box, gilder, id('e'), [
+      ['2026-12-02T10:00:00Z', 70],
+      ['2026-12-03T00:00:00Z', 90],
+      ['2026-12-03T10:00:00Z', 80]
+    ])
+    // G: before the first round and the first switch: that switch's `from`.
+    await session(box, gilder, id('g'), [['2026-11-27T10:00:00Z', 100]])
+    // H: a class no round names: the switches either side of the first.
     await session(box, ELSEWHERE, id('h'), [
-      ['2026-11-24T10:00:00Z', 1000],
-      ['2026-12-02T13:00:00Z', 70]
+      ['2026-11-28T10:00:00Z', 110],
+      ['2026-12-02T13:00:00Z', 120]
     ])
-    // I: a class no round names, after the switch.
-    await session(box, ELSEWHERE, id('i'), [['2026-12-02T14:00:00Z', 80]])
+    // L: inside the rounds, which do not name its bot: its launch record.
+    await session(box, botProject('lumen'), id('l'), [['2026-12-02T10:00:00Z', 130]])
 
     // The rig records a switch, so the live login is never asked.
     const result = await tokens(box, `collect --machine sol --end ${END} --store ../store`, {
@@ -104,17 +112,18 @@ describe('ki tokens collect: seats', () => {
     })
     expect(result.exitCode).toBe(0)
     expect(result.stderr).toBe(
-      "ki: warning: sol: 1 session launched on another seat than the seat round in force at the first call, counted under the launch record's seat; the bot had not been relaunched since the round moved it\n"
+      "ki: warning: sol: 2 model calls in 1 session where the seat round in force names another seat than the bot's seat-launch record, counted under the round's seat; check the bot's seat-launch record against the store's seat rounds for this rig\n"
     )
     const data = parsed(result.stdout)
     expect(data.accounts).toEqual({
-      personal: { total: output(4, 220), bots: ['ferris', 'gilder', 'other:misc'] },
-      spare: { total: output(1, 30), bots: ['ferris'] },
-      work: { total: output(5, 205), bots: ['ferris', 'gilder', 'other:misc'] }
+      personal: { total: output(5, 350), bots: ['ferris', 'gilder', 'other:misc'] },
+      spare: { total: output(3, 280), bots: ['ferris', 'gilder', 'lumen'] },
+      work: { total: output(6, 285), bots: ['ferris', 'gilder', 'other:misc'] }
     })
     // Each agent's seat is the one holding most of its weighted tokens.
     expect(data.bots.ferris.account).toBe('work')
     expect(data.bots.gilder.account).toBe('personal')
+    expect(data.bots.lumen.account).toBe('spare')
     expect(data.bots['other:misc'].account).toBe('work')
     // The accounts add up to the estate's total.
     const estate = Object.values(data.bots).reduce((sum: number, agent: any) => sum + agent.total.w, 0)
@@ -130,7 +139,7 @@ describe('ki tokens collect: seats', () => {
     await launch(box, 'old.json', { ...launched('ferris', 'spare', id('a'), '2026-12-02T09:00:00Z'), schema: 'v0' })
     await launch(box, 'noseat.json', { ...launched('ferris', 'two words', id('a'), '2026-12-02T09:00:00Z') })
     await launch(box, 'notime.json', { ...launched('ferris', 'spare', id('a'), 'soon') })
-    await launch(box, 'nosession.json', { ...launched('ferris', 'spare', id('a'), '2026-12-02T09:00:00Z'), session: 7 })
+    await launch(box, 'nobot.json', { ...launched('ferris', 'spare', id('a'), '2026-12-02T09:00:00Z'), bot: 7 })
     await box.state.write('ki/cairn/seat-launch/broken.json', '{')
     await box.state.write('ki/cairn/seat-launch/ferris.ended', 'ended')
     await box.state.write('ki/cairn/seat-launch/folder.json/inside', 'not a record')
@@ -160,15 +169,15 @@ describe('ki tokens collect: seats', () => {
       const result = await tokens(box, `collect --machine sol --end ${END}`, cswap === undefined ? {} : { cswap })
       expect(result.exitCode).toBe(0)
       expect(result.stderr).toBe(
-        "ki: warning: sol: 2 sessions on no known seat, counted under account unknown; check the store's account-switching record for this rig, or the live login\n"
+        "ki: warning: sol: 2 model calls in 2 sessions on no known seat, counted under account unknown; check the store's account-switching record for this rig, or the live login\n"
       )
       expect(parsed(result.stdout).accounts).toEqual({
         unknown: { total: output(2, 20), bots: ['ferris', 'other:misc'] }
       })
     }
 
-    // Rounds only: a session before the first round or after the last is the live login's, one between them its
-    // round's. An even split between two seats names the first by alias.
+    // Rounds only: a call before the first round or after the last is the live login's, one between them its round's.
+    // An even split between two seats names the first by alias.
     await switching(box, 'sol', [
       'not json',
       '[]',
@@ -194,7 +203,7 @@ describe('ki tokens collect: seats', () => {
     })
     expect(rounds.bots.ferris.account).toBe('spare')
 
-    // A switch whose `from` is no alias, before which a session began: the rig records switches, so it stays unknown.
+    // A switch whose `from` is no alias, before which a call came: the rig records switches, so it stays unknown.
     await switching(box, 'sol', [switched('2026-12-02T10:50:00Z', 'sol', 'two words', 'work')])
     const before = parsed((await tokens(box, `collect --machine sol --end ${END}`)).stdout)
     expect(before.accounts).toEqual({
@@ -207,7 +216,7 @@ describe('ki tokens collect: seats', () => {
     ])
   })
 
-  test("attributes each rig's sessions from its own record, and merge sums the accounts", async () => {
+  test("attributes each rig's calls from its own record, and merge sums the accounts", async () => {
     const sol = await sandbox()
     const terra = await sandbox()
     const store = join(sol.root.path, 'store')

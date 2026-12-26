@@ -1,27 +1,39 @@
 import { readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { type AccountTotals, block, emptyCount, isRecord, type TokenCount, weighted } from './model.ts'
+import {
+  type AccountTotals,
+  addCall,
+  block,
+  emptyCount,
+  isRecord,
+  type TokenCount,
+  type Usage,
+  weighted
+} from './model.ts'
 
 /**
- * Seat attribution under the snapshot standard's Seats rule (§4.7): each Claude Code session counts whole under the seat
- * it was launched on, the seat in force at its first call, by account alias. The sources, in order: this rig's seat
- * rounds in the Cairn store, Cairn's seat-launch records on this machine, the rig's account-switching record, and the
- * live login. Only aliases, times and session identifiers are read from them; nothing else, never an email address or
- * a path, is kept.
+ * Seat attribution under the snapshot standard's Seats rule (§4.7): each Claude Code model call counts under the seat
+ * its bot held when the call was made, by account alias, so one session may span several seats. The sources, in order:
+ * this rig's seat rounds in the Cairn store, Cairn's seat-launch records on this machine, the rig's account-switching
+ * record, and the live login. Only aliases, slugs and times are read from them; nothing else, never an email address
+ * or a path, is kept.
  */
 
 /** The store's account-switching records, `<rig>.jsonl`, holding the Beacon's seat rounds and the rig's switches. */
 export const ACCOUNT_SWITCHING = join('data', 'account-switching')
 
-/** Cairn's seat-launch records, `<slug>.json`, under the user's XDG state home. */
+/**
+ * Cairn's seat-launch records under the user's XDG state home: `<slug>.json`, each bot's latest launch, and
+ * `pids/<slug>.<pid>.json`, one for each process still running.
+ */
 export const SEAT_LAUNCH = join('ki', 'cairn', 'seat-launch')
 
 const LAUNCH_SCHEMA = 'cairn/seat-launch/v1'
 
-/** The account of a session no source places. */
+/** The account of a call no source places. */
 export const UNKNOWN_ACCOUNT = 'unknown'
 
-/** An account alias: one word with no `@`, so an email address is never taken for one. */
+/** An account alias or a bot's slug: one word with no `@`, so an email address is never taken for one. */
 const alias = (value: unknown): string | undefined =>
   typeof value === 'string' && /^[^\s@]+$/.test(value) ? value : undefined
 
@@ -60,8 +72,8 @@ export interface SeatSources {
   readonly rounds: readonly SeatRound[]
   /** This rig's account switches, oldest first. */
   readonly switches: readonly Switch[]
-  /** The seat each recorded launch took, by the session it launched. */
-  readonly launches: ReadonlyMap<string, Launch>
+  /** Each bot's recorded launches, by its slug, oldest first. */
+  readonly launches: ReadonlyMap<string, readonly Launch[]>
 }
 
 const byTime = (left: { readonly at: number }, right: { readonly at: number }): number => left.at - right.at
@@ -84,18 +96,29 @@ const readSwitching = async (store: string | undefined, rig: string) => {
   return { rounds: rounds.sort(byTime), switches: switches.sort(byTime) }
 }
 
-/** The seat-launch records on this machine, by session; a record not in `cairn/seat-launch/v1` is passed over. */
-const readLaunches = async (stateHome: string): Promise<Map<string, Launch>> => {
-  const folder = join(stateHome, SEAT_LAUNCH)
-  const launches = new Map<string, Launch>()
+/** Adds the launch records in one folder, by bot; a record not in `cairn/seat-launch/v1` is passed over. */
+const readLaunchFolder = async (folder: string, launches: Map<string, Launch[]>): Promise<void> => {
   for (const name of await readdir(folder).catch(() => [])) {
     if (!name.endsWith('.json')) continue
     const record = parsed(await readFile(join(folder, name), 'utf8').catch(() => ''))
-    if (!isRecord(record) || record['schema'] !== LAUNCH_SCHEMA || typeof record['session'] !== 'string') continue
+    if (!isRecord(record) || record['schema'] !== LAUNCH_SCHEMA) continue
+    const bot = alias(record['bot'])
     const seat = alias(record['seat'])
     const at = time(record['at'])
-    if (seat !== undefined && at !== undefined) launches.set(record['session'], { at, seat })
+    if (bot === undefined || seat === undefined || at === undefined) continue
+    const found = launches.get(bot) ?? []
+    launches.set(bot, found)
+    found.push({ at, seat })
   }
+}
+
+/** The seat-launch records on this machine, each bot's latest and each running process's, by bot, oldest first. */
+const readLaunches = async (stateHome: string): Promise<Map<string, Launch[]>> => {
+  const folder = join(stateHome, SEAT_LAUNCH)
+  const launches = new Map<string, Launch[]>()
+  await readLaunchFolder(folder, launches)
+  await readLaunchFolder(join(folder, 'pids'), launches)
+  for (const found of launches.values()) found.sort(byTime)
   return launches
 }
 
@@ -117,27 +140,45 @@ export const activeAlias = (stdout: string): string | undefined => {
   return alias(isRecord(active) ? active['alias'] : undefined)
 }
 
-/** One session's tokens in the window and its first call, whenever that fell. */
-export interface SeatSession {
+/** One model call counted in the window: its session, its agent, when it was made and its tokens. */
+export interface SeatCall {
   readonly session: string
   readonly bot: string
-  readonly t: TokenCount
-  readonly first: number
+  readonly at: number
+  readonly usage: Usage
 }
 
-/** Each session's seat, the seats' totals and each agent's main seat, with what the sources left uncertain. */
+/** How many model calls a seat gap touches, and in how many sessions. */
+export interface SeatGap {
+  readonly calls: number
+  readonly sessions: number
+}
+
+/** The seats' totals and each agent's main seat, with what the sources left uncertain. */
 export interface SeatAttribution {
   readonly accounts: Record<string, AccountTotals>
   /** The seat holding most of each agent's weighted tokens. */
   readonly bots: ReadonlyMap<string, string>
-  /** Sessions whose launch record names another seat than the seat round in force at their first call. */
-  readonly disagreements: number
-  /** Sessions no source places. */
-  readonly unknown: number
+  /** Calls whose seat round names another seat than the bot's seat-launch record in force. */
+  readonly disagreements: SeatGap
+  /** Calls no source places. */
+  readonly unknown: SeatGap
 }
 
-const latestAtOrBefore = <Item extends { readonly at: number }>(items: readonly Item[], at: number) =>
-  items.findLast((item) => item.at <= at)
+/** The latest item at or before a time in a list oldest first, found by halving, since a week holds many calls. */
+const latestAtOrBefore = <Item extends { readonly at: number }>(
+  items: readonly Item[],
+  at: number
+): Item | undefined => {
+  let low = 0
+  let high = items.length
+  while (low < high) {
+    const middle = (low + high) >>> 1
+    if ((items[middle] as Item).at <= at) low = middle + 1
+    else high = middle
+  }
+  return items[low - 1]
+}
 
 /**
  * The seat round's seat for a bot at a time: the latest round at or before it, where the rounds reach that far. A time
@@ -151,17 +192,31 @@ const roundSeat = (sources: SeatSources, bot: string, at: number): string | unde
 
 /** The account the rig was on at a time: the latest switch's `to`, or, before the first switch, that switch's `from`. */
 const switchedAccount = (sources: SeatSources, at: number): string | undefined =>
-  // Called only where the rig records a switch, so where none came at or before the time, one came after it.
-  latestAtOrBefore(sources.switches, at)?.to ?? (sources.switches.find((entry) => entry.at > at) as Switch).from
+  // Called only where the rig records a switch, so where none came at or before the time, the first came after it.
+  latestAtOrBefore(sources.switches, at)?.to ?? (sources.switches[0] as Switch).from
+
+/** A gap's calls and the sessions they fall in. */
+const tally = () => {
+  let calls = 0
+  const sessions = new Set<string>()
+  return {
+    add: (call: SeatCall): void => {
+      calls += 1
+      sessions.add(call.session)
+    },
+    gap: (): SeatGap => ({ calls, sessions: sessions.size })
+  }
+}
 
 /**
- * Attributes each session whole to the seat it was launched on, in the standard's order: the seat round in force at
- * its first call; a launch record for the session, whose launch came at or before that first call, wins over the round
- * and a disagreement is counted; then the rig's account at the time from its switches; and only where the rig records
- * no switch at all, the live login. A session none of these places counts under `unknown`.
+ * Attributes each model call to the seat its bot held when the call was made, in the standard's order: the seat round
+ * in force at the call; where the rounds do not cover it, the bot's latest seat-launch record at or before the call;
+ * then the rig's account at the time from its switches; and only where the rig records no switch at all, the live
+ * login. A call none of these places counts under `unknown`. A launch record in force that names another seat than the
+ * round does not move the call, which stays with the round, and is counted as a gap.
  */
 export const attributeSeats = async (
-  sessions: readonly SeatSession[],
+  calls: readonly SeatCall[],
   sources: SeatSources,
   liveLogin: () => Promise<string | undefined>
 ): Promise<SeatAttribution> => {
@@ -172,27 +227,28 @@ export const attributeSeats = async (
     return live
   }
   const totals = new Map<string, { readonly t: TokenCount; readonly bots: Set<string> }>()
-  const weights = new Map<string, Map<string, number>>()
-  let disagreements = 0
-  let unknown = 0
-  for (const session of sessions) {
-    const round = roundSeat(sources, session.bot, session.first)
-    const launch = sources.launches.get(session.session)
-    const launched = launch !== undefined && launch.at <= session.first ? launch.seat : undefined
-    if (launched !== undefined && round !== undefined && launched !== round) disagreements += 1
+  const byBot = new Map<string, Map<string, TokenCount>>()
+  const disagreements = tally()
+  const unknown = tally()
+  for (const call of calls) {
+    const round = roundSeat(sources, call.bot, call.at)
+    const launched = latestAtOrBefore(sources.launches.get(call.bot) ?? [], call.at)?.seat
+    if (round !== undefined && launched !== undefined && round !== launched) disagreements.add(call)
     const seat =
-      launched ??
       round ??
-      (sources.switches.length ? switchedAccount(sources, session.first) : await liveSeat()) ??
+      launched ??
+      (sources.switches.length ? switchedAccount(sources, call.at) : await liveSeat()) ??
       UNKNOWN_ACCOUNT
-    if (seat === UNKNOWN_ACCOUNT) unknown += 1
+    if (seat === UNKNOWN_ACCOUNT) unknown.add(call)
     const total = totals.get(seat) ?? { t: emptyCount(), bots: new Set<string>() }
     totals.set(seat, total)
-    for (const key of ['i', 'cc', 'cr', 'o', 'calls'] as const) total.t[key] += session.t[key]
-    total.bots.add(session.bot)
-    const bySeat = weights.get(session.bot) ?? new Map<string, number>()
-    weights.set(session.bot, bySeat)
-    bySeat.set(seat, (bySeat.get(seat) ?? 0) + weighted(session.t))
+    addCall(total.t, call.usage)
+    total.bots.add(call.bot)
+    const bySeat = byBot.get(call.bot) ?? new Map<string, TokenCount>()
+    byBot.set(call.bot, bySeat)
+    const count = bySeat.get(seat) ?? emptyCount()
+    bySeat.set(seat, count)
+    addCall(count, call.usage)
   }
   const accounts = Object.fromEntries(
     [...totals]
@@ -200,13 +256,14 @@ export const attributeSeats = async (
       .map(([seat, { t, bots }]) => [seat, { total: block(t), bots: [...bots].sort() }])
   )
   const bots = new Map(
-    [...weights].map(([bot, bySeat]) => {
-      // The heaviest seat; among equals, the first by alias, so the choice does not depend on reading order.
-      const [[seat]] = [...bySeat].sort(([left, one], [right, other]) => other - one || left.localeCompare(right)) as [
-        [string, number]
-      ]
+    [...byBot].map(([bot, bySeat]) => {
+      // The heaviest seat by its summed tokens' weight; among equals, the first by alias, so the choice does not
+      // depend on reading order.
+      const [[seat]] = [...bySeat]
+        .map(([seat, count]) => [seat, weighted(count)] as const)
+        .sort(([left, one], [right, other]) => other - one || left.localeCompare(right)) as [[string, number]]
       return [bot, seat]
     })
   )
-  return { accounts, bots, disagreements, unknown }
+  return { accounts, bots, disagreements: disagreements.gap(), unknown: unknown.gap() }
 }

@@ -12,6 +12,7 @@ import {
   formatTokenData,
   mergeTokens,
   readTokenData,
+  type SeatGap,
   SNAPSHOT_KINDS,
   type SnapshotKind,
   snapshotFolder,
@@ -60,11 +61,12 @@ const liveLogin = (context: KiContext) => async (): Promise<string | undefined> 
   return listed === undefined ? undefined : activeAlias(listed.stdout ?? listed.output)
 }
 
-/** The sessions of a count, in words. */
-const sessions = (count: number): string => `${count} ${count === 1 ? 'session' : 'sessions'}`
+/** A seat gap's model calls and the sessions they fall in, in words. */
+const callsIn = ({ calls, sessions }: SeatGap): string =>
+  `${calls} model ${calls === 1 ? 'call' : 'calls'} in ${sessions} ${sessions === 1 ? 'session' : 'sessions'}`
 
 /**
- * This machine's data file, and the gaps to state in its report: the log files it could not read, and the sessions
+ * This machine's data file, and the gaps to state in its report: the log files it could not read, and the model calls
  * whose seat is uncertain, if any.
  */
 interface Collected {
@@ -102,14 +104,14 @@ const collectHere = async (context: KiContext, options: CollectCommandOptions): 
       `${machine}: could not read ${unreadable} log ${unreadable === 1 ? 'file' : 'files'}, counted as empty`,
       'check their permissions, then collect again'
     )
-  if (seats.disagreements)
+  if (seats.disagreements.calls)
     warn(
-      `${machine}: ${sessions(seats.disagreements)} launched on another seat than the seat round in force at the first call, counted under the launch record's seat`,
-      'the bot had not been relaunched since the round moved it'
+      `${machine}: ${callsIn(seats.disagreements)} where the seat round in force names another seat than the bot's seat-launch record, counted under the round's seat`,
+      "check the bot's seat-launch record against the store's seat rounds for this rig"
     )
-  if (seats.unknown)
+  if (seats.unknown.calls)
     warn(
-      `${machine}: ${sessions(seats.unknown)} on no known seat, counted under account unknown`,
+      `${machine}: ${callsIn(seats.unknown)} on no known seat, counted under account unknown`,
       "check the store's account-switching record for this rig, or the live login"
     )
   return { data, gaps }

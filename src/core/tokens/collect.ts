@@ -1,7 +1,7 @@
 import { readClaudeCode } from './claude.ts'
 import { readCodex } from './codex.ts'
 import { TOKEN_WEIGHTS, TOKENS_SCHEMA, TOP_SESSIONS, type TokenData, tokenWindow, utc } from './model.ts'
-import { attributeSeats, readSeatSources } from './seats.ts'
+import { attributeSeats, readSeatSources, type SeatGap } from './seats.ts'
 
 export interface CollectOptions {
   /** The home folder whose `.claude` and `.codex` logs are read: this machine's own. */
@@ -27,13 +27,13 @@ export const heaviest = <Session extends { readonly w: number }>(sessions: reado
   [...sessions].sort((left, right) => right.w - left.w).slice(0, TOP_SESSIONS)
 
 /**
- * One machine's data file; how many of its log files could not be read and so count as empty; and how many sessions'
- * launch records disagreed with the seat round, and how many sessions no seat source placed.
+ * One machine's data file; how many of its log files could not be read and so count as empty; and the model calls
+ * whose seat-launch record disagreed with the seat round, and those no seat source placed.
  */
 export interface CollectedTokens {
   readonly data: TokenData
   readonly unreadable: number
-  readonly seats: { readonly disagreements: number; readonly unknown: number }
+  readonly seats: { readonly disagreements: SeatGap; readonly unknown: SeatGap }
 }
 
 /**
@@ -46,7 +46,7 @@ export const collectTokens = async (options: CollectOptions): Promise<CollectedT
   const claude = await readClaudeCode(options.home, window, options.machine, unreadable)
   const codex = await readCodex(options.home, window, unreadable)
   const seats = await attributeSeats(
-    claude.seatSessions,
+    claude.seatCalls,
     await readSeatSources(options.store, options.machine, options.stateHome),
     options.liveLogin
   )

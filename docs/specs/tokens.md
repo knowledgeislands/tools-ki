@@ -2,9 +2,9 @@
 
 This area specifies `ki tokens`, the command group that collects, merges and reports one estate's token use as a token snapshot; see the [Specifications index](_index.md) for corpus conventions and registered prefixes.
 
-**Status: built, awaiting review.** Built under KI-TOOL-KI-CLI-206 for cairn.summit's Token economics step 10, with these settled: seats followed as that record's follow-up (TOKENS-019 to TOKENS-021), `changes` is left for the SNAPSHOT mode to fill, catch-all agent classes are labelled with their machine when merged, and the report leaves out the findings and recommendations headings. Every requirement is `conforming` over synthetic fixture logs. The real-machine run on sol, against its own session logs, is clean, as TOKENS-008 notes; the run on terra, and `merge` over the two machines' files, are still to do. This area is settled when terra's run is reported and the owner accepts the record.
+**Status: built, awaiting review.** Built under KI-TOOL-KI-CLI-206 for cairn.summit's Token economics step 10, with these settled: seats followed as that record's follow-up (TOKENS-019 to TOKENS-021), each model call under the seat its bot held when it was made, `changes` is left for the SNAPSHOT mode to fill, catch-all agent classes are labelled with their machine when merged, and the report leaves out the findings and recommendations headings. Every requirement is `conforming` over synthetic fixture logs. The real-machine run on sol, against its own session logs, is clean, as TOKENS-008 notes; the run on terra, and `merge` over the two machines' files, are still to do. This area is settled when terra's run is reported and the owner accepts the record.
 
-`ki-env-tokenomics`' [snapshot standard](https://github.com/knowledgeislands/ki-agent-backpack/blob/main/skills/environment/ki-env-tokenomics/references/standard-snapshot.md) owns the method: the window, the components and cost weights, the measures and their definitions (fixed reload, cold wake, NO_REPLY wake), the breakdowns, the privacy rule, the folder layout and the data format, `token-economics/1` (proposed, at ki-agent-backpack `091a066c5c1cd25ab5297f51d5480ec103603b3c`). This area cites that standard and does not restate it; `§` references below are to its sections. Where this area and the standard differ, the standard wins and the command is corrected. The Python scripts in the Cairn store's `data/token-economics/20261202-baseline/`, `collect.py` and `render.py`, are the reference the command ports, for the computations the standard leaves open.
+`ki-env-tokenomics`' [snapshot standard](https://github.com/knowledgeislands/ki-agent-backpack/blob/main/skills/environment/ki-env-tokenomics/references/standard-snapshot.md) owns the method: the window, the components and cost weights, the measures and their definitions (fixed reload, cold wake, NO_REPLY wake), the breakdowns, the privacy rule, the folder layout and the data format, `token-economics/1` (proposed, at ki-agent-backpack `0edfd0e2d1aee92069072ff3f0e96c5b126dd7a1`). This area cites that standard and does not restate it; `§` references below are to its sections. Where this area and the standard differ, the standard wins and the command is corrected. The Python scripts in the Cairn store's `data/token-economics/20261202-baseline/`, `collect.py` and `render.py`, are the reference the command ports, for the computations the standard leaves open.
 
 ## Method and format
 
@@ -142,42 +142,42 @@ _Verify:_ a parity test runs `collect` and the baseline's `collect.py` over the 
 
 _Evidence:_ `parity.test.ts` — `the vendored script is the baseline unchanged` and `agrees on every figure both produce over the same logs`, running the baseline's `collect.py`, vendored byte for byte, with `python3 -I`. They pass in the `bun run test:coverage` gate, at 100% coverage.
 
-### TOKENS-019 — Each session under the seat it was launched on
+### TOKENS-019 — Each model call under the seat its bot held then
 
-`collect` MUST attribute each Claude Code session, its main chat and its subagents together, whole to one seat by account alias: the seat in force at the session's first call, whenever that call fell, under §4.7's Seats rule. It MUST take the seat from these sources, in order:
+`collect` MUST attribute each Claude Code model call counted in the window, a main chat's or a subagent's, to the seat by account alias its bot held when the call was made, under §4.7's Seats rule, so one session may span several seats. It MUST take the seat from these sources, in order:
 
-1. the latest seat round at or before the first call in this rig's own `data/account-switching/<machine>.jsonl` in the Cairn store, a line with `"kind": "seats"` whose `seats` names the agent's slug, where that file records a round at or after the first call; a first call after the last round recorded is not covered, since a later round may not be in the store yet, which is so of the current day's sessions while the store is committed daily;
-2. a seat-launch record on this machine, `$XDG_STATE_HOME/ki/cairn/seat-launch/*.json` in `cairn/seat-launch/v1`, naming the session and launched at or before its first call, which is exact and wins over the round; a launch after the first call is a resumed session's later launch and says nothing of the seat it began on;
-3. the rig's account at the first call from the same file's switch lines, those with no `kind`: the latest switch's `to` at or before it, or, before the first switch, that switch's `from`;
+1. the latest seat round at or before the call in this rig's own `data/account-switching/<machine>.jsonl` in the Cairn store, a line with `"kind": "seats"` whose `seats` names the agent's slug, where that file records a round at or after the call; a call after the last round recorded is not covered, since a later round may not be in the store yet, which is so of the current day's calls while the store is committed daily;
+2. the bot's latest seat-launch record on this machine at or before the call, exact from its launch onward: `$XDG_STATE_HOME/ki/cairn/seat-launch/<slug>.json`, the bot's latest launch, and `pids/<slug>.<pid>.json`, one for each process still running, in `cairn/seat-launch/v1`, naming the bot by its slug;
+3. the rig's account at the call from the same file's switch lines, those with no `kind`: the latest switch's `to` at or before it, or, before the first switch, that switch's `from`;
 4. only where the file records no switch at all, the live login, read as the Beacon reads it, the active account's alias in Claude Swap's `cswap list --json`;
 
-and otherwise MUST count the session under `unknown`. The store MUST be found by `--store`, then `MCP_CAIRN_STORE`, then the rig's Cairn configuration; with none, the sources it holds are absent. Only aliases, slugs, times and session identifiers MUST be read from these sources, and a value holding `@` or a space MUST NOT be taken as an alias.
+and otherwise MUST count the call under `unknown`. A launch record in force at a call that a round covers does not move the call; where it names another seat than the round, the call is counted as a disagreement (TOKENS-021). The store MUST be found by `--store`, then `MCP_CAIRN_STORE`, then the rig's Cairn configuration; with none, the sources it holds are absent. Only aliases, slugs and times MUST be read from these sources, and a value holding `@` or a space MUST NOT be taken as an alias or a slug.
 
 _Conformance:_ conforming
 
-_Verify:_ CLI tests over a fixture store, fixture launch records and a stubbed Claude Swap, with sessions either side of each round and switch.
+_Verify:_ CLI tests over a fixture store, fixture launch records and a stubbed Claude Swap, with calls either side of each round, launch and switch.
 
-_Evidence:_ `seats.test.ts` — `counts each session whole under the seat in force at its first call; a launch record wins, counted as a gap`, which covers a session begun before the window, a subagent counted with its session, a launch record that agrees, one that disagrees, one after the first call, a session after the last round, and a switch's `from` before the first switch; and `falls back to the switches, then the live login, then unknown, passing over records it cannot read`. They pass in the `bun run test:coverage` gate, at 100% coverage.
+_Evidence:_ `seats.test.ts` — `counts each call under the seat its bot held then, from the rounds, then the launch records past the last round`, which covers one session spanning two seats across a round, a call before the window counted nowhere, a subagent's call, calls after the last round placed by the rig's account before any launch, then by a running process's launch record, then by the latest launch, a bot no round names placed by its launch record, a call at the last round's time, a launch record that disagrees with the round, a class no round names, and a switch's `from` before the first switch; and `falls back to the switches, then the live login, then unknown, passing over records it cannot read`. They pass in the `bun run test:coverage` gate, at 100% coverage.
 
 ### TOKENS-020 — The seat fields
 
-`collect` MUST write `accounts.<alias>` as §5.1's `{total, bots}`: each seat's token block summed over the sessions attributed to it, and the sorted slugs of the agents that drew on it, so the accounts add up to the agents' total; and MUST write `bots.<slug>.account`, after `machine`, as the seat holding most of that agent's weighted tokens in the window, the first by alias among equals. An agent with no call in the window has no `account`. A reader MUST treat both as optional, and MUST stop, naming the field, where either is present and not in the format.
+`collect` MUST write `accounts.<alias>` as §5.1's `{total, bots}`: each seat's token block summed over the calls attributed to it, and the sorted slugs of the agents that drew on it, so the accounts add up to the agents' total; and MUST write `bots.<slug>.account`, after `machine`, as §5.1 sets it: the seat holding most of that agent's weighted tokens in the window, a tie going to the first alias in alphabetical order. An agent with no call in the window has no `account`. A reader MUST treat both as optional, and MUST stop, naming the field, where either is present and not in the format.
 
 _Conformance:_ conforming
 
-_Verify:_ CLI tests assert both fields' values and places, the accounts' sum against the agents' total, and the refusal of a malformed field.
+_Verify:_ CLI tests assert both fields' values and places, the accounts' sum against the agents' total, the tie-break, and the refusal of a malformed field.
 
-_Evidence:_ `seats.test.ts` — all three tests; `collect.test.ts` — `writes one machine's totals with the standard's fields and hand-computed figures`; `snapshot.test.ts` — `writes both files into the store's working tree uncommitted, and refuses an existing stem`. They pass in the `bun run test:coverage` gate, at 100% coverage.
+_Evidence:_ `seats.test.ts` — all three tests, the second with an even split between two seats; `collect.test.ts` — `writes one machine's totals with the standard's fields and hand-computed figures`; `snapshot.test.ts` — `writes both files into the store's working tree uncommitted, and refuses an existing stem`. They pass in the `bun run test:coverage` gate, at 100% coverage.
 
 ### TOKENS-021 — Seat gaps stated
 
-Where a launch record wins over a seat round that disagrees, or a session is counted under `unknown`, `collect` and `snapshot` MUST warn of how many sessions, and `snapshot` MUST state each as a gap in the report.
+Where a seat round and the bot's seat-launch record in force at a call name different seats, or a call is counted under `unknown`, `collect` and `snapshot` MUST warn of how many model calls, in how many sessions, and `snapshot` MUST state each as a gap in the report.
 
 _Conformance:_ conforming
 
-_Verify:_ CLI tests assert the warnings for a disagreement and for unknown sessions.
+_Verify:_ CLI tests assert the warnings for a disagreement and for unknown calls.
 
-_Evidence:_ `seats.test.ts` — `counts each session whole under the seat in force at its first call; a launch record wins, counted as a gap` and `falls back to the switches, then the live login, then unknown, passing over records it cannot read`. They pass in the `bun run test:coverage` gate, at 100% coverage.
+_Evidence:_ `seats.test.ts` — `counts each call under the seat its bot held then, from the rounds, then the launch records past the last round` and `falls back to the switches, then the live login, then unknown, passing over records it cannot read`. They pass in the `bun run test:coverage` gate, at 100% coverage.
 
 ## Merge
 
@@ -237,7 +237,8 @@ _Evidence:_ `snapshot.test.ts` — `writes both files into the store's working t
 
 ## Gaps
 
-- **Seats for an agent:** §5.1 describes `bots.<slug>.account` as the seat the agent was on at collection; the command writes the seat holding most of its tokens in the window, as the standard's owner settled for this follow-up, until §5.1 says the same.
+- **Seat disagreements:** §4.7 reads the seat rounds before the seat-launch records and says nothing of a launch record in force that names another seat than the round, so the command keeps the round's seat and states such calls as a gap (TOKENS-021).
+- **Seat history:** §4.7 names the estate's seat history beside its seat-launch records; this machine keeps only each bot's latest launch and its running processes' launches, so a call after the last round that an earlier, ended launch covered falls to the latest of those at or before it, or to the rig's account.
 - **Memory lines:** whether `collect` counts an Orca bot's memory-index lines into the optional `memory_lines`.
 - **Unreadable logs on another machine:** `token-economics/1` has no field for log files a machine could not read, so `snapshot` states only its own machine's as a gap in the report; another machine's are warned of when it runs `collect`, and carrying them in the data file waits on the format.
 - **Previous snapshot across formats:** the first snapshot, `20261202-baseline`, predates `token-economics/1`, so `snapshot` passes over it with a warning and the first weekly reports no earlier snapshot until the baseline's data file is converted to the format.
