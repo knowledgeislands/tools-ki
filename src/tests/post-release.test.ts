@@ -309,9 +309,9 @@ describe('pin bump', () => {
 })
 
 describe('tap', () => {
-  function tapFixture(version: string) {
+  function tapFixture(version: string, files: Record<string, string> = {}) {
     const root = tempDir('ki-post-release-tap-')
-    const tap = makeRepo(root, 'homebrew-tap', { 'Formula/ki.rb': formula(version) })
+    const tap = makeRepo(root, 'homebrew-tap', { 'Formula/ki.rb': formula(version), ...files })
     const registry = [
       { key: 'homebrew-tap', identity: 'knowledgeislands/homebrew-tap', state: 'available', path: tap.work }
     ]
@@ -419,6 +419,56 @@ describe('tap', () => {
     advanceTap(context(run, lines), { tool: 'ki', dryRun: false }, registry)
     expect(lines).toEqual(['tap: Formula/ki.rb already at v0.27.4'])
     expect(calls.filter(([program, verb]) => program === 'gh' && verb !== 'api')).toEqual([])
+  })
+
+  test("moves the tap's own ki pin before the formula on the branch its CI runs on", () => {
+    const { tap, registry } = tapFixture('v0.27.2', { '.github/ki-version': 'v0.27.2\n' })
+    const seed = git(tap.bare, 'rev-parse', 'main')
+    const { gh, state } = github(tap, release('v0.27.4'))
+    const calls: string[][] = []
+    const lines: string[] = []
+    const run = fakeRun({ registry, gh }, calls)
+
+    advanceTap(context(run, lines), { tool: 'ki', dryRun: true }, registry)
+    expect(lines).toEqual([
+      "tap: would move the tap's .github/ki-version v0.27.2 -> v0.27.4 on automation/formula-ki-v0.27.4, before the formula",
+      'tap: would advance Formula/ki.rb v0.27.2 -> v0.27.4 on automation/formula-ki-v0.27.4',
+      'tap: would open the pull request, run CI on automation/formula-ki-v0.27.4 and merge it'
+    ])
+
+    lines.length = 0
+    advanceTap(context(run, lines), { tool: 'ki', dryRun: false }, registry)
+    expect(lines.slice(0, 2)).toEqual([
+      "tap: pushed automation/formula-ki-v0.27.4 moving the tap's .github/ki-version v0.27.2 -> v0.27.4",
+      'tap: pushed automation/formula-ki-v0.27.4 advancing Formula/ki.rb v0.27.2 -> v0.27.4'
+    ])
+    expect(state.merged).toBe(true)
+
+    // The branch CI ran on carries the pin in its own commit, before the formula's, and each commit touches one path.
+    const branch = 'automation/formula-ki-v0.27.4'
+    const commits = git(tap.bare, 'log', '--reverse', '--format=%H %s', `${seed}..${branch}`).split('\n')
+    expect(commits.map((line) => line.slice(41))).toEqual([
+      'chore(ci): install ki v0.27.4',
+      'chore(formula): advance ki to v0.27.4'
+    ])
+    const [pinCommit, formulaCommit] = commits.map((line) => line.slice(0, 40))
+    expect(git(tap.bare, 'show', '--name-only', '--format=', pinCommit ?? '')).toBe('.github/ki-version')
+    expect(git(tap.bare, 'show', '--name-only', '--format=', formulaCommit ?? '')).toBe('Formula/ki.rb')
+    const pushed = calls.findIndex(
+      ([program, verb, , , ref]) => program === 'git' && verb === 'push' && ref?.endsWith(branch)
+    )
+    const dispatched = calls.findIndex(([program, verb]) => program === 'gh' && verb === 'workflow')
+    expect(pushed).toBeGreaterThanOrEqual(0)
+    expect(dispatched).toBeGreaterThan(pushed)
+    expect(git(tap.bare, 'show', `${branch}:.github/ki-version`)).toBe('v0.27.4')
+    expect(
+      calls.find(([program, verb, sub]) => program === 'gh' && verb === 'pr' && sub === 'create')?.at(-1)
+    ).toContain("It first moves the tap's own .github/ki-version v0.27.2 -> v0.27.4")
+
+    // The pin step then finds the tap's pin already moved.
+    lines.length = 0
+    expect(bumpPins(context(run, lines), 'v0.27.4', false, registry)).toBe(0)
+    expect(lines).toEqual(['pin homebrew-tap: already at v0.27.4'])
   })
 
   test('leaves the pull request open when CI fails, and stops the sweep before the pins', () => {

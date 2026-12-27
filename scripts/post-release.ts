@@ -7,13 +7,16 @@
  *
  * 1. Tap: advances `Formula/<tool>.rb` in the local homebrew-tap checkout with the tap's own
  *    `scripts/propose-tool-release.rb`, opens the `automation/formula-<tool>-<tag>` pull request, runs the tap's CI on its
- *    branch and squash-merges it with the owner's admin bypass once CI passes.
+ *    branch and squash-merges it with the owner's admin bypass once CI passes. For `ki`, the tap's own
+ *    `.github/ki-version` moves to the tag first, on the same branch, since the tap's CI audits with the ki it pins and an
+ *    older ki may fail a tap the new one passes.
  * 2. Website: advances the tool's entry in the website's project registry with the website's own synchronizer,
  *    `apps/site/scripts/sync-tool-release.ts`, given the full tap commit that carries the formula for the tag, and
  *    commits that registry file alone on the website's default branch and pushes it. A tool without a released-tool
  *    entry there is skipped, since first-time entries are human-authored.
  * 3. Pin, for `ki` only: moves `.github/ki-version` to the tag in every checkout in the local KI registry that carries
- *    one, committing that path alone on the default branch and pushing it.
+ *    one, committing that path alone on the default branch and pushing it. The tap's own pin has already moved with its
+ *    formula in step 1.
  *
  * The tool's source repository comes from its formula's release URLs, through the tap's
  * `scripts/tool-release-events.rb`; repository paths come from the local KI registry through `ki`. The default tag is the
@@ -268,14 +271,33 @@ function passCi(context: Context, repo: string, branch: string, head: string, to
   context.log(`tap: CI passed on ${branch} (run ${run.databaseId})`)
 }
 
-/** Writes the advanced formula on a detached worktree of origin/main and pushes it as the proposal branch. */
+/**
+ * The tap's own ki pin on its default branch when it must move to `tag` with the `ki` formula, or undefined when the tool
+ * is not `ki`, the tap carries no pin, or the pin is not older. The tap's CI installs the ki this pin names to audit the
+ * tap, so a pin left behind would audit the new formula with an older ki.
+ */
+function tapPinBehind(context: Context, tap: string, base: string, tool: string, tag: string): string | undefined {
+  if (tool !== 'ki') return undefined
+  const remote = context.run(['git', 'show', `origin/${base}:${PIN}`], { cwd: tap })
+  if (remote.code !== 0) return undefined
+  const pin = remote.stdout.trim()
+  if (!VERSION.test(pin)) throw new StepError(`the tap's ${PIN} holds ${JSON.stringify(pin)}, not vX.Y.Z`)
+  return compareVersions(pin, tag) < 0 ? pin : undefined
+}
+
+/**
+ * Writes the advanced formula on a detached worktree of origin/main and pushes it as the proposal branch. When `pin` is
+ * given, the tap's own `.github/ki-version` moves to the tag in a commit before the formula's, so the branch's CI audits
+ * with the new ki.
+ */
 function pushProposal(
   context: Context,
   tap: string,
   formula: string,
   release: Release,
   branch: string,
-  base: string
+  base: string,
+  pin: string | undefined
 ): void {
   const worktree = must(context, ['git', 'rev-parse', '--path-format=absolute', '--git-path', 'ki-post-release'], {
     cwd: tap
@@ -283,6 +305,12 @@ function pushProposal(
   if (existsSync(worktree)) must(context, ['git', 'worktree', 'remove', '--force', worktree], { cwd: tap })
   must(context, ['git', 'worktree', 'add', '--quiet', '--detach', worktree, `origin/${base}`], { cwd: tap })
   try {
+    if (pin !== undefined) {
+      writeFileSync(join(worktree, PIN), `${release.tag_name}\n`)
+      must(context, ['git', 'commit', '--quiet', '-m', `chore(ci): install ki ${release.tag_name}`, '--', PIN], {
+        cwd: worktree
+      })
+    }
     must(context, ['ruby', 'scripts/propose-tool-release.rb', formula, '/dev/stdin'], {
       cwd: worktree,
       input: JSON.stringify(release)
@@ -332,9 +360,11 @@ export function advanceTap(
   const pull = findPullRequest(context, repo, branch)
   if (pull && pull.state !== 'OPEN')
     throw new StepError(`pull request #${pull.number} for ${branch} is ${pull.state.toLowerCase()}; resolve it by hand`)
+  const pin = tapPinBehind(context, tap, base, options.tool, tag)
   if (options.dryRun) {
     if (pull) context.log(`tap: would run CI on open pull request #${pull.number} (${branch}) and merge it`)
     else {
+      if (pin) context.log(`tap: would move the tap's ${PIN} ${pin} -> ${tag} on ${branch}, before the formula`)
       context.log(`tap: would advance ${formula} ${current.version} -> ${tag} on ${branch}`)
       context.log(`tap: would open the pull request, run CI on ${branch} and merge it`)
     }
@@ -344,7 +374,8 @@ export function advanceTap(
   if (number === undefined) {
     const remote = context.run(['git', 'ls-remote', '--exit-code', '--heads', 'origin', branch], { cwd: tap })
     if (remote.code === 0) throw new StepError(`branch ${branch} exists without a pull request; resolve it by hand`)
-    pushProposal(context, tap, formula, release, branch, base)
+    pushProposal(context, tap, formula, release, branch, base, pin)
+    if (pin) context.log(`tap: pushed ${branch} moving the tap's ${PIN} ${pin} -> ${tag}`)
     context.log(`tap: pushed ${branch} advancing ${formula} ${current.version} -> ${tag}`)
     const url = must(context, [
       'gh',
@@ -359,7 +390,7 @@ export function advanceTap(
       '--title',
       `Advance ${options.tool} to ${tag}`,
       '--body',
-      `Exact formula update for immutable ${current.source_repository}@${tag}, proposed by the local post-release script (tools-ki scripts/post-release.ts). It merges by squash once the KI governance and Homebrew formula gates jobs pass on this branch.`
+      `Exact formula update for immutable ${current.source_repository}@${tag}, proposed by the local post-release script (tools-ki scripts/post-release.ts).${pin ? ` It first moves the tap's own ${PIN} ${pin} -> ${tag}, so the KI governance job audits with the new ki.` : ''} It merges by squash once the KI governance and Homebrew formula gates jobs pass on this branch.`
     ]).trim()
     number = Number(url.split('/').pop())
     context.log(`tap: opened pull request #${number}`)
