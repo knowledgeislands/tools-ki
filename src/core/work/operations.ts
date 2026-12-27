@@ -4,12 +4,14 @@ import { declaredRepositoryIdentity, readRepositoryDeclaration } from '../config
 import { KiError } from '../errors.ts'
 import { prepareWrites, publishWrites } from '../filesystem/index.ts'
 import { resolveRepositoryTargets } from '../repository/index.ts'
+import { type Idea, loadIdeas } from './ideas.ts'
 import {
   hasWorkItemRoot,
   isAllowedHorizon,
   type LegacyWorkItemHorizon,
   type PrunableWorkItem,
   parseRegistryReference,
+  type RegistryReference,
   readWorkItemInventoryIfPresent,
   readWorkItemRecordInventory,
   readWorkItems,
@@ -34,6 +36,7 @@ import {
   pruneCommitMessage
 } from './prune-commit.ts'
 import {
+  capitalRoot,
   loadProjectRegistry,
   loadTerritoryRegistry,
   type ProjectRegistry,
@@ -89,6 +92,15 @@ export interface RoadmapGroupingResult {
   readonly ownTerritory: string
   readonly registryWarnings: readonly string[]
   readonly groups: ReadonlyMap<string, WorkItemGroup>
+  /** The Capital's waiting ideas, grouped as records are, for Project and theme groupings without a record filter. */
+  readonly ideas: readonly GroupedIdea[]
+}
+
+/** One waiting idea under its group, with its Capital's root so listings across one territory read it once. */
+export interface GroupedIdea {
+  readonly capital: string
+  readonly idea: Idea
+  readonly group: WorkItemGroup
 }
 
 export interface RoadmapListItem extends WorkItem {
@@ -198,12 +210,26 @@ const groupItems = async (
   repository: string,
   stateDirectory: string,
   by: RoadmapGrouping,
-  items: readonly WorkItem[]
+  items: readonly WorkItem[],
+  withIdeas: boolean
 ): Promise<RoadmapGroupingResult> => {
   const lookup = await loadProjectRegistry(repository, stateDirectory)
-  const references = items
-    .flatMap((item) => [item.project, item.theme ?? item.initiative])
-    .filter((value) => value !== undefined)
+  const capital = withIdeas ? await capitalRoot(repository, stateDirectory) : undefined
+  const ideaWarnings: string[] = []
+  // An idea's link is read as a record's is; one that is not a reference is named and left unread.
+  const linked = (typeof capital === 'string' ? await loadIdeas(capital) : []).map((idea) => {
+    const link = (field: 'project' | 'theme'): string | undefined => {
+      const value = idea[field]
+      if (value === undefined || parseRegistryReference(value)) return value
+      ideaWarnings.push(`${idea.path}: ki-${field} ${value} is not a slug or <territory>/<slug> and is not read`)
+      return undefined
+    }
+    return { idea, project: link('project'), theme: link('theme') }
+  })
+  const references = [
+    ...items.flatMap((item) => [item.project, item.theme ?? item.initiative]),
+    ...linked.flatMap(({ project, theme }) => [project, theme])
+  ].filter((value) => value !== undefined)
   // Only an unqualified slug needs the repository's own Capital registry.
   const usesOwn = references.some((value) => parseRegistryReference(value)?.territory === undefined)
   const registryWarnings: string[] =
@@ -223,10 +249,26 @@ const groupItems = async (
   }
   const own = 'registry' in lookup ? lookup.registry : undefined
   const registries = (territory: string | undefined) => (territory === undefined ? own : territories.get(territory))
+  /** An idea's upward link that names no entry in its territory's readable registry. */
+  const unknown = (field: 'project' | 'theme', value: string | undefined): readonly string[] => {
+    const reference = value === undefined ? undefined : (parseRegistryReference(value) as RegistryReference)
+    const registry = reference && registries(reference.territory)
+    return registry && !(field === 'project' ? registry.projects : registry.themes).has(reference.slug)
+      ? [`${field} ${value} is not in the registry`]
+      : []
+  }
+  const ideas = linked.map(({ idea, project, theme }): GroupedIdea => {
+    for (const warning of [...unknown('project', project), ...unknown('theme', theme)])
+      ideaWarnings.push(`${idea.path}: ${warning}`)
+    // The unknown-link warnings above name the idea's file, so the record-shaped group warning is not repeated.
+    const { warning: _repeated, ...group } = workItemGroup({ project, theme }, by, registries)
+    return { capital: capital as string, idea, group }
+  })
   return {
     by,
     ownTerritory: own?.root ?? '',
-    registryWarnings,
+    registryWarnings: [...registryWarnings, ...ideaWarnings],
+    ideas,
     groups: new Map(
       items.map((item) => [
         item.id,
@@ -241,6 +283,7 @@ const groupByArea = (planning: RepositoryPlanningSource, items: readonly WorkIte
   by: 'area',
   ownTerritory: '',
   registryWarnings: [],
+  ideas: [],
   groups: new Map(
     items.map((item) => {
       const title = item.area === undefined ? undefined : planning.areas.get(item.area)
@@ -356,7 +399,14 @@ export const listRoadmapItems = async (
           options.by && planning && items
             ? options.by === 'area'
               ? groupByArea(planning, items)
-              : await groupItems(repository.root, context.stateDirectory, options.by, items)
+              : await groupItems(
+                  repository.root,
+                  context.stateDirectory,
+                  options.by,
+                  items,
+                  // An idea has no horizon, status or assignee, so any filter on them leaves ideas out.
+                  !options.horizons?.length && !options.status && !options.assignee
+                )
             : undefined
         return {
           repository: repository.root,

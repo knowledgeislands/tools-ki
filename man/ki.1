@@ -1166,6 +1166,18 @@ groups by each record's fixed \fBarea\fR under the title that
 \fB[skills.ki-work-roadmap.areas]\fR maps to its code; a legacy bare areas list
 reads without titles, and JSON output adds \fBareaTitle\fR.
 \fB--by\fR does not apply to JSON output.
+With \fB--by project\fR or \fB--by theme\fR, each group also lists its
+waiting ideas under \fBideas (<n>)\fR: each flat Markdown file in the
+Capital's \fBdocs/ideas/\fR but its \fB_index.md\fR, grouped through the
+idea's upward \fBki-project\fR or \fBki-theme\fR link as a record would be,
+shown with its \fBtitle\fR, the \fBki-repository\fR it would land in and its
+file. Flat files directly in the Capital's \fB+/_harbour/\fR, but its
+\fBREADME.md\fR and \fB_index.md\fR, are read as ideas not yet moved and
+marked \fB[not yet moved]\fR; its dated delivery folders are never read.
+A group holding only ideas is still shown, an idea naming neither lists
+under \fBunassigned\fR, and an idea whose link names no registry entry, or
+is not a reference, is a warning.
+\fB--horizon\fR, \fB--status\fR and \fB--assignee\fR leave ideas out.
 A folder's \fB_index.md\fR page, and any other file whose name leads with
 \fB_\fR, is not read as a work item.
 A Knowledge Base record field outside the shared record model and the
@@ -1206,6 +1218,8 @@ and titles are omitted.
 \fB--by project\fR, \fB--by theme\fR or \fB--by area\fR replaces the
 repository rows with one row per group, aggregated across the selected set as
 for \fBroadmap list --by\fR, and appends any grouping warnings.
+By Project or theme, an \fBIdeas\fR column counts each group's waiting
+ideas.
 Unknown Knowledge Base record fields are listed under the same warnings.
 .TP
 .B ki repo [repo-options] roadmap stats [--stale-after <duration>] [--format <text|json>]

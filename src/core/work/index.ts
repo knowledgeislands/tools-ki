@@ -1,3 +1,4 @@
+export type { Idea } from './ideas.ts'
 export type { WorkItem, WorkItemHold } from './items.ts'
 export {
   compareSelection,

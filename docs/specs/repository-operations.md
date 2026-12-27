@@ -344,6 +344,26 @@ _Verify:_ `src/tests/cli/repo/validation.test.ts` — `refuses a merged name no 
 
 _Evidence:_ The named CLI contract tests are part of the passing `bun run test:coverage` gate, which enforces 100% coverage across statements, branches, functions, and lines.
 
+### REPO-OPS-037 — Capital ideas reader
+
+Grouped roadmap listings MUST read a territory's waiting ideas from the Capital found through the repository's declared `[skills.ki-repo].capital` and the local ki registry: each regular Markdown file directly in the Capital's `docs/ideas/`, but its `_index.md` list and any other file whose name leads with `_`, and, while ideas are still moving, each regular Markdown file directly in its `+/_harbour/`, but `README.md` and any file whose name leads with `_`, marked as not yet moved. A subfolder of either, the Harbour's dated `<YYYY-MM-DD>-<slug>/` delivery folders included, MUST NOT be read as ideas. From each idea's front matter they MUST read `title`, taking the file name without `.md` when it has none, `ki-project`, `ki-theme` and `ki-repository`. A `ki-project` or `ki-theme` MUST resolve as a record's does, a bare slug in the Capital's own territory and `<territory>/<slug>` in the named territory's registry; one that is neither form MUST be a warning naming the file and MUST NOT be read. A Capital that cannot be found, or keeps neither folder, MUST yield no ideas and no warning.
+
+_Conformance:_ conforming
+
+_Verify:_ `src/tests/cli/repo/roadmap-model.test.ts` — `shows each Project's and theme's waiting ideas from the Capital, flagging unknown links` and `reads no ideas where the Capital keeps none or cannot be found`.
+
+_Evidence:_ The named CLI contract tests are part of the passing `bun run test:coverage` gate, which enforces 100% coverage across statements, branches, functions, and lines.
+
+### REPO-OPS-038 — Waiting ideas in grouped roadmap views
+
+`ki repo roadmap list --by project` and `--by theme` MUST show, under each Project or theme group, an `ideas (<n>)` entry listing the group's waiting ideas from their upward links, each as its title, `for <repository>` when it names one, and its path in the Capital, with `[not yet moved]` for an idea read from `+/_harbour/`. An idea MUST group as a record naming the same `ki-project` and `ki-theme` would, its Project's theme included; one naming neither MUST list under `unassigned`; a group holding only ideas MUST still be shown, with a record count of `0`. Repositories of one territory MUST place each of its Capital's ideas once. An idea whose `ki-project` or `ki-theme` names no entry in its territory's readable registry MUST be a warning naming its file, which MUST NOT change the exit status. `ki repo roadmap summary --by project` and `--by theme` MUST add an `Ideas` column counting each group's waiting ideas, with its total and a legend line. Because an idea has no horizon, status or assignee, `--horizon`, `--status` or `--assignee` MUST leave ideas out, and `--by area` MUST show none.
+
+_Conformance:_ conforming
+
+_Verify:_ `src/tests/cli/repo/roadmap-model.test.ts` — `shows each Project's and theme's waiting ideas from the Capital, flagging unknown links` and `reads no ideas where the Capital keeps none or cannot be found`.
+
+_Evidence:_ The named CLI contract tests are part of the passing `bun run test:coverage` gate, which enforces 100% coverage across statements, branches, functions, and lines.
+
 ## Reserved
 
 - REPO-OPS-033, REPO-OPS-034, REPO-OPS-035

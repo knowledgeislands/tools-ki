@@ -1125,3 +1125,131 @@ describe('[ki repo roadmap migrate]', () => {
     expect(await box.project.read('repo/docs/roadmap/items/KI-TOOL-KI-CLI-001-item.md')).toBe(before)
   })
 })
+
+const ideaNote = (fields: Readonly<Record<string, string>>, title = 'An idea'): string =>
+  `---\n${Object.entries(fields)
+    .map(([key, value]) => `${key}: ${value}`)
+    .join('\n')}\n---\n\n# ${title}\n\nWhat it is and why it waits.\n`
+
+/** The Capital's ideas, in docs/ideas/ and not yet moved from +/_harbour/, beside what neither place holds as an idea. */
+const ideas = async (box: Box): Promise<void> => {
+  await box.project.write('capital/docs/ideas/_index.md', ideaNote({ title: 'The ideas list', 'ki-project': 'alpha' }))
+  await box.project.write(
+    'capital/docs/ideas/lantern.md',
+    ideaNote({ title: 'Lantern views', 'ki-project': 'alpha', 'ki-repository': 'apps-cairn.local' })
+  )
+  await box.project.write('capital/docs/ideas/themed.md', ideaNote({ title: 'Themed idea', 'ki-theme': 'init-two' }))
+  await box.project.write('capital/docs/ideas/far.md', ideaNote({ title: 'Far idea', 'ki-project': 'other/host' }))
+  await box.project.write('capital/docs/ideas/ghost.md', ideaNote({ title: 'Ghost idea', 'ki-project': 'ghost' }))
+  await box.project.write('capital/docs/ideas/lost.md', ideaNote({ title: 'Lost idea', 'ki-theme': 'nowhere' }))
+  await box.project.write(
+    'capital/docs/ideas/nowhere.md',
+    ideaNote({ title: 'Nowhere idea', 'ki-project': 'nowhere/host' })
+  )
+  await box.project.write('capital/docs/ideas/own.md', ideaNote({ title: 'Own Project idea' }))
+  await box.project.write('capital/docs/ideas/bad-ref.md', ideaNote({ title: 'Bad idea', 'ki-project': 'Bad Ref' }))
+  await box.project.write('capital/docs/ideas/untitled.md', '# Untitled\n\nNo front matter.\n')
+  await box.project.write('capital/docs/ideas/nested/deep.md', ideaNote({ title: 'Deep idea', 'ki-project': 'alpha' }))
+  await box.project.write('capital/docs/ideas/notes.txt', 'not an idea\n')
+  await box.project.write('capital/+/_harbour/old.md', ideaNote({ title: 'Harbour idea', 'ki-project': 'beta' }))
+  await box.project.write('capital/+/_harbour/README.md', ideaNote({ title: 'Harbour readme', 'ki-project': 'alpha' }))
+  await box.project.write('capital/+/_harbour/_index.md', ideaNote({ title: 'Harbour list', 'ki-project': 'alpha' }))
+  await box.project.write(
+    'capital/+/_harbour/2026-12-01-delivery/brief.md',
+    ideaNote({ title: 'Delivered brief', 'ki-project': 'alpha' })
+  )
+}
+
+describe('[ki repo roadmap] waiting ideas', () => {
+  test("shows each Project's and theme's waiting ideas from the Capital, flagging unknown links", async () => {
+    const box = await sandbox()
+    const { member, capital } = await territory(box)
+    await box.project.write('other/.ki.toml', declaration(home('example/other'), home('example/other')))
+    await box.project.write('other/docs/roadmap/projects/host.md', projectNote('host', 'rig'))
+    await box.project.write('other/docs/roadmap/themes/rig.md', themeNote('rig'))
+    const other = await realpath(`${box.project.path}/other`)
+    await box.state.write(
+      'ki/registry.toml',
+      registryFile([
+        { key: 'member', repository: home('example/member'), path: member },
+        { key: 'capital', repository: capitalHome, path: capital },
+        { key: 'other', repository: home('example/other'), path: other }
+      ])
+    )
+    await ideas(box)
+    await roadmapFile(box, 'member', 'KI-TOOL-KI-CLI-001', record({ id: 'KI-TOOL-KI-CLI-001', project: 'alpha' }))
+    await roadmapFile(box, 'member', 'KI-TOOL-KI-CLI-002', record({ id: 'KI-TOOL-KI-CLI-002', project: 'beta' }))
+    await box.project.mkdir('capital/docs/roadmap/items')
+
+    const byProject = await box.run('ki repo --repo member roadmap list --by project')
+    const byTheme = await box.run('ki repo --repo member roadmap list --by theme')
+    const both = await box.run('ki repo --repo member --repo capital roadmap list --by project')
+    const filtered = await box.run('ki repo --repo member roadmap list --by project --horizon next')
+    const byArea = await box.run('ki repo --repo member roadmap list --by area')
+    const summary = await box.run('ki repo --repo member roadmap summary --by project')
+
+    expect(byProject.exitCode).toBe(0)
+    const project = byProject.output
+    expect(project).toContain('project alpha (1)')
+    expect(project).toContain('ideas (1)')
+    expect(project).toContain('Lantern views for apps-cairn.local — docs/ideas/lantern.md')
+    expect(project).toContain('Harbour idea — +/_harbour/old.md [not yet moved]')
+    expect(project).toContain('project other/host (0)')
+    expect(project).toContain('Far idea — docs/ideas/far.md')
+    expect(project).toContain('project ghost (0)')
+    expect(project).toContain('project nowhere/host (0)')
+    expect(project).toContain('territory nowhere registry unavailable')
+    expect(project).not.toContain('docs/ideas/nowhere.md:')
+    expect(project).toContain('unassigned (0)')
+    expect(project).toContain('Own Project idea — docs/ideas/own.md')
+    expect(project).toContain('untitled — docs/ideas/untitled.md')
+    expect(project).toContain('docs/ideas/ghost.md: project ghost is not in the registry')
+    expect(project).toContain('docs/ideas/lost.md: theme nowhere is not in the registry')
+    expect(project).toContain(
+      'docs/ideas/bad-ref.md: ki-project Bad Ref is not a slug or <territory>/<slug> and is not read'
+    )
+    for (const unread of ['The ideas list', 'Deep idea', 'Harbour readme', 'Harbour list', 'Delivered brief'])
+      expect(project).not.toContain(unread)
+    expect(project.indexOf('project alpha (1)')).toBeLessThan(project.indexOf('Lantern views'))
+    expect(project.indexOf('Lantern views')).toBeLessThan(project.indexOf('project beta (1)'))
+
+    expect(byTheme.exitCode).toBe(0)
+    const theme = byTheme.output
+    expect(theme).toContain('theme init-one (1)')
+    expect(theme).toContain('theme init-two (0)')
+    expect(theme).toContain('Themed idea — docs/ideas/themed.md')
+    expect(theme).toContain('theme other/rig (0)')
+    expect(theme).toContain('docs/ideas/ghost.md: project ghost is not in the registry')
+
+    // Two repositories of one territory read its Capital's ideas once.
+    expect(both.exitCode).toBe(0)
+    expect(both.output.split('Lantern views').length).toBe(2)
+
+    // An idea has no horizon, status or assignee, so a filter on them leaves ideas out.
+    expect(filtered.exitCode).toBe(0)
+    expect(filtered.output).not.toContain('ideas (')
+    expect(filtered.output).not.toContain('docs/ideas/')
+    expect(byArea.output).not.toContain('ideas (')
+
+    expect(summary.exitCode).toBe(0)
+    expect(summary.output).toMatch(/Project\s.*Σ\s.*Ideas/)
+    expect(summary.output).toMatch(/other\/host\s.*—.*\s1\s/)
+    expect(summary.output).toContain('Ideas: waiting ideas from the Capital')
+  })
+
+  test('reads no ideas where the Capital keeps none or cannot be found', async () => {
+    const box = await sandbox()
+    await territory(box)
+    await box.project.write('lone/.ki.toml', declaration(home('example/lone')))
+    await roadmapFile(box, 'member', 'KI-TOOL-KI-CLI-001', record({ id: 'KI-TOOL-KI-CLI-001', project: 'alpha' }))
+    await roadmapFile(box, 'lone', 'KI-TOOL-KI-CLI-002', record({ id: 'KI-TOOL-KI-CLI-002', project: 'alpha' }))
+
+    const member = await box.run('ki repo --repo member roadmap list --by project')
+    const lone = await box.run('ki repo --repo lone roadmap summary --by theme')
+
+    expect(member.exitCode).toBe(0)
+    expect(member.output).not.toContain('ideas (')
+    expect(lone.exitCode).toBe(0)
+    expect(lone.output).toMatch(/Theme\s.*Σ\s.*Ideas/)
+  })
+})

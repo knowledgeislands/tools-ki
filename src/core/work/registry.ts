@@ -70,7 +70,8 @@ export const capitalRoot = async (
   return { unavailable: `no local checkout of the capital ${capital} is registered` }
 }
 
-const frontmatter = (text: string): Record<string, unknown> | undefined => {
+/** A note's YAML front matter as a mapping, or undefined when it has none or it is not a mapping. */
+export const noteFrontmatter = (text: string): Record<string, unknown> | undefined => {
   const match = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(text)
   if (!match) return undefined
   try {
@@ -106,7 +107,7 @@ const registryNotes = async (
     .map(({ name }) => name)
   const notes = await Promise.all(
     names.map(async (name) => {
-      const values = frontmatter(await readFile(join(directory, name), 'utf8'))
+      const values = noteFrontmatter(await readFile(join(directory, name), 'utf8'))
       return { name, ...(values ? { values } : {}) }
     })
   )

@@ -5,6 +5,7 @@ import { grammarError, KiExit } from '../../core/errors.ts'
 import {
   compareSelection,
   holdReasons,
+  type Idea,
   isOpenWorkItem,
   listRoadmapItems,
   migrateRoadmap,
@@ -103,6 +104,8 @@ interface MergedGroup {
   readonly name: string
   readonly lifecycle?: string
   readonly items: readonly WorkItem[]
+  /** The group's waiting ideas, read from the Capital and linked upwards to its Project or theme. */
+  readonly ideas: readonly Idea[]
 }
 
 /**
@@ -112,16 +115,28 @@ interface MergedGroup {
  */
 const mergedGroups = (results: readonly GroupedResult[]): readonly MergedGroup[] => {
   const owned = new Set(results.flatMap((result) => (result.grouping ? [result.grouping.ownTerritory] : [])))
-  const groups = new Map<string, { readonly group: WorkItemGroup; readonly items: WorkItem[] }>()
+  const groups = new Map<
+    string,
+    { readonly group: WorkItemGroup; readonly items: WorkItem[]; readonly ideas: Idea[] }
+  >()
+  const entry = (group: WorkItemGroup) => {
+    const key = group.reference ? `${group.reference.territory}\n${group.reference.slug}` : group.group
+    const found = groups.get(key) ?? { group, items: [], ideas: [] }
+    groups.set(key, found)
+    return found
+  }
+  // Repositories of one territory share its Capital's ideas, so each idea is placed once.
+  const placed = new Set<string>()
   for (const { grouping, items } of results) {
     // A repository without a roadmap carries no grouping; a grouping covers every listed item.
     if (!grouping) continue
-    for (const item of items as readonly WorkItem[]) {
-      const group = grouping.groups.get(item.id) as WorkItemGroup
-      const key = group.reference ? `${group.reference.territory}\n${group.reference.slug}` : group.group
-      const entry = groups.get(key) ?? { group, items: [] }
-      entry.items.push(item)
-      groups.set(key, entry)
+    for (const item of items as readonly WorkItem[])
+      entry(grouping.groups.get(item.id) as WorkItemGroup).items.push(item)
+    for (const { capital, idea, group } of grouping.ideas) {
+      const key = `${capital}\n${idea.path}`
+      if (placed.has(key)) continue
+      placed.add(key)
+      entry(group).ideas.push(idea)
     }
   }
   const territories = new Map<string, number>()
@@ -134,10 +149,11 @@ const mergedGroups = (results: readonly GroupedResult[]): readonly MergedGroup[]
         ? reference.slug
         : `${reference.name}/${reference.slug}`
   return [...groups.values()]
-    .map(({ group, items }) => ({
+    .map(({ group, items, ideas }) => ({
       name: name(group),
       ...(group.lifecycle ? { lifecycle: group.lifecycle } : {}),
-      items
+      items,
+      ideas
     }))
     .sort(
       (left, right) =>
@@ -157,9 +173,18 @@ const groupedEntries = (
   const order = selectionOrder(results)
   return mergedGroups(results).map((group) => ({
     label: `${group.name === UNASSIGNED_GROUP ? group.name : `${by} ${groupName(group)}`} (${group.items.length})`,
-    children: orderItemsForText(group.items, order).map((item) => renderRoadmapItem(item, { ...options, lane: true }))
+    children: [
+      ...orderItemsForText(group.items, order).map((item) => renderRoadmapItem(item, { ...options, lane: true })),
+      ...(group.ideas.length
+        ? [{ label: `ideas (${group.ideas.length})`, children: group.ideas.map((idea) => ({ label: ideaLine(idea) })) }]
+        : [])
+    ]
   }))
 }
+
+/** A waiting idea: its title, the member repository it would land in, and its file in the Capital. */
+const ideaLine = (idea: Idea): string =>
+  `${idea.title}${idea.repository ? ` for ${idea.repository}` : ''} — ${idea.path}${idea.unmoved ? ' [not yet moved]' : ''}`
 
 /** Registry warnings for grouped output, then unknown record fields; they never change the exit status. */
 const groupingWarningLines = (results: readonly GroupedResult[]): readonly string[] => [
@@ -326,8 +351,12 @@ const renderSummaryResult = (results: readonly RoadmapItemResult[], by?: Roadmap
       ? (names[index] as string)
       : result.repository
   )
+  // Project and theme rows count each group's waiting ideas beside its records; an area has none.
+  const withIdeas = by === 'project' || by === 'theme'
+  const ideaCell = (count: number): readonly string[] => (withIdeas ? [count ? String(count) : '—'] : [])
+  const groups = by ? mergedGroups(results) : []
   const rows = by
-    ? mergedGroups(results).map((group) => [groupName(group), ...laneCells(group.items)])
+    ? groups.map((group) => [groupName(group), ...laneCells(group.items), ...ideaCell(group.ideas.length)])
     : results.map((result, index) => {
         const unavailable = Boolean(result.diagnostic)
         const absent = result.roadmap === 'absent'
@@ -341,9 +370,9 @@ const renderSummaryResult = (results: readonly RoadmapItemResult[], by?: Roadmap
   const items = results.flatMap((result) => result.items ?? [])
   const table = renderMatrixTable(
     'KI REPO ROADMAP SUMMARY',
-    [by ? groupHeadings[by] : 'Repository', ...workItemLanes, 'Σ'],
+    [by ? groupHeadings[by] : 'Repository', ...workItemLanes, 'Σ', ...(withIdeas ? ['Ideas'] : [])],
     rows,
-    ['Σ', ...laneCells(items)]
+    ['Σ', ...laneCells(items), ...ideaCell(groups.reduce((total, group) => total + group.ideas.length, 0))]
   )
   const warnings = groupingWarningLines(results)
   const diagnostics = results.flatMap((result, index) => [
@@ -356,6 +385,9 @@ const renderSummaryResult = (results: readonly RoadmapItemResult[], by?: Roadmap
     ...table,
     't=triage d=draft r=ready ip=in-progress ar=awaiting-review x=done c=cancelled; Σ=total',
     '— no items; ? unavailable',
+    ...(withIdeas
+      ? ["Ideas: waiting ideas from the Capital's docs/ideas/, and any not yet moved from +/_harbour/"]
+      : []),
     ...(absent.length ? [`No roadmap: ${absent.join(', ')}`] : []),
     ...(gaps ? [`Gaps: ${gaps} record(s) in the field migration window; ki repo roadmap list names each`] : []),
     ...(diagnostics.length ? ['Diagnostics (counts include valid items only)', ...diagnostics] : []),
