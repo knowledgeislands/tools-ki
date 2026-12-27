@@ -76,8 +76,7 @@ const commandPaths = [
   'repo upgrade',
   'skill',
   'skill add',
-  'skill remove',
-  'skill retired'
+  'skill remove'
 ] as const
 
 describe('[ki completion]', () => {

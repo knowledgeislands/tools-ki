@@ -1,5 +1,4 @@
 import { discoverInstalledBackpacks } from '../../backpack/inspection.ts'
-import { skippedRetiredSkills } from '../../configuration/index.ts'
 import { gatherSkillAuditEvidence, runGatheredSkillAudit } from '../../runtime/audit.ts'
 import type { AuditCriteria, Finding, PreparedSkill } from '../../runtime/types.ts'
 import { absenceText } from '../../territory/absence.ts'
@@ -116,7 +115,6 @@ export const auditRepositories = async (
             )
           : []
       const repositorySkills = await repositorySkillActivation(context, repository, skills)
-      const retiredSkills = skippedRetiredSkills(declaration, resolvedSkills)
       const results = await runWithEvidenceProgress(
         skills,
         async (skill, evidenceProgress, packageScriptClaims) =>
@@ -127,7 +125,6 @@ export const auditRepositories = async (
               userHome: context.homeDirectory,
               lstat: context.lstat,
               packageScriptClaims,
-              retiredSkills,
               gitOverview: gitEvidence.gitOverview,
               ...(repositorySkills ? { repositorySkills: repositorySkills.rubric } : {})
             },

@@ -132,10 +132,6 @@
         {
           "invocation": "ki skill remove <skill>",
           "description": "Remove a KI-managed user skill link."
-        },
-        {
-          "invocation": "ki skill retired [--format <text|json>]",
-          "description": "Print ki's whole retired-skill list in its declared order: each retired skill name with the skill that takes in its settings, or none. It is the list repository operations resolve leftover [skills.<name>] tables against and hand to every repository rubric as retiredSkillNames . Text prints one line per retired skill. --format json prints a JSON array of objects with skill and successor fields, the successor a skill name or null, so a script outside ki can read the same list. The command reads no repository, configuration, installed backpack or network, and runs from any directory."
         }
       ]
     },

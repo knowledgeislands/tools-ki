@@ -12,7 +12,7 @@ const retiredSlot = 'example/demo-agentic-harness'
 const backpackSlot = 'example/demo-agent-backpack'
 
 const repositoryDeclaration = (key: string): string =>
-  `[repo]\n${key} = ["${canonical}"] # the canonical backpack\n\n[skills.ki-repo-project]\n\n[skills.ki-repo]\nrepo_type = "project"\nprimary_shape = "ki-repo-project"\nrepository = "https://github.com/example/project"\ntitle = "Example"\ndescription = "Example repository."\nrepo_code = "EXAMPLE"\nsupported_runtimes = ["chatgpt-codex"]\nvisibility = "private"\n\n[skills.ki-example]\n`
+  `[repo]\n${key} = ["${canonical}"] # the canonical backpack\n\n[skills.ki-repo]\nrepo_type = "project"\nprimary_shape = "ki-repo-project"\nrepository = "https://github.com/example/project"\ntitle = "Example"\ndescription = "Example repository."\nrepo_code = "EXAMPLE"\nsupported_runtimes = ["chatgpt-codex"]\nvisibility = "private"\n\n[skills.ki-example]\n`
 
 /** Puts the data folder back in the 0.16 layout, with every link under `home` spelt through it. */
 const retireDataFolder = async (box: Sandbox, roots: readonly string[]): Promise<readonly string[]> => {

@@ -334,35 +334,19 @@ _Verify:_ `src/tests/cli/work/base.test.ts` — `checks each ki-inputs entry of 
 
 _Evidence:_ The named CLI contract tests are part of the passing `bun run test:coverage` gate, which enforces 100% coverage across statements, branches, functions, and lines.
 
-### REPO-OPS-033 — Retired skill tables
+### REPO-OPS-036 — Unprovided skill tables
 
-A declared `[skills.<name>]` table for a skill on `ki`'s retired-skill list, which records each retired name with the skill that takes in its settings or none, MUST resolve exactly as any other declared skill, its configuration intact, while a declared backpack provides that name. Only where no declared backpack provides it MUST native repository operations skip the table rather than refuse it as provided by no declared backpack, and MUST hand every skipped table, with its successor, to each repository rubric as `retiredSkills`, so `ki-repo`'s STRUCT-2 can name it for removal; a skipped table's dangling `ki-` link MUST stay an orphan to repair. A table for any other name no declared backpack provides MUST still be refused.
+Native repository operations MUST refuse a declared `[skills.<name>]` table that no declared backpack or repository-local provider supplies, naming the skill and the declared backpacks, whatever the name; `ki` MUST keep no list of retired or merged skill names that exempts such a table, and MUST hand repository rubrics no retired-skill evidence.
 
 _Conformance:_ conforming
 
-_Verify:_ `src/tests/cli/repo/validation.test.ts` — `resolves a retired name its declared backpack still provides, keeping its settings`, `skips a retired name no declared backpack provides and hands it to the rubric with its successor`, and `still refuses an unknown name that is not retired`; `src/tests/cli/repo/repair.test.ts` — `removes the link of a retired skill whose leftover table no declared backpack provides`.
+_Verify:_ `src/tests/cli/repo/validation.test.ts` — `refuses a merged name no declared backpack provides as an unknown skill` and `hands rubrics no retired-skill fields`.
 
 _Evidence:_ The named CLI contract tests are part of the passing `bun run test:coverage` gate, which enforces 100% coverage across statements, branches, functions, and lines.
 
-### REPO-OPS-034 — Whole retired-skill list
+## Reserved
 
-Every repository rubric session that native `audit` and `conform` open MUST receive `ki`'s whole retired-skill list as `retiredSkillNames`, one entry per retired name in the list's declared order, each the retired `skill` with the `successor` that takes in its settings, or null where none does, whatever the audited repository declares. The list MUST be the same one REPO-OPS-033 resolves against, kept in one place, so a rubric that reads other repositories' declarations, such as `ki-repo-backpack`'s bot skill reach, can tell a retired name from a missing one.
-
-_Conformance:_ conforming
-
-_Verify:_ `src/tests/cli/repo/validation.test.ts` — `hands every rubric the whole retired-skill list with successors, whatever the repository declares`.
-
-_Evidence:_ The named CLI contract test is part of the passing `bun run test:coverage` gate, which enforces 100% coverage across statements, branches, functions, and lines.
-
-### REPO-OPS-035 — Retired-skill list for scripts
-
-`ki skill retired --format json` MUST print the same retired-skill list REPO-OPS-034 hands to rubrics, as a JSON array of `{ skill, successor }` objects in the list's declared order, the successor a skill name or null, so a script outside `ki` can read the one list rather than copy it. Its default text output MUST print one line per retired skill naming its successor or that it has none. The command MUST read no repository, `ki` configuration, installed backpack or network, so it succeeds from any directory, including with a malformed user configuration; any other `--format` value MUST be a usage error.
-
-_Conformance:_ conforming
-
-_Verify:_ `src/tests/cli/skill/retired.test.ts` — `prints the whole retired-skill list as JSON in its declared order`, `prints one aligned line per retired skill by default`, `works outside any repository and without reading configuration or installed backpacks`, and `refuses an unknown format as a usage error`.
-
-_Evidence:_ The named CLI contract tests are part of the passing `bun run test:coverage` gate, which enforces 100% coverage across statements, branches, functions, and lines.
+- REPO-OPS-033, REPO-OPS-034, REPO-OPS-035
 
 ## Gaps
 

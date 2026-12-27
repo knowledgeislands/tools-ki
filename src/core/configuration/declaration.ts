@@ -140,47 +140,6 @@ const skillName = /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?-[a-z0-9](?:[a-z0-9-]*[a-z0-9
 
 const shapeError = (path: string, detail: string): KiError => new KiError(`${basename(path)} ${detail}`, 1)
 
-/**
- * Retired skills, each with the skill that takes in its settings, or null where none does. A leftover table for one
- * is skipped only where no declared backpack provides the name (see resolveDeclaredSkills), so a backpack that still
- * ships a retired skill resolves it, settings and all, exactly as before; the host hands each skipped table and its
- * successor to the rubric, where ki-repo's STRUCT-2 names the table to remove.
- *
- * Retired on 22 November 2026: the shape skills went into ki-repo and ki-repo-tools (REPO-CORE a, REPO-OTHERS a);
- * three knowledge-base satellites went into ki-repo-kb, and ki-repo-kb-streams was split between ki-repo-kb,
- * ki-work-roadmap and ki-work (KB-FOLD b), its settings going to ki-repo-kb. ki-trades left with the trades area,
- * which no repository keeps (Repository shapes (11), TRADES-PARK b). The backpack skill merge (ki.guilds change 40)
- * folds the rest into their family leads; ki-repo-website-app, renamed ki-repo-website-interactive (WEBSITE-APP-NAME a),
- * follows that skill into ki-repo-website.
- */
-export const RETIRED_SKILLS: Readonly<Record<string, string | null>> = {
-  'ki-repo-project': 'ki-repo',
-  'ki-repo-homebrew-tap': 'ki-repo-tools',
-  'ki-repo-specifications': 'ki-repo',
-  'ki-repo-kb-activities': 'ki-repo-kb',
-  'ki-repo-kb-live-artifacts': 'ki-repo-kb',
-  'ki-repo-kb-principal': 'ki-repo-kb',
-  'ki-repo-kb-streams': 'ki-repo-kb',
-  'ki-trades': null,
-  'ki-env-binding-claude': 'ki-env-binding',
-  'ki-env-binding-chatgpt': 'ki-env-binding',
-  'ki-env-binding-chezmoi': 'ki-repo-dotfiles-chezmoi',
-  'ki-env-housekeeping-claude': 'ki-env-housekeeping',
-  'ki-env-housekeeping-chatgpt': 'ki-env-housekeeping',
-  'ki-env-tokenomics-claude': 'ki-env-tokenomics',
-  'ki-env-tokenomics-chatgpt': 'ki-env-tokenomics',
-  'ki-subagents-claude': 'ki-subagents',
-  'ki-subagents-chatgpt': 'ki-subagents',
-  'ki-acquire-chatgpt': 'ki-acquire',
-  'ki-acquire-granola': 'ki-acquire',
-  'ki-work-linear': 'ki-work',
-  'ki-work-recurring': 'ki-work',
-  'ki-repo-website-app': 'ki-repo-website',
-  'ki-repo-website-content': 'ki-repo-website',
-  'ki-repo-website-interactive': 'ki-repo-website',
-  'ki-design-inspiration': 'ki-design'
-}
-
 /** The `[repo]` key naming a repository's backpacks; it was `harnesses` until the rename of 14 November 2026. */
 const REPOSITORY_BACKPACKS_KEY = 'backpacks'
 const RETIRED_REPOSITORY_BACKPACKS_KEY = 'harnesses'
@@ -234,7 +193,6 @@ const declaredSkills = (parsed: Record<string, unknown>, path: string): readonly
   const skills = parsed['skills']
   if (skills === undefined) return []
   if (!isRecord(skills)) throw shapeError(path, '[skills] must be a table')
-  // A retired skill's table stays declared here: only resolution can tell whether a declared backpack still provides it.
   return Object.entries(skills).map(([key, configuration]) => {
     if (!isRecord(configuration)) throw new KiError(`declared skill ${key} must use a TOML table`, 1)
     if (!skillName.test(key)) throw new KiError(`declared skill ${key} must be [skills.<prefix>-<name>]`, 1)

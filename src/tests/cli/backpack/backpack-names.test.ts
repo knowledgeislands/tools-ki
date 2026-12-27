@@ -14,7 +14,7 @@ const canonical = 'knowledgeislands/ki-agent-backpack'
 const retiredCanonical = 'knowledgeislands/ki-agentic-harness'
 
 const repositoryDeclaration = (identifier: string): string =>
-  `[repo]\nbackpacks = ["${identifier}"]\n\n[skills.ki-repo-project]\n\n[skills.ki-repo]\nrepo_type = "project"\nprimary_shape = "ki-repo-project"\nsupported_runtimes = ["claude-code"]\n`
+  `[repo]\nbackpacks = ["${identifier}"]\n\n[skills.ki-repo]\nrepo_type = "project"\nprimary_shape = "ki-repo-project"\nsupported_runtimes = ["claude-code"]\n`
 
 describe('[backpack names]', () => {
   describe('installed slots', () => {

@@ -6,7 +6,6 @@ import type {
   ConformCommand,
   PackageScriptClaim,
   RepositorySkillActivation,
-  RetiredSkillTable,
   RubricFamily,
   RubricItem,
   RubricScope,
@@ -24,7 +23,6 @@ export interface RepositoryRuntimeScope {
   /** Unmodified producer document; only the ki-git catalogue interprets it. */
   readonly gitOverview?: unknown
   readonly packageScriptClaims: readonly PackageScriptClaim[]
-  readonly retiredSkills: readonly RetiredSkillTable[]
 }
 
 export type RuntimeScope = RepositoryRuntimeScope

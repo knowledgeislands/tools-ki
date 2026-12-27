@@ -27,7 +27,7 @@ const fixture = async (name: string) => {
     'ki/config.toml',
     'schema = 1\n[agents]\nids = ["chatgpt-codex"]\n[backpacks]\nids = ["example/backpack"]\n[skills]\n'
   )
-  const declaration = `[repo]\nbackpacks = ["example/backpack"]\n[skills.ki-repo-project]\n[skills.ki-repo]\nrepo_type = "project"\nprimary_shape = "ki-repo-project"\nrepository = "https://github.com/knowledgeislands/${name}"\nsupported_runtimes = ["chatgpt-codex"]\n${names
+  const declaration = `[repo]\nbackpacks = ["example/backpack"]\n[skills.ki-repo]\nrepo_type = "project"\nprimary_shape = "ki-repo-project"\nrepository = "https://github.com/knowledgeislands/${name}"\nsupported_runtimes = ["chatgpt-codex"]\n${names
     .filter((skill) => skill !== 'ki-repo')
     .map((skill) => `[skills.${skill}]`)
     .join('\n')}\n`

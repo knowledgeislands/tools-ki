@@ -36,7 +36,7 @@ const setup = async (selectedShape = shape, source = data): Promise<Sandbox> => 
   await box.config.write('ki/config.toml', 'schema = 1\n\n[agents]\nids = []\n\n[backpacks]\nids = []\n\n[skills]\n')
   await box.project.write(
     '.ki.toml',
-    `[repo]\nbackpacks = ["example/backpack"]\n\n[skills.${selectedShape}]\n\n[skills.ki-repo]\nrepo_type = "${selectedShape === 'ki-repo-kb' ? 'kb' : 'project'}"\nprimary_shape = "${selectedShape}"\nrepository = "https://github.com/example/project"\n`
+    `[repo]\nbackpacks = ["example/backpack"]\n\n${selectedShape === shape ? '' : `[skills.${selectedShape}]\n\n`}[skills.ki-repo]\nrepo_type = "${selectedShape === 'ki-repo-kb' ? 'kb' : 'project'}"\nprimary_shape = "${selectedShape}"\nrepository = "https://github.com/example/project"\n`
   )
   await box.project.git(['init', '-q'])
   return box

@@ -1,28 +1,6 @@
 import { Command } from 'commander'
 import { addUserSkill, removeUserSkill } from '../../agents/index.ts'
 import type { KiContext } from '../../context.ts'
-import { RETIRED_SKILL_NAMES } from '../../core/configuration/index.ts'
-import { grammarError } from '../../core/errors.ts'
-
-/** Prints ki's own retired-skill list, which reads no repository, configuration, backpack or network. */
-const createRetiredCommand = (context: KiContext): Command =>
-  new Command('retired')
-    .description("list retired skill names and the skill that takes in each one's settings")
-    .option('--format <text|json>', 'render the list as text or JSON', 'text')
-    .action((options: { readonly format: string }) => {
-      if (options.format !== 'text' && options.format !== 'json')
-        throw grammarError('skill retired --format must be text or json')
-      if (options.format === 'json') {
-        context.stdout.write(`${JSON.stringify(RETIRED_SKILL_NAMES, undefined, 2)}\n`)
-        return
-      }
-      const width = Math.max(...RETIRED_SKILL_NAMES.map((entry) => entry.skill.length))
-      context.stdout.write(
-        RETIRED_SKILL_NAMES.map(
-          (entry) => `${entry.skill.padEnd(width)}  ${entry.successor ? `-> ${entry.successor}` : '(no successor)'}\n`
-        ).join('')
-      )
-    })
 
 const createUserCommands = (context: KiContext): readonly Command[] => [
   new Command('add')
@@ -54,8 +32,7 @@ const createUserCommands = (context: KiContext): readonly Command[] => [
 ]
 
 export const createSkillCommand = (context: KiContext): Command => {
-  const command = new Command('skill').description('activate or deactivate user skills, or list retired ones')
+  const command = new Command('skill').description('activate or deactivate KI-managed user skills')
   for (const userCommand of createUserCommands(context)) command.addCommand(userCommand)
-  command.addCommand(createRetiredCommand(context))
   return command
 }

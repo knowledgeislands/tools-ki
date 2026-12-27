@@ -388,7 +388,7 @@ describe('ki repo store', () => {
     const box = await sandbox()
     await box.project.write(
       '.ki.toml',
-      '[repo]\nbackpacks = ["example/backpack"]\n\n[skills.ki-repo-project]\n\n[skills.ki-repo]\nrepo_type = "project"\nprimary_shape = "ki-repo-project"\nrepository = "https://github.com/example/project"\n'
+      '[repo]\nbackpacks = ["example/backpack"]\n\n[skills.ki-repo]\nrepo_type = "project"\nprimary_shape = "ki-repo-project"\nrepository = "https://github.com/example/project"\n'
     )
 
     expect((await box.run('ki repo store list')).output).toContain('does not declare store roles')

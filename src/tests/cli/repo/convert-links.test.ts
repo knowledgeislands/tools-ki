@@ -16,7 +16,6 @@ description = "Fixture."
 repo_code = "LINKS"
 visibility = "private"
 
-[skills.ki-repo-project]
 `
 
 const index = [

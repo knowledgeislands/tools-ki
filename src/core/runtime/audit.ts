@@ -1,6 +1,5 @@
 import { realpath } from 'node:fs/promises'
 import { stripVTControlCharacters } from 'node:util'
-import { RETIRED_SKILL_NAMES } from '../configuration/index.ts'
 import { KiError } from '../errors.ts'
 import type {
   AuditOutcome,
@@ -208,8 +207,6 @@ const gatherSkillAudit = async (
       userHome: scope.userHome,
       configuration: skill.declaration.configuration,
       packageScriptClaims: scope.packageScriptClaims,
-      retiredSkills: scope.retiredSkills,
-      retiredSkillNames: RETIRED_SKILL_NAMES,
       ...(skill.declaration.name === 'ki-git' && scope.gitOverview !== undefined
         ? { gitOverview: scope.gitOverview }
         : {}),

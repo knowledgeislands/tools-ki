@@ -67,7 +67,7 @@ const nestedHelpOrder: Readonly<Record<string, readonly string[]>> = {
   'repo skill': ['add', 'remove'],
   territory: territoryCommands,
   tokens: ['collect', 'merge', 'report', 'snapshot'],
-  skill: ['add', 'remove', 'retired'],
+  skill: ['add', 'remove'],
   registry: registryCommands,
   kb: ['index', 'search', 'status'],
   markdown: ['gfm'],

@@ -141,7 +141,7 @@ ids = [
     )
     await box.project.write(
       '.ki.toml',
-      '[repo]\nbackpacks = ["knowledgeislands/ki-agent-backpack"]\n\n[skills.ki-repo-project]\n\n[skills.ki-repo]\nrepo_type = "project"\nprimary_shape = "ki-repo-project"\nrepository = "https://github.com/example/project"\n'
+      '[repo]\nbackpacks = ["knowledgeislands/ki-agent-backpack"]\n\n[skills.ki-repo]\nrepo_type = "project"\nprimary_shape = "ki-repo-project"\nrepository = "https://github.com/example/project"\n'
     )
     await box.run(`ki dev local set knowledgeislands/ki-agent-backpack ${backpackPath}`)
     expect(await box.config.read('ki/config.toml')).toContain('[repositories]')
@@ -153,7 +153,7 @@ ids = [
     )
     await box.project.write(
       '.ki.toml',
-      '[repo]\nbackpacks = ["knowledgeislands/ki-agent-backpack"]\n\n[skills.ki-repo-project]\n\n[skills.ki-repo]\nrepo_type = "project"\nprimary_shape = "ki-repo-project"\n'
+      '[repo]\nbackpacks = ["knowledgeislands/ki-agent-backpack"]\n\n[skills.ki-repo]\nrepo_type = "project"\nprimary_shape = "ki-repo-project"\n'
     )
     box.setRunner(async (command, arguments_) =>
       command === 'git' && arguments_.join(' ') === `-C ${repository} remote get-url origin`
@@ -357,7 +357,7 @@ ids = ["claude-code"]
     await box.setupExampleBackpack({ name: 'example-skill', prefix: 'example' })
     await box.project.write(
       '.ki.toml',
-      '[repo]\nbackpacks = ["example/backpack"]\n\n[skills.ki-repo-project]\n\n[skills.ki-repo]\nrepo_type = "project"\nprimary_shape = "ki-repo-project"\nsupported_runtimes = ["claude-code"]\n'
+      '[repo]\nbackpacks = ["example/backpack"]\n\n[skills.ki-repo]\nrepo_type = "project"\nprimary_shape = "ki-repo-project"\nsupported_runtimes = ["claude-code"]\n'
     )
     await box.run('ki bootstrap')
 

@@ -9,8 +9,6 @@ const declaration = (repository: string): string =>
     '[repo]',
     'backpacks = ["example/backpack"]',
     '',
-    '[skills.ki-repo-project]',
-    '',
     '[skills.ki-repo]',
     'repo_type = "project"',
     'primary_shape = "ki-repo-project"',

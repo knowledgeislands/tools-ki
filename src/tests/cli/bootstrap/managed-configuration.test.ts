@@ -167,7 +167,7 @@ describe('[ki bootstrap] managed configuration', () => {
     await box.config.write('ki/config.toml', `${fixture}${repositories}`)
     await box.project.write(
       '.ki.toml',
-      '[repo]\nbackpacks = ["knowledgeislands/ki-agent-backpack"]\n\n[skills.ki-repo-project]\n\n[skills.ki-repo]\nrepo_type = "project"\nprimary_shape = "ki-repo-project"\nrepository = "https://github.com/example/project"\n'
+      '[repo]\nbackpacks = ["knowledgeislands/ki-agent-backpack"]\n\n[skills.ki-repo]\nrepo_type = "project"\nprimary_shape = "ki-repo-project"\nrepository = "https://github.com/example/project"\n'
     )
 
     const refreshed = await box.run('ki bootstrap --refresh')

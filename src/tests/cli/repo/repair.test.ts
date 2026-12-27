@@ -6,8 +6,6 @@ const repositoryConfiguration = `
 [repo]
 backpacks = ["knowledgeislands/ki-agent-backpack"]
 
-[skills.ki-repo-project]
-
 [skills.ki-repo]
 repo_type = "project"
 primary_shape = "ki-repo-project"
@@ -33,6 +31,7 @@ const preparedRepository = async () => {
 
 const knowledgeBaseConfiguration = repositoryConfiguration
   .replaceAll('ki-repo-project', 'ki-repo-kb')
+  .replace('[skills.ki-repo]', '[skills.ki-repo-kb]\n\n[skills.ki-repo]')
   .replace('repo_type = "project"', 'repo_type = "kb"\nstore_roles = ["notes", "sources"]')
 
 const preparedKnowledgeBase = async () => {
@@ -172,20 +171,6 @@ describe('[ki repo repair]', () => {
     expect(repair.output).toContain('result: healthy')
     await expect(lstat(orphan)).rejects.toThrow()
     expect(diag.output).toContain('HEALTHY=1')
-  })
-
-  test('removes the link of a retired skill whose leftover table no declared backpack provides', async () => {
-    const box = await preparedRepository()
-    await box.project.write('.ki.toml', `${repositoryConfiguration}\n[skills.ki-env-binding-claude]\n`)
-    const orphan = `${box.project.path}/.agents/skills/ki-env-binding-claude`
-    await box.project.mkdir('.agents/skills')
-    await symlink(`${box.root.path}/retired`, orphan, 'dir')
-
-    const repair = await box.run('ki repo repair')
-
-    expect(repair.exitCode).toBe(0)
-    expect(repair.output).toContain('result: healthy')
-    await expect(lstat(orphan)).rejects.toThrow()
   })
 
   test('uses repository discovery by default and accepts explicit repository selectors', async () => {

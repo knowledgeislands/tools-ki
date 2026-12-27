@@ -12,8 +12,6 @@ const declaration = (repository?: string, capital?: string, components?: readonl
     '[repo]',
     'backpacks = ["example/backpack"]',
     '',
-    '[skills.ki-repo-project]',
-    '',
     '[skills.ki-work]',
     'adapter = "roadmap"',
     '',

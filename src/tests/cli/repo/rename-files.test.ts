@@ -18,7 +18,6 @@ description = "Fixture."
 repo_code = "NAMES"
 visibility = "private"
 
-[skills.ki-repo-project]
 `
 
 /** A committed repository holding old-form names, links to them in each form, and exempt names. */
@@ -562,9 +561,7 @@ describe('[ki repo rename-files] skips what FOLDER-2 does not read', () => {
 
   test('plans no rename in a chezmoi source tree', async () => {
     const { box, root } = await repositoryOf({
-      '.ki.toml': declaration
-        .replace('primary_shape = "ki-repo-project"', 'primary_shape = "ki-repo-dotfiles-chezmoi"')
-        .replace('[skills.ki-repo-project]', '[skills.ki-repo-dotfiles-chezmoi]'),
+      '.ki.toml': `${declaration.replace('primary_shape = "ki-repo-project"', 'primary_shape = "ki-repo-dotfiles-chezmoi"')}[skills.ki-repo-dotfiles-chezmoi]\n`,
       'Top Level.md': '# x\n',
       'dot_config/App Name/Some File.toml': 'x = 1\n'
     })
@@ -850,9 +847,9 @@ describe('[ki repo rename-files] in a knowledge base', () => {
       'admin/operations/processes/Enactment Process.md -> admin/operations/processes/enactment-process.md'
     )
     expect(result.stdout).toContain(
-      '.ki.toml:17 [setting] admin/operations/processes/Enactment Process.md -> admin/operations/processes/enactment-process.md'
+      '.ki.toml:16 [setting] admin/operations/processes/Enactment Process.md -> admin/operations/processes/enactment-process.md'
     )
-    expect(result.stdout).not.toContain('.ki.toml:17 Enactment Process.md')
+    expect(result.stdout).not.toContain('.ki.toml:16 Enactment Process.md')
     expect(result.stdout).toContain(
       'AGENTS.md:3 [code] admin/operations/processes/Enactment Process.md -> admin/operations/processes/enactment-process.md'
     )
@@ -945,7 +942,7 @@ describe('[ki repo rename-files] through symbolic links', () => {
     expect(result.output).not.toContain('error')
     expect(result.exitCode).toBe(0)
     expect(result.stdout).toContain(
-      '.ki.toml:17 [setting] admin/operations/processes/Enactment Process.md -> admin/operations/processes/enactment-process.md'
+      '.ki.toml:16 [setting] admin/operations/processes/Enactment Process.md -> admin/operations/processes/enactment-process.md'
     )
     expect(result.stdout).toContain(`${shared}/outside.md:1 [relative] Plan%20Note.md -> plan-note.md`)
     expect(result.stdout).toContain('docs/index.md:1 [relative] Plan%20Note.md -> plan-note.md')

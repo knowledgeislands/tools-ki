@@ -8,8 +8,6 @@ const repositoryConfiguration = `
 [repo]
 backpacks = ["knowledgeislands/ki-agent-backpack"]
 
-[skills.ki-repo-project]
-
 [skills.ki-repo]
 repo_type = "project"
 primary_shape = "ki-repo-project"

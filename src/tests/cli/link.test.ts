@@ -3,7 +3,7 @@ import { runCommand, type Sandbox, sandbox } from './_cli_helper.ts'
 
 const backpacks = '[repo]\nbackpacks = ["knowledgeislands/ki-agent-backpack"]\n'
 const declaration = (code: string): string =>
-  `${backpacks}\n[skills.ki-repo]\nrepo_type = "project"\nprimary_shape = "ki-repo-project"\nrepo_code = "${code}"\n\n[skills.ki-repo-project]\n`
+  `${backpacks}\n[skills.ki-repo]\nrepo_type = "project"\nprimary_shape = "ki-repo-project"\nrepo_code = "${code}"\n`
 
 /**
  * A registry of six repositories: a scoped Git repository with a live record in `docs/roadmap/items/` and one pruned
