@@ -1395,6 +1395,81 @@ describe('[ki repo roadmap]', () => {
         item({ candidate: 'true' }),
         'has unsupported or repeated field ki-candidate'
       ],
+      [
+        'KI-TOOL-KI-CLI-003-target-inline.md',
+        item({ target: '2026-12-28' }),
+        'ki-target must be a mapping of exactly date, kind and what'
+      ],
+      [
+        'KI-TOOL-KI-CLI-003-target-unparsable.md',
+        item({ target: '\n  date: [unclosed' }),
+        'ki-target must be a mapping of exactly date, kind and what'
+      ],
+      [
+        'KI-TOOL-KI-CLI-003-target-empty.md',
+        item({ target: '\n  # no target' }),
+        'ki-target must be a mapping of exactly date, kind and what'
+      ],
+      [
+        'KI-TOOL-KI-CLI-003-target-scalar.md',
+        item({ target: '\n  due' }),
+        'ki-target must be a mapping of exactly date, kind and what'
+      ],
+      [
+        'KI-TOOL-KI-CLI-003-target-list.md',
+        item({ target: '\n  - due' }),
+        'ki-target must be a mapping of exactly date, kind and what'
+      ],
+      [
+        'KI-TOOL-KI-CLI-003-target-extra.md',
+        item({ target: '\n  date: 2026-12-28\n  kind: due\n  what: Outcome\n  owner: me' }),
+        'ki-target must be a mapping of exactly date, kind and what'
+      ],
+      [
+        'KI-TOOL-KI-CLI-003-target-renamed.md',
+        item({ target: '\n  date: 2026-12-28\n  kind: due\n  when: Outcome' }),
+        'ki-target must be a mapping of exactly date, kind and what'
+      ],
+      [
+        'KI-TOOL-KI-CLI-003-target-numeric-date.md',
+        item({ target: '\n  date: 20261228\n  kind: due\n  what: Outcome' }),
+        'ki-target.date must be an ISO calendar date'
+      ],
+      [
+        'KI-TOOL-KI-CLI-003-target-short-date.md',
+        item({ target: '\n  date: 2026-1-28\n  kind: due\n  what: Outcome' }),
+        'ki-target.date must be an ISO calendar date'
+      ],
+      [
+        'KI-TOOL-KI-CLI-003-target-no-day.md',
+        item({ target: '\n  date: 2026-02-30\n  kind: due\n  what: Outcome' }),
+        'ki-target.date must be an ISO calendar date'
+      ],
+      [
+        'KI-TOOL-KI-CLI-003-target-no-month.md',
+        item({ target: '\n  date: 2026-13-01\n  kind: due\n  what: Outcome' }),
+        'ki-target.date must be an ISO calendar date'
+      ],
+      [
+        'KI-TOOL-KI-CLI-003-target-kind.md',
+        item({ target: '\n  date: 2026-12-28\n  kind: soon\n  what: Outcome' }),
+        'ki-target.kind must be one of due, milestone'
+      ],
+      [
+        'KI-TOOL-KI-CLI-003-target-numeric-what.md',
+        item({ target: '\n  date: 2026-12-28\n  kind: milestone\n  what: 5' }),
+        'ki-target.what must describe the outcome on one line'
+      ],
+      [
+        'KI-TOOL-KI-CLI-003-target-blank-what.md',
+        item({ target: '\n  date: 2026-12-28\n  kind: milestone\n  what: " "' }),
+        'ki-target.what must describe the outcome on one line'
+      ],
+      [
+        'KI-TOOL-KI-CLI-003-target-multiline-what.md',
+        item({ target: '\n  date: 2026-12-28\n  kind: milestone\n  what: "one\\ntwo"' }),
+        'ki-target.what must describe the outcome on one line'
+      ],
       ['KI-TOOL-KI-CLI-003-list.md', item({ blocks: '[wrong]' }), 'ki-blocks must be an identifier array']
     ] as const
     for (const [index, [name, contents, message]] of cases.entries()) {
@@ -2291,6 +2366,32 @@ describe('[ki repo roadmap prune] commits', () => {
     await expect(box.project.read('repo/docs/roadmap/items/KI-TOOL-KI-CLI-004-draft.md')).resolves.toContain(
       'status: draft'
     )
+  })
+
+  test('prunes another record while a record carries a ki-target mapping, as the roadmap audit accepts', async () => {
+    const box = await sandbox()
+    const targeted = item({
+      id: 'KI-TOOL-KI-CLI-004',
+      target: '\n  date: 2026-12-28\n  kind: due\n  what: Guard check put to the owner'
+    })
+    const root = await committedRepository(box, 'repo', {
+      'KI-TOOL-KI-CLI-003-done.md': item({ status: 'done' }),
+      'KI-TOOL-KI-CLI-004-targeted.md': targeted
+    })
+
+    const result = await run(box, 'ki repo --repo repo roadmap prune KI-TOOL-KI-CLI-003')
+    const head = git(box, 'repo', 'rev-parse', 'HEAD').trim()
+
+    expect(result).toEqual({
+      exitCode: 0,
+      output: [
+        `pruned ${root}: KI-TOOL-KI-CLI-003 [done] Inspect governed work`,
+        `committed ${root}: ${head.slice(0, 12)} chore(roadmap): prune 1 done work record`,
+        'ki repo roadmap prune: removed 1 terminal work item(s)',
+        ''
+      ].join('\n')
+    })
+    await expect(box.project.read('repo/docs/roadmap/items/KI-TOOL-KI-CLI-004-targeted.md')).resolves.toBe(targeted)
   })
 
   test('commits each selected repository separately and names one record in the singular', async () => {

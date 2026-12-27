@@ -10,6 +10,54 @@ export const OBSIDIAN_FIELDS: readonly string[] = outsideFields.obsidian
 export const OUTSIDE_FIELDS: ReadonlySet<string> = new Set<string>(Object.values(outsideFields).flat())
 
 /**
+ * The work-item format's top-level record fields, `ki-` and kebab case bar `title` (FM-PREFIX, OUTSIDE-FIELDS a): the
+ * one list every roadmap command reads a record through, so list, the moves, migration and prune accept exactly the
+ * fields the roadmap audit does. It mirrors `RECORD_FIELDS` in ki-agent-backpack's
+ * `skills/work/ki-work-roadmap/scripts/rubric/contexts/record-fields.ts`, in that order; its test names the commit.
+ */
+export const RECORD_FIELDS = [
+  'ki-id',
+  'ki-area',
+  'title',
+  'ki-kind',
+  'ki-purpose',
+  'ki-project',
+  'ki-theme',
+  'ki-initiative',
+  'ki-component',
+  'ki-priority',
+  'ki-size',
+  'ki-assignee',
+  'ki-horizon',
+  'ki-hold',
+  'ki-target',
+  'ki-status',
+  'ki-resolution',
+  'ki-resolution-target',
+  'ki-blocks',
+  'ki-blocked-by',
+  'ki-task-links',
+  'ki-baseline-ref',
+  'ki-created-at',
+  'ki-updated-at',
+  'ki-transferred-from',
+  'ki-housekeeping-template',
+  'ki-scheduled-for'
+] as const
+export type RecordField = (typeof RECORD_FIELDS)[number]
+
+/**
+ * Retired record fields the format says must be absent, which the audit fails: read only so a listing reports them as
+ * legacy shapes and the one-time migration carries them to the current fields.
+ */
+export const RETIRED_RECORD_FIELDS = [
+  'ki-waiting-on-trades',
+  'ki-intake-disposition',
+  'ki-intake-disposition-target'
+] as const
+export type RetiredRecordField = (typeof RETIRED_RECORD_FIELDS)[number]
+
+/**
  * The ledger's top-level fields under their retired names, with the names read now: the ledger takes the `ki-` prefix
  * like every other note, and the keys nested inside its fields keep their names (FM-PREFIX, NESTED-KEYS a).
  */

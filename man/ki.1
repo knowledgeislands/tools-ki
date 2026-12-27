@@ -1104,7 +1104,10 @@ record field is \fBki-\fR and kebab case, such as \fBki-status\fR and
 tool's fields keep theirs, the record's \fBtitle\fR and Obsidian's
 \fBtags\fR, \fBaliases\fR and \fBcssclasses\fR, so there is no
 \fBki-title\fR, and nested keys, such as \fBki-hold\fR's \fBreason\fR,
-keep their names. A record
+keep their names. Every command reads the record fields the backpack's
+roadmap audit reads, among them the optional \fBtarget\fR mapping of
+exactly \fBdate\fR, an ISO calendar date, \fBkind\fR, \fBdue\fR or
+\fBmilestone\fR, and \fBwhat\fR, a one-line outcome. A record
 carrying a known field in an old form, unprefixed or prefix-then-snake, is
 not read: it gets one warning naming each old form and its new name, and no
 fault, until the one-time migration renames them. Retired positions

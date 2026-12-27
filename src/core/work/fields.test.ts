@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { expect, test } from 'vitest'
-import { OBSIDIAN_FIELDS, OUTSIDE_FIELDS } from './fields.ts'
+import { OBSIDIAN_FIELDS, OUTSIDE_FIELDS, RECORD_FIELDS } from './fields.ts'
 
 // The receipt freezes the bytes vendored from ki-agent-backpack's ki-authoring data file,
 // skills/keystone/ki-authoring/assets/outside-fields.json at bd123a1da, copied byte for byte.
@@ -28,4 +28,38 @@ test('the outside fields are every tool group in the tracked list, and Obsidian 
     'date'
   ])
   expect(OBSIDIAN_FIELDS).toEqual(['tags', 'aliases', 'cssclasses'])
+})
+
+// Mirrors RECORD_FIELDS in ki-agent-backpack's skills/work/ki-work-roadmap/scripts/rubric/contexts/record-fields.ts at
+// 698de2eb6, the list the roadmap audit reads records through; move both together.
+test("the record fields are the roadmap audit's, in its order", () => {
+  expect(RECORD_FIELDS).toEqual([
+    'ki-id',
+    'ki-area',
+    'title',
+    'ki-kind',
+    'ki-purpose',
+    'ki-project',
+    'ki-theme',
+    'ki-initiative',
+    'ki-component',
+    'ki-priority',
+    'ki-size',
+    'ki-assignee',
+    'ki-horizon',
+    'ki-hold',
+    'ki-target',
+    'ki-status',
+    'ki-resolution',
+    'ki-resolution-target',
+    'ki-blocks',
+    'ki-blocked-by',
+    'ki-task-links',
+    'ki-baseline-ref',
+    'ki-created-at',
+    'ki-updated-at',
+    'ki-transferred-from',
+    'ki-housekeeping-template',
+    'ki-scheduled-for'
+  ])
 })

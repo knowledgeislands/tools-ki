@@ -3,15 +3,20 @@ import { join } from 'node:path'
 import { parse } from 'yaml'
 import { KiError } from '../errors.ts'
 import { prepareWrites, publishWrites } from '../filesystem/index.ts'
-import { describeRetiredLedgerFields, OBSIDIAN_FIELDS, retiredLedgerFields } from './fields.ts'
+import {
+  describeRetiredLedgerFields,
+  OBSIDIAN_FIELDS,
+  RECORD_FIELDS,
+  RETIRED_RECORD_FIELDS,
+  type RecordField,
+  type RetiredRecordField,
+  retiredLedgerFields
+} from './fields.ts'
 import { type RepositoryPlanningSource, ROADMAP_DIRECTORY, WORK_ITEM_DIRECTORY } from './planning.ts'
 
 /** Folder pages a roadmap folder opened on before every folder's page became `_index.md` (INDEX-PAGE); warned on. */
 const RETIRED_FOLDER_PAGES: ReadonlySet<string> = new Set(['README.md', 'Roadmap.md'])
-/**
- * Record fields are `ki-` and kebab case (FM-PREFIX, FIELD-CASE a), bar `title`, an outside tool's field that keeps its
- * name (OUTSIDE-FIELDS a); keys nested in a value keep their names.
- */
+/** The fields every record carries, among the work-item format's record fields. */
 const requiredFields = [
   'ki-id',
   'title',
@@ -21,39 +26,25 @@ const requiredFields = [
   'ki-baseline-ref',
   'ki-created-at',
   'ki-updated-at'
-] as const
-type RequiredField = (typeof requiredFields)[number]
-const optionalFields = [
-  'ki-area',
-  'ki-theme',
-  'ki-horizon',
-  'ki-kind',
-  'ki-purpose',
-  'ki-project',
-  'ki-initiative',
-  'ki-component',
-  'ki-priority',
-  'ki-size',
-  'ki-assignee',
-  'ki-resolution',
-  'ki-resolution-target',
-  'ki-waiting-on-trades',
-  'ki-intake-disposition',
-  'ki-intake-disposition-target',
-  'ki-transferred-from',
-  'ki-housekeeping-template',
-  'ki-scheduled-for'
-] as const
-type WorkItemField = RequiredField | (typeof optionalFields)[number]
+] as const satisfies readonly RecordField[]
+/** The record fields whose value is a nested mapping rather than a scalar, with the shape each must take. */
+const nestedFields = {
+  'ki-task-links': 'ki-task-links must be a nested provider map',
+  'ki-hold': 'ki-hold must be a mapping with reason and condition',
+  'ki-target': 'ki-target must be a mapping of exactly date, kind and what'
+} as const satisfies Partial<Record<RecordField, string>>
+type NestedField = keyof typeof nestedFields
+type WorkItemField = Exclude<RecordField, NestedField> | RetiredRecordField
 type WorkItemFields = Partial<Record<WorkItemField, string>> & {
   'ki-task-links'?: TaskLinks
   'ki-hold'?: WorkItemHold
+  'ki-target'?: WorkItemTarget
 }
+const isNestedField = (key: string): key is NestedField => Object.hasOwn(nestedFields, key)
 
-const nestedFields = ['ki-task-links', 'ki-hold'] as const
 /** The authoring standard's `ki-document-type`, which a record may carry and the roadmap reads past (DOC-TYPE-KEY). */
 const documentTypeField = 'ki-document-type'
-const allowedFields = new Set<string>([...requiredFields, ...optionalFields, ...nestedFields])
+const allowedFields = new Set<string>([...RECORD_FIELDS, ...RETIRED_RECORD_FIELDS])
 /**
  * The `ki-repo-kb` note fields a Knowledge Base's record may also carry, in its own vocabulary (FIELD-VOCAB b), and
  * Obsidian's fields, such as `tags`, which keep the names their tool defines (OUTSIDE-FIELDS a).
@@ -155,6 +146,17 @@ export interface WorkItemHold {
   readonly review?: string
 }
 
+/** A target's kind: a hard `due` date or a `milestone` the work aims at. */
+export const workItemTargetKinds = ['due', 'milestone'] as const
+export type WorkItemTargetKind = (typeof workItemTargetKinds)[number]
+
+/** When a record's work is aimed at; it grants no authority and never moves the record across horizons. */
+export interface WorkItemTarget {
+  readonly date: string
+  readonly kind: WorkItemTargetKind
+  readonly what: string
+}
+
 export interface TaskLink {
   readonly authority: string
   readonly scope: string
@@ -187,6 +189,7 @@ export interface WorkItem {
   /** Who holds the record, a work-model holder; fixed once the record is in progress. */
   readonly assignee?: string
   readonly hold?: WorkItemHold
+  readonly target?: WorkItemTarget
   readonly resolution?: (typeof workItemResolutions)[number]
   readonly resolutionTarget?: string
   readonly blocks: readonly string[]
@@ -339,6 +342,34 @@ const parseHold = (lines: readonly string[], file: string): WorkItemHold => {
   }
 }
 
+/** A `ki-target`: the ISO calendar date the work aims towards, whether it is due or a milestone, and the outcome. */
+const parseTarget = (lines: readonly string[], file: string): WorkItemTarget => {
+  let value: unknown
+  try {
+    value = parse(`target:\n${lines.join('\n')}`)
+  } catch {
+    throw itemError(file, nestedFields['ki-target'])
+  }
+  const target = (value as { target?: unknown } | null)?.target
+  if (!target || typeof target !== 'object' || Array.isArray(target)) throw itemError(file, nestedFields['ki-target'])
+  const record = target as Record<string, unknown>
+  const keys = Object.keys(record)
+  if (keys.length !== 3 || !['date', 'kind', 'what'].every((key) => keys.includes(key)))
+    throw itemError(file, nestedFields['ki-target'])
+  const date = record['date']
+  if (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !isCalendarDate(date))
+    throw itemError(file, 'ki-target.date must be an ISO calendar date')
+  if (!workItemTargetKinds.includes(record['kind'] as WorkItemTargetKind))
+    throw itemError(file, `ki-target.kind must be one of ${workItemTargetKinds.join(', ')}`)
+  const what = record['what']
+  if (typeof what !== 'string' || !what.trim() || what.includes('\n'))
+    throw itemError(file, 'ki-target.what must describe the outcome on one line')
+  return { date, kind: record['kind'] as WorkItemTargetKind, what }
+}
+
+/** Whether a `YYYY-MM-DD` date names a real calendar day. */
+const isCalendarDate = (date: string): boolean => String(new Date(`${date}T00:00:00Z`).toJSON()).startsWith(date)
+
 const frontmatter = (
   contents: string,
   file: string,
@@ -380,18 +411,13 @@ const frontmatter = (
       if (!kbKnownFields.has(key)) unknownFields.push(key)
       continue
     }
-    if (key === 'ki-task-links' || key === 'ki-hold') {
-      if (value)
-        throw itemError(
-          file,
-          key === 'ki-hold'
-            ? 'ki-hold must be a mapping with reason and condition'
-            : 'ki-task-links must be a nested provider map'
-        )
+    if (isNestedField(key)) {
+      if (value) throw itemError(file, nestedFields[key])
       const nested: string[] = []
       while (index + 1 < lines.length && (lines[index + 1] === '' || /^\s+/.test(lines[index + 1] as string)))
         nested.push(lines[++index] as string)
       if (key === 'ki-hold') fields['ki-hold'] = parseHold(nested, file)
+      else if (key === 'ki-target') fields['ki-target'] = parseTarget(nested, file)
       else fields['ki-task-links'] = parseTaskLinks(nested, file)
       continue
     }
@@ -607,6 +633,7 @@ export const parseWorkItem = (
     ...(size ? { size } : {}),
     ...(assignee ? { assignee } : {}),
     ...(fields['ki-hold'] ? { hold: fields['ki-hold'] } : {}),
+    ...(fields['ki-target'] ? { target: fields['ki-target'] } : {}),
     ...(resolution ? { resolution } : {}),
     ...(target ? { resolutionTarget: target } : {}),
     blocks: parseList(fields['ki-blocks'] as string, file, 'ki-blocks'),
