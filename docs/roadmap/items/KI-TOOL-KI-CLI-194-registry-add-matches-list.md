@@ -6,12 +6,14 @@ ki-project: tools-burndown
 ki-priority: medium
 ki-size: m
 ki-assignee: work/ki.tools
-ki-status: triage
+ki-status: cancelled
+ki-resolution: merged
+ki-resolution-target: KI-TOOL-KI-CLI-186
 ki-blocks: []
 ki-blocked-by: []
 ki-baseline-ref: null
 ki-created-at: 2026-11-26T03:10:02Z
-ki-updated-at: 2026-12-27T12:45:00Z
+ki-updated-at: 2026-12-27T13:26:46Z
 ---
 
 # KI-TOOL-KI-CLI-194: Unavailable entries explained
@@ -35,6 +37,10 @@ The estate audit meets the same entries. Reproduced at tools-ki a185f03e (ki 0.3
 
 - **In:** `ki registry add` validating a declaration with the same reader `ki registry list` uses, and failing with that reader's message; an unavailable entry in `ki registry list --format json` carrying its reason, under the `ki/registry/v1` schema or a successor; text and JSON list agreeing on which entries are unavailable; the audit reporting an unavailable entry as not audited with its reason; deciding and documenting whether the estate audit has an exclusion rule (a registry flag or a selector) and making `--estate audit` honour it; tests for each.
 - **Out:** what `[skills.ki-repo]` requires, which `ki-repo` owns; repairing or removing existing registrations, which `ki repo conform` and the owner do; the contents of the repository an entry names; the concise audit naming check ids, which KI-TOOL-KI-CLI-187 carries.
+
+## Cancelled
+
+Merged into KI-TOOL-KI-CLI-186, Bad entries named, the rest answered,: Both make one unreadable entry, a territory, member or registration, fail alone and say why, while every other entry still answers. Its goal, context and boundary are folded there.
 
 ## Discussion
 

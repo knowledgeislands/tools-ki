@@ -7,13 +7,15 @@ ki-kind: deliver
 ki-purpose: corrective
 ki-priority: low
 ki-size: s
-ki-status: triage
+ki-status: cancelled
+ki-resolution: merged
+ki-resolution-target: KI-TOOL-KI-CLI-186
 ki-assignee: work/ki.tools
 ki-blocks: []
 ki-blocked-by: []
 ki-baseline-ref: null
 ki-created-at: 2026-12-27T08:50:00Z
-ki-updated-at: 2026-12-27T08:50:00Z
+ki-updated-at: 2026-12-27T13:26:46Z
 ---
 
 # KI-TOOL-KI-CLI-237: Path list JSON
@@ -30,6 +32,10 @@ Reproduced at tools-ki a185f03e (ki 0.34.0). `ki repo path --help` lists `--form
 
 - **In:** a versioned JSON form of the list, help text and tests that agree.
 - **Out:** other `ki repo path` selectors.
+
+## Cancelled
+
+Merged into KI-TOOL-KI-CLI-186, Bad entries named, the rest answered,: Its listing defect is one more registry reader whose text and JSON forms disagree. Its goal, context and boundary are folded there.
 
 ## Discussion
 
