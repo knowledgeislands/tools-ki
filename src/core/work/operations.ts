@@ -68,7 +68,7 @@ export interface RoadmapPruneOptions {
   readonly commit: boolean
   /** Select and preflight exactly as a real prune would, then report without deleting or committing. */
   readonly dryRun?: boolean
-  /** Keep only records the standing prune makes due (PRUNE-RECORDS a): terminal for 7 days and landed upstream. */
+  /** Keep only records the standing prune makes due: terminal for 7 days and landed upstream. */
   readonly standing?: boolean
 }
 

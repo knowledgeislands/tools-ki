@@ -13,7 +13,7 @@ export const territoryCode = (root: string): string => basename(dirname(root))
 
 /**
  * The conventional names of a repository's managed sources store, each read as `sources-<name>` under
- * the OneDrive root (SOURCES-LAYOUT a). The current layout names every repository, Capital or not, by
+ * the OneDrive root. The current layout names every repository, Capital or not, by
  * its territory code and basename, `<territory code>/<repository>`. The fallback names come from the
  * layout before it and are only ever found, never created: a territory Capital's canonical territory
  * handle, `territory_prefix` or else its registry key, then the repository basename. The basename is

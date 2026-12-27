@@ -262,7 +262,7 @@ const createStoreCreateCommand = (context: KiContext, selection: SelectRepositor
         throw new KiError('legacy store has no managed creation location; bind an existing directory instead', 2)
       const entries = await registryEntries(context)
       const current = registryEntryForRepository(repository.root, repository.identity, entries).stores?.[externalRole]
-      // Every repository, Capital or not, creates its store under its territory code (SOURCES-LAYOUT a).
+      // Every repository, Capital or not, creates its store under its territory code.
       const names = await sourcesStoreNames(
         repository.root,
         entries.find((entry) => entry.repository === repository.identity)?.key

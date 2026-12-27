@@ -29,7 +29,7 @@ const declaration = (repository?: string, capital?: string, components?: readonl
     ''
   ].join('\n')
 
-/** A record field's written name: the `ki-` kebab form of the short name used here (FM-PREFIX, FIELD-CASE a). */
+/** A record field's written name: the `ki-` kebab form of the short name used here. */
 const written = (key: string): string =>
   key.startsWith('ki-') || key === 'title' ? key : `ki-${key.replaceAll('_', '-')}`
 

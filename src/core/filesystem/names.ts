@@ -35,7 +35,7 @@ const EXEMPT_NAMES: ReadonlySet<string> = new Set([
 ])
 
 /**
- * A record identifier leads its file name and keeps its capitals (RECORD-IDS a): `KI-TOOL-KI-CLI-215-title.md`,
+ * A record identifier leads its file name and keeps its capitals: `KI-TOOL-KI-CLI-215-title.md`,
  * `5GE-PRINCIPAL-012.md`. Its segments are capitals and digits, the first holding a capital, the last starting with a
  * digit, wherever the file sits.
  */

@@ -558,7 +558,7 @@ const pruneCommand = (context: KiContext, selectedRepositories: RepositorySelect
         'makes the same selection and checks, then reports without deleting or\n' +
         'committing.\n' +
         '\n' +
-        '--standing applies the standing prune (PRUNE-RECORDS a): it keeps only records\n' +
+        '--standing applies the standing prune: it keeps only records\n' +
         'whose done or cancelled state was first committed at least 7 days ago, and\n' +
         'whose terminal commit, with every commit of the repository the record names,\n' +
         'is on the upstream default branch (origin/HEAD, else origin/main or\n' +

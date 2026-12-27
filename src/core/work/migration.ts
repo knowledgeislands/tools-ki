@@ -72,7 +72,7 @@ export const migrateWorkItem = (
     const lifted = liftHoldCondition(contents)
     hold = { reason: 'waiting-for', condition: lifted ?? HOLD_CONDITION_PLACEHOLDER }
     notes.push(lifted ? 'review the hold condition lifted from the record prose' : 'state the hold release condition')
-    // Trades were dropped (TRADES-DROP a): a trade the record waited on now belongs in the hold condition.
+    // Trades were dropped: a trade the record waited on now belongs in the hold condition.
     if (field(before, 'ki-waiting-on-trades')) notes.push('name the trade it waited on in the hold condition')
   } else return undefined
   const updatedAt = advancedTimestamp(item.updatedAt, now)

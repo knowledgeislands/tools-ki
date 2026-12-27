@@ -30,7 +30,7 @@ const renderItem = (item: RubricItem<unknown>): string => {
 
 /**
  * The rubric format's version, the `ki-revised` of `ki-skills`' `standard-formats-rubric.md`, which every generated
- * rubric names in its `ki-document-type` (SKILL-FORMAT a, Kris, 17 November 2026). It moves with that standard, and every
+ * rubric names in its `ki-document-type`. It moves with that standard, and every
  * rubric is then regenerated.
  */
 export const RUBRIC_FORMAT_VERSION = '2026-11-17T00:55:00Z'

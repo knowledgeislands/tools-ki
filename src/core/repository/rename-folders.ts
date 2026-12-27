@@ -5,7 +5,7 @@ import { decoded, withName } from './rename-scan.ts'
 import { directoryReason, type SkipRules } from './rename-skips.ts'
 
 /**
- * Folder names (FOLDERS-KEBAB a): a folder holding tracked files whose name is not lowercase kebab-case is planned for
+ * Folder names: a folder holding tracked files whose name is not lowercase kebab-case is planned for
  * renaming like a file, `Engineering Practice/` becoming `engineering-practice/`. The renames are planned level by
  * level from the top, so a nested folder's final path is computed against its already-renamed parents, and applied
  * deepest first, so every `git mv` finds its folder where the plan read it. A folder whose new name is taken, or taken

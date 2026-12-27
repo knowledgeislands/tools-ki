@@ -248,7 +248,7 @@ const workState = (values: Record<string, unknown>, worker: string, supervisor: 
 
 /**
  * Warns on top-level fields in a retired form, unprefixed or prefix-then-snake, which are never read: every field is
- * `ki-` and kebab case (FM-PREFIX, FIELD-CASE a) bar an outside tool's, and nested keys keep their names (NESTED-KEYS a).
+ * `ki-` and kebab case bar an outside tool's, and nested keys keep their names.
  */
 const retiredFields = (fields: Record<string, unknown>, notes: string[]): void => {
   const retired = Object.keys(fields).filter(

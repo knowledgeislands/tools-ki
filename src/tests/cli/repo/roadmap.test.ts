@@ -26,7 +26,7 @@ afterEach(() => {
   roadmapStatFailure.path = undefined
 })
 
-/** A field's written name: the `ki-` kebab form, bar a name already prefixed and an outside tool's (OUTSIDE-FIELDS a). */
+/** A field's written name: the `ki-` kebab form, bar a name already prefixed and an outside tool's. */
 const written = (key: string): string =>
   key.startsWith('ki-') || ['title', 'tags', 'aliases', 'cssclasses'].includes(key)
     ? key
@@ -498,8 +498,8 @@ describe('[ki repo roadmap]', () => {
   test('pins the Knowledge Base record known fields to the backpack roadmap checker', async () => {
     // Mirrors RECORD_FIELDS plus KB_NOTE_FIELDS in ki-agent-backpack
     // skills/work/ki-work-roadmap/scripts/rubric/contexts/kb-roadmap.ts, where ki-repo-kb-streams' record checks
-    // went under KB-FOLD b, each written in its ki- kebab form under Repository shapes (11) (FM-PREFIX,
-    // FIELD-CASE a, FIELD-VOCAB b), and Obsidian's fields, which keep their names (OUTSIDE-FIELDS a).
+    // went under the knowledge-base fold, each written in its ki- kebab form under Repository shapes (11),
+    // and Obsidian's fields, which keep their names.
     // A change to either list needs the matching change on the other side.
     const known = [
       'id',
@@ -1381,7 +1381,7 @@ describe('[ki repo roadmap]', () => {
         item().replace('title: Inspect governed work', 'title: Inspect governed work\ntitle: Repeated title'),
         'has unsupported or repeated field title'
       ],
-      // `title` is an outside field that keeps its name (OUTSIDE-FIELDS a); there is no `ki-title` to read.
+      // `title` is an outside field that keeps its name; there is no `ki-title` to read.
       ['ki-title.md', item({ 'ki-title': 'Prefixed title' }), 'has unsupported or repeated field ki-title'],
       ['id.md', item({ id: 'wrong' }), 'must use a matching work-item identifier'],
       ['KI-TOOL-KI-CLI-003-invalid.md', item({ theme: 'Wrong' }), 'ki-theme must be a lowercase kebab-case slug'],

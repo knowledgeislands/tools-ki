@@ -120,7 +120,7 @@ const territoryOrder = (found: readonly Capital[], ranking: readonly string[]): 
   )
 }
 /**
- * Capitals in ranked order. The store's register ranks first (TERRITORY-RANK a); the configuration
+ * Capitals in ranked order. The store's register ranks first; the configuration
  * ranking, still validated, ranks the territories the register does not, after it. A ranked handle
  * no registered Capital declares is a warning, never a failure, for the configuration only: the
  * register lists every territory, including those whose Capital this machine does not hold.

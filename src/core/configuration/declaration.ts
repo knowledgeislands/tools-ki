@@ -243,7 +243,7 @@ const projectShapes = [
 ] as const
 
 /**
- * Shape names whose skill was folded into another on 22 November 2026 (REPO-CORE a, REPO-OTHERS a):
+ * Shape names whose skill was folded into another on 22 November 2026:
  * each value stays a primary shape, owned by the skill named here, which is the table it requires.
  */
 const SHAPE_OWNERS: Readonly<Record<string, string>> = {
@@ -308,7 +308,7 @@ export const declaredRepositoryMetadata = (declaration: RepositoryDeclaration): 
 /**
  * The store roles a repository declares. A Knowledge Base names `notes`, itself, with optional `shared`, `sources` and
  * `legacy`, `shared` being the partial knowledge base it links into its zones (KIND-1); a project repository may declare `store_roles = ["sources"]` and no other role, its own files being its notes, and
- * declares none by leaving the key out (STORE-ROLES a). Roles are identities; bindings stay machine-local.
+ * declares none by leaving the key out. Roles are identities; bindings stay machine-local.
  */
 export const declaredStoreRoles = (declaration: RepositoryDeclaration): readonly KnowledgeBaseStoreRole[] => {
   const configuration = declaration.skills.find((skill) => skill.name === 'ki-repo')?.configuration

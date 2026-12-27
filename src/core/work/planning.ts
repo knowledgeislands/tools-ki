@@ -2,7 +2,7 @@ import { dirname } from 'node:path'
 import { type DeclaredSkill, declaredRepositoryKind, readRepositoryDeclaration } from '../configuration/index.ts'
 import { KiError } from '../errors.ts'
 
-/** The roadmap folder in every repository, holding the ledger, with the records in `items/` (STREAMS-PLACE a). */
+/** The roadmap folder in every repository, holding the ledger, with the records in `items/`. */
 export const ROADMAP_DIRECTORY = 'docs/roadmap'
 /** Where every repository's records sit, flat, in both shapes; no other folder is read for records. */
 export const WORK_ITEM_DIRECTORY = 'docs/roadmap/items'
@@ -30,10 +30,10 @@ const adapterRequirements = {
 } as const
 
 const RETIRED_ADAPTERS: Readonly<Record<string, string>> = {
-  // ki-work-github-issues folded into the Linear adapter, the one remote tracker (REMOTE-TRACKERS a), now part of ki-work.
+  // ki-work-github-issues folded into the Linear adapter, the one remote tracker, now part of ki-work.
   'github-issues':
     'ki-work-github-issues folded into the Linear adapter; declare "linear" with [skills.ki-work].linear_team, or "roadmap" for a local roadmap',
-  // `Streams/` retired and a Knowledge Base's records joined every repository's in docs/roadmap/items/ (STREAMS-PLACE a).
+  // `Streams/` retired and a Knowledge Base's records joined every repository's in docs/roadmap/items/.
   'kb-streams': `the Knowledge Base adapter gave way to the one roadmap adapter; declare "roadmap", with records in ${WORK_ITEM_DIRECTORY}/`
 }
 

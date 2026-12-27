@@ -20,7 +20,7 @@ export interface ProjectRegistry {
 export type ProjectRegistryLookup = { readonly registry: ProjectRegistry } | { readonly unavailable: string }
 
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
-/** A Capital's registry sits in its roadmap folder (STREAMS-PLACE a): one note per Project, one page per theme. */
+/** A Capital's registry sits in its roadmap folder: one note per Project, one page per theme. */
 const PROJECTS_DIRECTORY = 'docs/roadmap/projects'
 const THEMES_DIRECTORY = 'docs/roadmap/themes'
 /** The registry's retired homes in the retired `Streams/` zone, warned on and never read. */

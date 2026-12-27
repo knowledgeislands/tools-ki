@@ -21,7 +21,7 @@ export type RecordLink = { readonly link: string } | { readonly reason: string }
 /** `KI-TOOL-KI-CLI-127`: an uppercase repository code, an issuing area and an issue number. */
 const recordIdentifier = /^[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)*-\d+$/
 const areaAndNumber = /^([A-Z][A-Z0-9]*)-(\d+)$/
-/** The roadmap folder's page, which holds the issue-allocation ledger (INDEX-ENTRY a). */
+/** The roadmap folder's page, which holds the issue-allocation ledger. */
 const LEDGER = `${ROADMAP_DIRECTORY}/_index.md`
 /** The ledger's retired name, warned on and never read. */
 const RETIRED_LEDGER = `${ROADMAP_DIRECTORY}/_ISSUES.md`

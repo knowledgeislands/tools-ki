@@ -88,7 +88,7 @@ const namedCommits = async (
 }
 
 /**
- * Decides, for each terminal record, whether the standing prune is due (PRUNE-RECORDS a): the commit that first
+ * Decides, for each terminal record, whether the standing prune is due: the commit that first
  * recorded its `done` or `cancelled` state is at least seven days old, and that commit, with every commit of this
  * repository the record names, is on the upstream default branch. Being due is the deletion authority for that
  * record alone; it never closes or cancels a record.

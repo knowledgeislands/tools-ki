@@ -138,11 +138,11 @@ test('raw provenance grammar cannot accept last-wins, quoted-key, merge, flow or
 })
 
 // The receipt freezes the bytes vendored from ki-agent-backpack's ki-repo-kb helper,
-// skills/repository/ki-repo-kb/scripts/internal/source-mirrors.ts at 5aad7b65b, copied byte for byte.
+// skills/repository/ki-repo-kb/scripts/internal/source-mirrors.ts at c8f24309c, copied byte for byte.
 test('byte-vendored canonical mirror helper retains frozen upstream receipt', async () => {
   const bytes = await readFile(new URL('./source-mirrors.ts', import.meta.url))
   expect(createHash('sha256').update(bytes).digest('hex')).toBe(
-    '3433e9ef0503bdd12ecd596263395617383561e9387ed4fd03db5969e0ace6b7'
+    '51e6b35bd3adad702f7fcab107a2683a8890d23783d5498ea353ca6cd30d587f'
   )
 })
 

@@ -208,7 +208,7 @@ export const skipReason = (path: string, rules: SkipRules): string | undefined =
 /**
  * Whether a folder's name is out of the rename: the exemptions a file under it would have, bar the graph folders. A
  * graph folder's files keep their names, which a node's note carries, but its folders are named by this command like
- * any other (FOLDERS-KEBAB a), so `pillars/Photography/` moves. A hidden folder, `node_modules`, a working area or
+ * any other, so `pillars/Photography/` moves. A hidden folder, `node_modules`, a working area or
  * folder of received material or anything inside one, a chat export's folder (`receivedMaterial` reads it), a chezmoi source tree or a chezmoi-named
  * folder, a code source tree, a Homebrew tap's `Formula/` and `Casks/` and a record folder are left as they stand.
  */

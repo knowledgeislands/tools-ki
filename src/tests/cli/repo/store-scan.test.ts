@@ -72,7 +72,7 @@ test('warns about undeclared direct source stores without changing the registry 
   expect(result.output).toContain('undeclared (2)')
   expect(result.output).toContain('example/application [project]')
   expect(result.output).toContain('example/knowledge [kb]')
-  // Either kind may declare a sources store (STORE-ROLES a), so the decision is the same for both.
+  // Either kind may declare a sources store, so the decision is the same for both.
   expect(result.output.match(/declare and bind sources, or retire/g)).toHaveLength(2)
   expect(result.output).not.toContain('migrate to a Knowledge Base')
   expect(result.output).not.toContain('example/declared')

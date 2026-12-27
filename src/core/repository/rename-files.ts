@@ -74,7 +74,7 @@ export type { AmbiguousLink } from './rename-wiki.ts'
 /**
  * File name migration (ki.apex change 70, step 3): one repository's tracked files whose names are not lowercase
  * kebab-case are planned for renaming, with the links to them, and applied in one commit. So are the folders holding
- * them (FOLDERS-KEBAB a), planned from the top and applied deepest first, with every link through a renamed folder. The
+ * them, planned from the top and applied deepest first, with every link through a renamed folder. The
  * command writes only inside the repository's root: a reference held outside it, in the Cairn store or in a file a
  * tracked symbolic link reaches, is listed, never edited.
  */

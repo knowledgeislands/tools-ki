@@ -46,8 +46,8 @@ const isNestedField = (key: string): key is NestedField => Object.hasOwn(nestedF
 const documentTypeField = 'ki-document-type'
 const allowedFields = new Set<string>([...RECORD_FIELDS, ...RETIRED_RECORD_FIELDS])
 /**
- * The `ki-repo-kb` note fields a Knowledge Base's record may also carry, in its own vocabulary (FIELD-VOCAB b), and
- * Obsidian's fields, such as `tags`, which keep the names their tool defines (OUTSIDE-FIELDS a).
+ * The `ki-repo-kb` note fields a Knowledge Base's record may also carry, in its own vocabulary, and
+ * Obsidian's fields, such as `tags`, which keep the names their tool defines.
  */
 const kbNoteFields = [
   'ki-note-type',

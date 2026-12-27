@@ -12,7 +12,7 @@ export type SourceMirrorLabel = {
   issues: readonly string[]
 }
 
-/** A source mirror's fields, `ki-` and kebab case (FM-PREFIX, FIELD-CASE a). */
+/** A source mirror's fields, `ki-` and kebab case (FM-PREFIX). */
 const MIRROR_KEYS = ['ki-mirrors', 'ki-mirror-type', 'ki-mirror-sha256']
 /** The mirror fields' old forms, warned on and never read; the one-time migration renames them. */
 const OLD_MIRROR_KEYS: Readonly<Record<string, string>> = {
@@ -33,9 +33,11 @@ export const ambiguousMirrorFrontmatter = (raw: string): boolean => {
       continue
     }
     const match = /^([a-z][a-z0-9_-]*)\s*:\s*(.*)$/.exec(line)
-    if (!match || seen.has(match[1]!)) return true
-    seen.add(match[1]!)
-    if (MIRROR_KEYS.includes(match[1]!) && (/^[&*!>|[{]/.test(match[2]!) || match[2]!.includes('\\'))) return true
+    if (!match) return true
+    const [, key = '', value = ''] = match
+    if (seen.has(key)) return true
+    seen.add(key)
+    if (MIRROR_KEYS.includes(key) && (/^[&*!>|[{]/.test(value) || value.includes('\\'))) return true
   }
   return false
 }
@@ -53,7 +55,9 @@ export const classifySourceMirror = ({
   frontmatter?: string
 }): SourceMirrorLabel => {
   const referenceLabels = new Set(
-    [...body.matchAll(/^ {0,3}\[([^\]\n]+)\]:/gm)].map((match) => match[1]!.trim().replace(/\s+/g, ' ').toLowerCase())
+    [...body.matchAll(/^ {0,3}\[([^\]\n]+)\]:/gm)].map((match) =>
+      (match[1] ?? '').trim().replace(/\s+/g, ' ').toLowerCase()
+    )
   )
   const text = body
     .replace(/^ {0,3}\[[^\]]+\]:.*$/gm, '')
@@ -101,7 +105,7 @@ export const classifySourceMirror = ({
     /[\\:]/.test(path) ||
     [...path].some((character) => character.charCodeAt(0) < 32 || character.charCodeAt(0) === 127) ||
     segments.length < 2 ||
-    !segments[0]!.endsWith('-sources') ||
+    !segments[0]?.endsWith('-sources') ||
     segments.some((segment) => !segment || segment === '.' || segment === '..')
   )
     issues.push('ki-mirrors must name one file as <store-alias>-sources/<store-relative path>')
