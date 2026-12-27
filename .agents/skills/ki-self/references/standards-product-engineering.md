@@ -4,7 +4,7 @@ This standard records the repository-specific engineering goals that make `tools
 
 ## Architecture goals
 
-- **One public host.** `tools-ki` owns command dispatch, validation, repository selection, transactions, installation, projections, and rendering for the public `ki` executable. Backpacks own reusable skill semantics, while KI Specifications owns portable normative contracts.
+- **One public host.** `tools-ki` owns command dispatch, validation, repository selection, transactions, installation, projections, and rendering for the public `ki` executable. Backpacks own reusable skill semantics and their standards.
 - **Action and domain separation.** Command modules own grammar, common option validation, selection, and output. Core modules own typed domain behaviour and repository effects. Presentation helpers do not become hidden domain coordinators, and core modules do not import command implementations.
 - **Cohesive domains.** A module has one domain concern and one intelligible reason to change. Split unrelated lifecycle stages or provider concerns behind a domain barrel when they begin to evolve independently; do not split a coherent flow to satisfy a file-length target.
 - **Injected capabilities.** Streams, filesystem roots, time, signals, and network access enter through `KiContext` or an explicit domain port. Deep defaults must not make supported failure paths impossible to exercise.

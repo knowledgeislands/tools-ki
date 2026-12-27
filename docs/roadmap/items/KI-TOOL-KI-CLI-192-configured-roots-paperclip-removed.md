@@ -32,7 +32,7 @@ Both touch `src/core/estate/`, so they are one record. Captured as triage from t
 ## Boundary
 
 - **In:** checkout roots from configuration wherever tools-ki assumes `~/workspaces`; removal of the Paperclip sweep, worktree detection and task-link provider, with their tests.
-- **Out:** `ki estate converge` and `ki vscode`, which are retiring (KI-TECHNE-OPS-018 moves converge to Rig; `ki vscode` went at 8d1a1190); where the roots are declared, which chezmoi owns.
+- **Out:** `ki estate converge` and `ki vscode`, which are retiring (converge moves to Rig; `ki vscode` went at 8d1a1190); where the roots are declared, which chezmoi owns.
 
 ## Discussion
 
