@@ -6,12 +6,13 @@ ki-project: tools-veneer
 ki-priority: medium
 ki-size: l
 ki-assignee: work/ki.tools
-ki-status: triage
+ki-status: cancelled
+ki-resolution: obsolete
 ki-blocks: []
 ki-blocked-by: []
 ki-baseline-ref: null
 ki-created-at: 2026-11-22T18:39:52Z
-ki-updated-at: 2026-12-03T08:14:00Z
+ki-updated-at: 2026-12-27T12:45:00Z
 ---
 
 # KI-TOOL-KI-CLI-185: Structured question fields
@@ -31,6 +32,10 @@ The banner also misses questions. At tools-ki d8ee2f3a, `documentQueries` in `sr
 ## Boundary
 
 In scope: finding a change document's questions under its Open section whether or not it has a `<n>.1 Questions` subsection, in both question forms, headed and numbered; reading an explicit raised time and state for each question in `ki work banner`, ordering the items with Kris by that time, and keeping the current inference as the fallback for questions that lack the fields until every package carries them; the open and parked counts the banner and `ki work status` show; and tests for each document shape. Out of scope: the question form itself, where the fields sit and how they are written, which is the `ki-coordination` standard's in the backpack; the change format, which `ki-authoring` owns; the Wayfinder's own count, which is ki.cairn's; and teaching `ki work status` the Cairn store, which is 11's in ki.summit.
+
+## Cancelled
+
+Cancelled at the roadmap tidy on 27 December 2026, on Kris's instruction through ki.tools: `ki work banner` was retired, with its flags and the package reader behind it, so there is no banner left to read structured question fields. The Wayfinder keeps its own count.
 
 ## Discussion
 

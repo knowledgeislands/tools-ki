@@ -7,13 +7,15 @@ ki-kind: deliver
 ki-purpose: capability
 ki-priority: medium
 ki-size: s
-ki-status: triage
+ki-status: cancelled
+ki-resolution: merged
+ki-resolution-target: KI-TOOL-KI-CLI-187
 ki-assignee: work/ki.tools
 ki-blocks: []
 ki-blocked-by: []
 ki-baseline-ref: null
 ki-created-at: 2026-12-27T08:50:00Z
-ki-updated-at: 2026-12-27T08:50:00Z
+ki-updated-at: 2026-12-27T12:45:00Z
 ---
 
 # KI-TOOL-KI-CLI-236: Concise audit check ids
@@ -30,6 +32,10 @@ Reproduced at tools-ki a185f03e (ki 0.34.0). `ki repo --repo . audit --concise` 
 
 - **In:** the concise summary naming each FAIL check id, with an unscoped default of the failures only, and tests.
 - **Out:** judgement-item listing (KI-TOOL-KI-CLI-187); the full-mode findings layout.
+
+## Cancelled
+
+Folded at the roadmap tidy on 27 December 2026 into KI-TOOL-KI-CLI-187 (Audit names its findings), which now carries the concise summary naming each failing check id: both are the audit's report rendering naming what it counts.
 
 ## Discussion
 

@@ -7,13 +7,14 @@ ki-kind: deliver
 ki-purpose: corrective
 ki-priority: low
 ki-size: s
-ki-status: triage
+ki-status: cancelled
+ki-resolution: obsolete
 ki-assignee: work/ki.tools
 ki-blocks: []
 ki-blocked-by: []
 ki-baseline-ref: null
 ki-created-at: 2026-12-24T08:30:00Z
-ki-updated-at: 2026-12-24T16:47:00Z
+ki-updated-at: 2026-12-27T12:45:00Z
 ---
 
 # KI-TOOL-KI-CLI-231: Banner splits decisions, to-dos
@@ -30,6 +31,10 @@ The banner counts a `Do: owner` step together with Kris's questions. The Wayfind
 
 - In: the banner's counts and its output, with tests.
 - Out: the Wayfinder's own view and the Cairn store.
+
+## Cancelled
+
+Cancelled at the roadmap tidy on 27 December 2026, on Kris's instruction through ki.tools: `ki work banner` was retired, with its flags and the package reader behind it, so there is no banner left to split decisions from to-dos in. The Wayfinder keeps its own count.
 
 ## Discussion
 

@@ -7,13 +7,15 @@ ki-kind: deliver
 ki-purpose: corrective
 ki-priority: medium
 ki-size: s
-ki-status: triage
+ki-status: cancelled
+ki-resolution: merged
+ki-resolution-target: KI-TOOL-KI-CLI-194
 ki-assignee: work/ki.tools
 ki-blocks: []
 ki-blocked-by: []
 ki-baseline-ref: null
 ki-created-at: 2026-12-27T08:50:00Z
-ki-updated-at: 2026-12-27T08:50:00Z
+ki-updated-at: 2026-12-27T12:45:00Z
 ---
 
 # KI-TOOL-KI-CLI-235: Unavailable entry audit failure
@@ -30,6 +32,10 @@ Reproduced at tools-ki a185f03e (ki 0.34.0), from ki's own output only. `ki regi
 
 - **In:** the audit and `ki registry list` agreeing on what an unavailable entry is, the audit stating its reason, and tests.
 - **Out:** the contents of the repository the entry names, and removing the entry, which is the owner's call.
+
+## Cancelled
+
+Folded at the roadmap tidy on 27 December 2026 into KI-TOOL-KI-CLI-194 (Unavailable entries explained), which now carries the registry's unavailable entries through `ki registry add`, `ki registry list` and the estate audit as one deliverable.
 
 ## Discussion
 
