@@ -31,7 +31,7 @@ test('the outside fields are every tool group in the tracked list, and Obsidian 
 })
 
 // Mirrors RECORD_FIELDS in ki-agent-backpack's skills/work/ki-work-roadmap/scripts/rubric/contexts/record-fields.ts at
-// 3963c00e0, the list the roadmap audit reads records through; move both together.
+// cb2916d73, the list the roadmap audit reads records through; move both together.
 test("the record fields are the roadmap audit's, in its order", () => {
   expect(RECORD_FIELDS).toEqual([
     'ki-id',
