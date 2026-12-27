@@ -1,5 +1,5 @@
 import { dirname } from 'node:path'
-import { declaredRepositoryKind, readRepositoryDeclaration } from '../configuration/index.ts'
+import { type DeclaredSkill, declaredRepositoryKind, readRepositoryDeclaration } from '../configuration/index.ts'
 import { KiError } from '../errors.ts'
 
 /** The roadmap folder in every repository, holding the ledger, with the records in `items/` (STREAMS-PLACE a). */
@@ -21,21 +21,23 @@ export interface RepositoryPlanningSource {
   readonly areas: ReadonlyMap<string, string | undefined>
 }
 
-// The one local `roadmap` adapter serves both repository shapes (Repository shapes (11), 4.6).
-const adapterSkills = {
-  roadmap: 'ki-work-roadmap',
-  linear: 'ki-work-linear'
+// The one local `roadmap` adapter serves both repository shapes (Repository shapes (11), 4.6). Each adapter names the
+// declaration it requires: the roadmap adapter its `[skills.ki-work-roadmap]` table, and the remote Linear adapter,
+// folded into ki-work by the backpack skill merge (ki.guilds change 40), its `linear_team` key on `[skills.ki-work]`.
+const adapterRequirements = {
+  roadmap: '[skills.ki-work-roadmap]',
+  linear: '[skills.ki-work].linear_team'
 } as const
 
 const RETIRED_ADAPTERS: Readonly<Record<string, string>> = {
-  // ki-work-github-issues folded into ki-work-linear, the one remote-tracker skill (REMOTE-TRACKERS a).
+  // ki-work-github-issues folded into the Linear adapter, the one remote tracker (REMOTE-TRACKERS a), now part of ki-work.
   'github-issues':
-    'ki-work-github-issues folded into ki-work-linear; declare "linear" with [skills.ki-work-linear], or "roadmap" for a local roadmap',
+    'ki-work-github-issues folded into the Linear adapter; declare "linear" with [skills.ki-work].linear_team, or "roadmap" for a local roadmap',
   // `Streams/` retired and a Knowledge Base's records joined every repository's in docs/roadmap/items/ (STREAMS-PLACE a).
   'kb-streams': `the Knowledge Base adapter gave way to the one roadmap adapter; declare "roadmap", with records in ${WORK_ITEM_DIRECTORY}/`
 }
 
-type DeclaredAdapter = keyof typeof adapterSkills
+type DeclaredAdapter = keyof typeof adapterRequirements
 
 const COMPONENT = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 
@@ -80,11 +82,22 @@ const declaredAreas = (
 }
 
 const isDeclaredAdapter = (value: unknown): value is DeclaredAdapter =>
-  typeof value === 'string' && Object.hasOwn(adapterSkills, value)
+  typeof value === 'string' && Object.hasOwn(adapterRequirements, value)
+
+/** Whether the declaration carries what the adapter requires: the roadmap table, or a Linear team on ki-work itself. */
+const declaresAdapter = (
+  adapter: DeclaredAdapter,
+  skills: readonly DeclaredSkill[],
+  work: Readonly<Record<string, unknown>>
+): boolean => {
+  if (adapter === 'roadmap') return skills.some(({ name }) => name === 'ki-work-roadmap')
+  const team = work['linear_team']
+  return typeof team === 'string' && team.length > 0
+}
 
 /**
- * Resolves the local roadmap only from the declared `[skills.ki-work]` adapter and its adapter table; it never infers
- * one from a directory. Returns undefined when no adapter is declared or the declared adapter keeps work remotely.
+ * Resolves the local roadmap only from the declared `[skills.ki-work]` adapter and what that adapter requires; it never
+ * infers one from a directory. Returns undefined when no adapter is declared or the declared adapter keeps work remotely.
  */
 export const readDeclaredPlanningSource = async (
   configuration: string
@@ -97,15 +110,14 @@ export const readDeclaredPlanningSource = async (
     throw new KiError(`[skills.ki-work].adapter = "${adapter}" is no longer supported: ${RETIRED_ADAPTERS[adapter]}`, 2)
   if (!isDeclaredAdapter(adapter))
     throw new KiError(
-      `[skills.ki-work].adapter must be one of ${Object.keys(adapterSkills)
+      `[skills.ki-work].adapter must be one of ${Object.keys(adapterRequirements)
         .map((name) => `"${name}"`)
         .join(', ')}`,
       2
     )
   const kind = declaredRepositoryKind(declaration)
-  const skill = adapterSkills[adapter]
-  if (!declaration.skills.some(({ name }) => name === skill))
-    throw new KiError(`[skills.ki-work].adapter = "${adapter}" requires [skills.${skill}]`, 2)
+  if (!declaresAdapter(adapter, declaration.skills, work.configuration))
+    throw new KiError(`[skills.ki-work].adapter = "${adapter}" requires ${adapterRequirements[adapter]}`, 2)
   if (adapter !== 'roadmap') return undefined
   const roadmap = declaration.skills.find(({ name }) => name === 'ki-work-roadmap')?.configuration
   return {

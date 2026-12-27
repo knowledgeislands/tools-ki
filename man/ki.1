@@ -1,4 +1,4 @@
-.TH KI 1 "2026-12-26" "Knowledge Islands" "User Commands"
+.TH KI 1 "2026-12-27" "Knowledge Islands" "User Commands"
 .SH NAME
 \&
 .PP
@@ -2200,6 +2200,10 @@ and \fBki-repo-website-interactive\fR (into \fBki-repo-website\fR), and
 \fB[skills.ki-repo-tools]\fR.
 The \fBkb-streams\fR adapter is retired and refused: a Knowledge Base declares
 the one \fBroadmap\fR adapter, with \fB[skills.ki-work-roadmap]\fR.
+The remote \fBlinear\fR adapter reads its settings only from the
+\fBlinear_\fR keys on \fB[skills.ki-work]\fR, with its lifecycle map in
+\fB[skills.ki-work.linear_lifecycle]\fR, and requires \fBlinear_team\fR; a
+retired \fB[skills.ki-work-linear]\fR table no longer serves.
 A backpack is published from an \fIowner\fR/\fIterritory\fR-agent-backpack
 repository. For this one release, an identifier spelt with the retired
 -agentic-harness suffix, in any configuration, declaration or argument, names

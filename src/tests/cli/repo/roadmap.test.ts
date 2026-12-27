@@ -553,7 +553,7 @@ describe('[ki repo roadmap]', () => {
     ])
   })
 
-  test('resolves roadmaps only from the declared work adapter and its adapter table', async () => {
+  test('resolves roadmaps only from the declared work adapter and what it requires', async () => {
     const box = await sandbox()
     const project =
       '[repo]\nbackpacks = ["example/backpack"]\n\n[skills.ki-repo-project]\n\n[skills.ki-repo]\nrepo_type = "project"\nprimary_shape = "ki-repo-project"\n'
@@ -561,7 +561,12 @@ describe('[ki repo roadmap]', () => {
     await box.project.write('undeclared/docs/roadmap/items/KI-TOOL-KI-CLI-003-done.md', item({ status: 'done' }))
     await box.project.write(
       'remote/.ki.toml',
-      `${project}\n[skills.ki-work]\nadapter = "linear"\n\n[skills.ki-work-linear]\n`
+      `${project}\n[skills.ki-work]\nadapter = "linear"\nlinear_team = "ENG"\n`
+    )
+    // The Linear adapter's settings are keys on ki-work; the retired [skills.ki-work-linear] table no longer serves.
+    await box.project.write(
+      'teamless/.ki.toml',
+      `${project}\n[skills.ki-work]\nadapter = "linear"\n\n[skills.ki-work-linear]\nteam = "ENG"\n`
     )
     await box.project.write('remote/docs/roadmap/items/KI-TOOL-KI-CLI-003-done.md', item({ status: 'done' }))
     await box.project.write('untabled/.ki.toml', `${project}\n[skills.ki-work]\nadapter = "roadmap"\n`)
@@ -578,6 +583,7 @@ describe('[ki repo roadmap]', () => {
     const exact = await box.run('ki repo --repo undeclared roadmap prune KI-TOOL-KI-CLI-003')
     const moved = await box.run('ki repo --repo remote roadmap promote KI-TOOL-KI-CLI-003')
     const untabled = await box.run('ki repo --repo untabled roadmap list')
+    const teamless = await box.run('ki repo --repo teamless roadmap list')
     const unknown = await box.run('ki repo --repo unknown roadmap prune')
     const retired = await box.run('ki repo --repo retired roadmap prune')
     const inapplicable = await box.run('ki repo --repo inapplicable roadmap list')
@@ -594,11 +600,13 @@ describe('[ki repo roadmap]', () => {
     expect(moved.output).toContain('declares no local roadmap adapter')
     expect(untabled.exitCode).toBe(1)
     expect(untabled.output).toContain('[skills.ki-work].adapter = "roadmap" requires [skills.ki-work-roadmap]')
+    expect(teamless.exitCode).toBe(1)
+    expect(teamless.output).toContain('[skills.ki-work].adapter = "linear" requires [skills.ki-work].linear_team')
     expect(unknown.exitCode).toBe(2)
     expect(unknown.output).toContain('[skills.ki-work].adapter must be one of "roadmap", "linear"\n')
     expect(retired.exitCode).toBe(2)
     expect(retired.output).toContain(
-      '[skills.ki-work].adapter = "github-issues" is no longer supported: ki-work-github-issues folded into ki-work-linear'
+      '[skills.ki-work].adapter = "github-issues" is no longer supported: ki-work-github-issues folded into the Linear adapter; declare "linear" with [skills.ki-work].linear_team'
     )
     expect(inapplicable.exitCode).toBe(1)
     expect(inapplicable.output).toContain(
