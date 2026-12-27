@@ -64,7 +64,7 @@ function git(cwd: string, ...args: string[]): string {
 }
 
 const AUDIT_DEPS1 =
-  '× fail [Dependencies are current (DEPS-1)] — beyond the 14-day adoption window: x 1 → 2\n× fail [Other thing (LINT-3)] — nope'
+  '× fail [Dependencies are current (DEPS-1)] — beyond the 28-day adoption window: x 1 → 2\n× fail [Other thing (LINT-3)] — nope'
 const AUDIT_LEVEL = '╰─ summary: PASS=1 WARN=0 FAIL=0'
 
 function packageJson(scripts: Record<string, string> = {}): string {
@@ -202,8 +202,8 @@ describe('audit and package reading', () => {
 
   test('aheadOfWindow lists dependencies within the given days of the window', () => {
     const info =
-      '│ ├─ i info [Dependencies are current (DEPS-1)] — within the 14-day adoption window: a 1.0.0 → 1.0.1 (available 7 days), @s/b 2.0.0 → 2.1.0 (available 11 days), c 3.0.0 → 3.0.1 (available 13 days)'
-    expect(aheadOfWindow(info, 3)).toEqual(['@s/b 2.0.0 → 2.1.0', 'c 3.0.0 → 3.0.1'])
+      '│ ├─ i info [Dependencies are current (DEPS-1)] — within the 28-day adoption window: a 1.0.0 → 1.0.1 (available 7 days), @s/b 2.0.0 → 2.1.0 (available 25 days), c 3.0.0 → 3.0.1, next 3.0.2 (available 27 days)'
+    expect(aheadOfWindow(info, 3)).toEqual(['@s/b 2.0.0 → 2.1.0', 'c 3.0.0 → 3.0.1, next 3.0.2'])
     expect(aheadOfWindow(info, 0)).toEqual([])
     expect(aheadOfWindow(AUDIT_DEPS1, 3)).toEqual([])
   })
@@ -256,7 +256,7 @@ describe('sweep', () => {
     const root = tempDir('deps-sweep-')
     const repos = { alpha: makeRepo(root, 'alpha') }
     const ahead =
-      '× i info [Dependencies are current (DEPS-1)] — within the 14-day adoption window: c 3.0.0 → 3.0.1 (available 12 days)'
+      '× i info [Dependencies are current (DEPS-1)] — within the 28-day adoption window: c 3.0.0 → 3.0.1 (available 26 days)'
     const f = fakes({ alpha: [ahead, ahead] })
     expect(sweep(context(root, repos, f), { ...options, dryRun: true })[0]).toMatchObject({
       status: 'updated',
