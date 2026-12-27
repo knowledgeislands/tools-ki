@@ -1,7 +1,7 @@
 ---
 ki-id: KI-TOOL-KI-CLI-186
 ki-area: CLI
-title: Bad entries named, the rest answered
+title: Bad entries fail alone
 ki-kind: deliver
 ki-purpose: corrective
 ki-project: tools-burndown
@@ -18,7 +18,7 @@ ki-created-at: 2026-11-26T02:47:03Z
 ki-updated-at: 2026-12-27T13:26:46Z
 ---
 
-# KI-TOOL-KI-CLI-186: Bad entries named, the rest answered
+# KI-TOOL-KI-CLI-186: Bad entries fail alone
 
 ## Goal
 
