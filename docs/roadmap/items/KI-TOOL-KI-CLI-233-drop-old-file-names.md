@@ -8,11 +8,8 @@ ki-purpose: capability
 ki-priority: low
 ki-size: s
 ki-assignee: work/ki.tools
-ki-horizon: hold
-ki-hold:
-  reason: waiting-for
-  condition: every territory's repositories pass FOLDER-2
-ki-status: draft
+ki-status: cancelled
+ki-resolution: rejected
 ki-blocks: []
 ki-blocked-by: []
 ki-baseline-ref: null
@@ -61,6 +58,10 @@ None.
 ### Package
 
 ki.tools, kept by Ferris.
+
+## Cancelled
+
+Cancelled as agreed: the old file names are not being dropped under this record, and `ki` keeps its fallback.
 
 ## Discussion
 

@@ -8,8 +8,8 @@ ki-project: tools-burndown
 ki-priority: low
 ki-size: s
 ki-assignee: work/ki.tools
-ki-horizon: next
-ki-status: draft
+ki-status: cancelled
+ki-resolution: returned
 ki-blocks: []
 ki-blocked-by: []
 ki-baseline-ref: null
@@ -60,6 +60,10 @@ tools-ki.
 ### Package
 
 `work/ki.tools`.
+
+## Cancelled
+
+Returned to ideas as agreed: the idea now waits in ki-principal's Harbour, `+/_harbour/vendored-copy-moved-on-note.md`.
 
 ## Discussion
 
