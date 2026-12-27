@@ -9,13 +9,13 @@ ki-component: repo
 ki-priority: medium
 ki-size: s
 ki-assignee: work/ki.tools
-ki-horizon: next
-ki-status: draft
+ki-status: cancelled
+ki-resolution: rejected
 ki-blocks: []
 ki-blocked-by: []
 ki-baseline-ref: null
 ki-created-at: 2026-11-26T02:47:03Z
-ki-updated-at: 2026-12-27T12:45:00Z
+ki-updated-at: 2026-12-27T20:00:08Z
 ---
 
 # KI-TOOL-KI-CLI-187: Audit names its findings
@@ -60,6 +60,10 @@ tools-ki.
 ### Package
 
 `work/ki.tools`.
+
+## Cancelled
+
+Cancelled on 27 December 2026 with Kris's agreement, in the Knowledge Islands roadmap cut: it is report polish, and the audits work. It leaves no outstanding change.
 
 ## Discussion
 

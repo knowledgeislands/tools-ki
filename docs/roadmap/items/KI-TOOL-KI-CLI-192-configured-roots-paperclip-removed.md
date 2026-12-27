@@ -6,12 +6,13 @@ ki-project: tools-burndown
 ki-priority: medium
 ki-size: m
 ki-assignee: work/ki.tools
-ki-status: triage
+ki-status: cancelled
+ki-resolution: obsolete
 ki-blocks: []
 ki-blocked-by: []
 ki-baseline-ref: null
 ki-created-at: 2026-11-26T02:47:03Z
-ki-updated-at: 2026-12-03T07:19:08Z
+ki-updated-at: 2026-12-27T20:00:08Z
 ---
 
 # KI-TOOL-KI-CLI-192: Configured roots, Paperclip removed
@@ -33,6 +34,10 @@ Both touch `src/core/estate/`, so they are one record. Captured as triage from t
 
 - **In:** checkout roots from configuration wherever tools-ki assumes `~/workspaces`; removal of the Paperclip sweep, worktree detection and task-link provider, with their tests.
 - **Out:** `ki estate converge` and `ki vscode`, which are retiring (converge moves to Rig; `ki vscode` went at 8d1a1190); where the roots are declared, which chezmoi owns.
+
+## Cancelled
+
+Cancelled on 27 December 2026 with Kris's agreement, in the Knowledge Islands roadmap cut: only the retiring estate commands use the configured roots. It leaves no outstanding change.
 
 ## Discussion
 

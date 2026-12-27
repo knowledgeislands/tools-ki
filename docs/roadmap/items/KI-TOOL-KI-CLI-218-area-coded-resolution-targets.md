@@ -6,12 +6,13 @@ ki-project: tools-burndown
 ki-priority: low
 ki-size: m
 ki-assignee: work/ki.tools
-ki-status: triage
+ki-status: cancelled
+ki-resolution: rejected
 ki-blocks: []
 ki-blocked-by: []
 ki-baseline-ref: null
 ki-created-at: 2026-12-06T05:00:00Z
-ki-updated-at: 2026-12-27T12:45:00Z
+ki-updated-at: 2026-12-27T20:00:08Z
 ---
 
 # KI-TOOL-KI-CLI-218: Roadmap reader conformance
@@ -34,6 +35,10 @@ A third: prune deletes done or cancelled records but leaves other records' `ki-b
 
 - **In:** with no declared areas, accept a `<repository code>-<AREA>` target in the same repository, by deriving the namespace from the record's own `ki-area` or by matching the repository-code prefix; a test; `checkpoint` and `fired` admitted under the standard's conditions, with tests that `fired` still fails without the checkpoint kind and its `milestone` target; prune's reference handling for `ki-blocks`, committed with the deletions, with tests.
 - **Out:** accepting a target in another repository, which stays refused; `ki-blocked-by` semantics beyond what the prune fix needs.
+
+## Cancelled
+
+Cancelled on 27 December 2026 with Kris's agreement, in the Knowledge Islands roadmap cut: its edge cases are ones no record in the estate uses. It leaves no outstanding change.
 
 ## Discussion
 

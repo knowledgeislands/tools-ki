@@ -6,12 +6,13 @@ ki-project: tools-burndown
 ki-priority: low
 ki-size: s
 ki-assignee: work/ki.tools
-ki-status: triage
+ki-status: cancelled
+ki-resolution: obsolete
 ki-blocks: []
 ki-blocked-by: []
 ki-baseline-ref: null
 ki-created-at: 2026-12-03T03:08:00Z
-ki-updated-at: 2026-12-05T18:00:00Z
+ki-updated-at: 2026-12-27T20:00:08Z
 ---
 
 # KI-TOOL-KI-CLI-203: Clear old run state
@@ -48,6 +49,10 @@ A read-only [inventory](https://github.com/krisb/ki-cairn-store/blob/248c66b3fe3
 - **Out:**
   - run packets under `ki-delegation`, which live elsewhere;
   - what each owner does with what it receives.
+
+## Cancelled
+
+Cancelled on 27 December 2026 with Kris's agreement, in the Knowledge Islands roadmap cut: its dated checkpoint lapsed. The run state is kept, not deleted: `~/.local/state/ki/agents/` on terra holds material on the Keep list, legal items among it, that exists nowhere else, so it stays until Kris answers RUN-GROUPS on what may go. A one-line `KEEP.md` was written into that folder on terra on 27 December 2026, saying what it is kept for, that Kris owns it, and pointing here. On sol the folder was not found on 27 December 2026, so no marker could be written there. Nothing else is outstanding.
 
 ## Discussion
 
