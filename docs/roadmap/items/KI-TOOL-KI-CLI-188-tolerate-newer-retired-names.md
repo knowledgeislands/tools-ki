@@ -9,13 +9,13 @@ ki-component: repo
 ki-priority: medium
 ki-size: s
 ki-assignee: work/ki.tools
-ki-horizon: next
-ki-status: draft
+ki-status: cancelled
+ki-resolution: rejected
 ki-blocks: []
 ki-blocked-by: []
 ki-baseline-ref: null
 ki-created-at: 2026-11-26T02:47:03Z
-ki-updated-at: 2026-12-03T07:19:08Z
+ki-updated-at: 2026-12-27T13:03:54Z
 ---
 
 # KI-TOOL-KI-CLI-188: Tolerate newer retired names
@@ -58,6 +58,10 @@ tools-ki.
 ### Package
 
 `work/ki.tools`.
+
+## Cancelled
+
+Declined: this work is not carried forward.
 
 ## Discussion
 

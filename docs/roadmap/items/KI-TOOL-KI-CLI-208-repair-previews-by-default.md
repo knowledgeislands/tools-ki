@@ -6,12 +6,13 @@ ki-project: tools-burndown
 ki-priority: medium
 ki-size: m
 ki-assignee: work/ki.tools
-ki-status: triage
+ki-status: cancelled
+ki-resolution: rejected
 ki-blocks: []
 ki-blocked-by: []
 ki-baseline-ref: null
 ki-created-at: 2026-12-04T08:45:00Z
-ki-updated-at: 2026-12-04T09:06:08Z
+ki-updated-at: 2026-12-27T13:03:54Z
 ---
 
 # KI-TOOL-KI-CLI-208: Repair previews by default
@@ -41,6 +42,10 @@ Outside the backpack, tools-rig's CI (`.github/workflows/ci.yml`) runs it, and s
 
 - **In:** the default and its `--apply` flag in `ki repo repair`, keeping `--dry-run` as an accepted alias for the preview for a release; help, the manual, tests and the changelog; the list of callers to change, passed to the backpack and the CI workflow's owner with the release that turns the default.
 - **Out:** editing the skills and workflows, which change at their own review in the same window; `ki repair`, which already previews; the split of `ki-repo`, KI-TOOL-KI-CLI-177's step 11.
+
+## Cancelled
+
+Declined: this work is not carried forward.
 
 ## Discussion
 

@@ -6,12 +6,13 @@ ki-project: tools-burndown
 ki-priority: low
 ki-size: m
 ki-assignee: work/ki.tools
-ki-status: triage
+ki-status: cancelled
+ki-resolution: returned
 ki-blocks: []
 ki-blocked-by: []
 ki-baseline-ref: null
 ki-created-at: 2026-12-05T21:30:00Z
-ki-updated-at: 2026-12-05T21:30:00Z
+ki-updated-at: 2026-12-27T13:03:54Z
 ---
 
 # KI-TOOL-KI-CLI-214: Graph sourcing check
@@ -41,6 +42,10 @@ A read-only check that any territory can run nightly over its knowledge graphs, 
   - any card write;
   - the site-specific baseline-and-exemption ratchet of the Phase 3 site;
   - the nightly scheduling itself, which is the territory's to arrange once the command exists.
+
+## Cancelled
+
+Returned to ideas: the idea now waits in Knowledge Islands' Harbour area, in the note Graph Sourcing Check.
 
 ## Discussion
 

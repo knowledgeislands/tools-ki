@@ -6,12 +6,13 @@ ki-project: tools-burndown
 ki-priority: low
 ki-size: m
 ki-assignee: work/ki.tools
-ki-status: triage
+ki-status: cancelled
+ki-resolution: rejected
 ki-blocks: []
 ki-blocked-by: []
 ki-baseline-ref: null
 ki-created-at: 2026-12-04T08:45:00Z
-ki-updated-at: 2026-12-04T09:06:08Z
+ki-updated-at: 2026-12-27T13:03:54Z
 ---
 
 # KI-TOOL-KI-CLI-209: Work pending command
@@ -42,6 +43,10 @@ Source: [Pending changes and e2e (13) at store `dab783f6`](https://github.com/kr
   - the moved-since-base check, which `ki work base` already makes from `ki-inputs` (tools-ki `1ae5364c`);
   - any audit rubric item, and any edit to a standard;
   - a release, which waits on Kris.
+
+## Cancelled
+
+Declined: this work is not carried forward.
 
 ## Discussion
 

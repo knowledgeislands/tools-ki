@@ -7,13 +7,14 @@ ki-kind: deliver
 ki-purpose: corrective
 ki-priority: low
 ki-size: s
-ki-status: triage
+ki-status: cancelled
+ki-resolution: rejected
 ki-assignee: work/ki.tools
 ki-blocks: []
 ki-blocked-by: []
 ki-baseline-ref: null
 ki-created-at: 2026-12-19T12:00:00Z
-ki-updated-at: 2026-12-26T20:30:00Z
+ki-updated-at: 2026-12-27T13:03:54Z
 ---
 
 # KI-TOOL-KI-CLI-229: Rerun the DEPS-1 audit
@@ -30,6 +31,10 @@ Kitteth's reviewer noted that the DEPS-1 audit result in tools-ki (a FAIL on kni
 
 - In: a fresh `ki repo --repo ~/kis/ki/tools-ki audit` and a note of its result.
 - Out: a release.
+
+## Cancelled
+
+Declined: this work is not carried forward.
 
 ## Discussion
 

@@ -7,13 +7,14 @@ ki-kind: deliver
 ki-purpose: corrective
 ki-priority: low
 ki-size: s
-ki-status: triage
+ki-status: cancelled
+ki-resolution: rejected
 ki-assignee: work/ki.tools
 ki-blocks: []
 ki-blocked-by: []
 ki-baseline-ref: null
 ki-created-at: 2026-12-19T12:00:00Z
-ki-updated-at: 2026-12-19T12:00:00Z
+ki-updated-at: 2026-12-27T13:03:54Z
 ---
 
 # KI-TOOL-KI-CLI-228: Test local-only skips
@@ -30,6 +31,10 @@ Kitteth's reviewer found that KI-TOOL-KI-CLI-219's consumers that skip local-onl
 
 - In: a direct test for each consumer that skips a local-only entry.
 - Out: any change to the filter or to the registry's shape; a release.
+
+## Cancelled
+
+Declined: this work is not carried forward.
 
 ## Discussion
 

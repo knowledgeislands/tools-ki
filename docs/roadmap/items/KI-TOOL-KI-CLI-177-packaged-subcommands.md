@@ -5,13 +5,14 @@ title: Tools veneer
 ki-project: tools-veneer
 ki-priority: medium
 ki-size: l
-ki-status: triage
+ki-status: cancelled
+ki-resolution: returned
 ki-assignee: work/ki.tools
 ki-blocks: []
 ki-blocked-by: []
 ki-baseline-ref: null
 ki-created-at: 2026-11-05T02:20:48Z
-ki-updated-at: 2026-12-26T20:30:00Z
+ki-updated-at: 2026-12-27T13:03:54Z
 ---
 
 # Tools veneer
@@ -34,6 +35,10 @@ The components list says it mirrors the `src/commands` groups, but at tools-ki d
 
 - **In:** dispatch, routes and listing, with completion and diagnostics covering the tools found; the workspace, the core library, the front package and the five tools, with their formulas in the shared tap, tags and changelogs, as the layout's [4.2](https://github.com/krisb/ki-cairn-store/blob/b0a5bbcc35aa7e7a97816d4f9c9999b9edc7ad07/work/ki/ki.summit/29-tools-veneer-layout.change.md#42-the-tools-and-their-homes), [4.3](https://github.com/krisb/ki-cairn-store/blob/b0a5bbcc35aa7e7a97816d4f9c9999b9edc7ad07/work/ki/ki.summit/29-tools-veneer-layout.change.md#43-the-command-tree-now-and-proposed), [4.6](https://github.com/krisb/ki-cairn-store/blob/b0a5bbcc35aa7e7a97816d4f9c9999b9edc7ad07/work/ki/ki.summit/29-tools-veneer-layout.change.md#46-the-split-order) and [4.8](https://github.com/krisb/ki-cairn-store/blob/b0a5bbcc35aa7e7a97816d4f9c9999b9edc7ad07/work/ki/ki.summit/29-tools-veneer-layout.change.md#48-releases-and-the-container) set them; the components list in `.ki.toml`, and any record's component once the list is right.
 - **Out:** an extension registry, installer, version negotiation or shared library for outside extensions, and any change to built-in commands' behaviour; installing `ki-muninn` on `PATH`, which belongs to krisb/ki-cairn-harbour. Turning any tool on ahead of the rest of the `ki` tools, and every release, is Kris's call.
+
+## Cancelled
+
+Returned to ideas: the idea now waits in Knowledge Islands' Harbour area, in the note Tools Veneer.
 
 ## Discussion
 

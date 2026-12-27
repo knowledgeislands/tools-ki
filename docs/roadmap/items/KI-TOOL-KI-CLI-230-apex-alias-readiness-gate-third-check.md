@@ -7,13 +7,14 @@ ki-kind: deliver
 ki-purpose: corrective
 ki-priority: low
 ki-size: s
-ki-status: triage
+ki-status: cancelled
+ki-resolution: rejected
 ki-assignee: work/ki.tools
 ki-blocks: []
 ki-blocked-by: []
 ki-baseline-ref: null
 ki-created-at: 2026-12-19T12:00:00Z
-ki-updated-at: 2026-12-19T12:00:00Z
+ki-updated-at: 2026-12-27T13:03:54Z
 ---
 
 # KI-TOOL-KI-CLI-230: Apex gate third check
@@ -30,6 +31,10 @@ KI-TOOL-KI-CLI-210 was accepted for its code only. Its gate's third check and th
 
 - In: the third check on sol and on terra, and a note of each result.
 - Out: the store's move and its alias table, which are Kitteth's; a release.
+
+## Cancelled
+
+Declined: this work is not carried forward.
 
 ## Discussion
 

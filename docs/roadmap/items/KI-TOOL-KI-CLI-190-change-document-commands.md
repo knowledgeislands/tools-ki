@@ -6,12 +6,13 @@ ki-project: tools-burndown
 ki-priority: medium
 ki-size: l
 ki-assignee: work/ki.tools
-ki-status: triage
+ki-status: cancelled
+ki-resolution: returned
 ki-blocks: []
 ki-blocked-by: []
 ki-baseline-ref: null
 ki-created-at: 2026-11-26T02:47:03Z
-ki-updated-at: 2026-12-05T20:24:16Z
+ki-updated-at: 2026-12-27T13:03:54Z
 ---
 
 # KI-TOOL-KI-CLI-190: Change document commands
@@ -28,6 +29,10 @@ Kris asked for this: a `ki work` veneer with commands such as `ki work step add`
 
 - **In:** the command model for writing change documents and a package's state, put to Kris first, then the commands he agrees.
 - **Out:** the change format and the work-package standard themselves, which the backpack owns; `ki`'s wider command surface and its split into tools, which KI-TOOL-KI-CLI-177 carries.
+
+## Cancelled
+
+Returned to ideas: the idea now waits in Knowledge Islands' Harbour area, in the note Change Document Commands.
 
 ## Discussion
 

@@ -6,12 +6,13 @@ ki-project: tools-burndown
 ki-priority: low
 ki-size: s
 ki-assignee: work/ki.tools
-ki-status: triage
+ki-status: cancelled
+ki-resolution: rejected
 ki-blocks: []
 ki-blocked-by: []
 ki-baseline-ref: null
 ki-created-at: 2026-12-04T08:45:00Z
-ki-updated-at: 2026-12-04T09:06:08Z
+ki-updated-at: 2026-12-27T13:03:54Z
 ---
 
 # KI-TOOL-KI-CLI-207: Hooks find store packages
@@ -34,6 +35,10 @@ Ki tool (11) step 1 made `ki work status` and `ki work base` read the store (too
 
 - **In:** a read-only `ki` read, or an existing one such as `ki work status --format json` made sufficient, that tells a hook where the store is and which package a checkout or seat belongs to; its help, tests and versioned JSON; the note the work-package standard needs to name it.
 - **Out:** editing the hooks and `ki-work-package`, which the backpack owns and changes at its own review once the read exists; `mcp-cairn` reading the same setting, which ki.cairn carries from Ki tool (11) gap 3; any release, which waits on Kris.
+
+## Cancelled
+
+Declined: this work is not carried forward.
 
 ## Discussion
 

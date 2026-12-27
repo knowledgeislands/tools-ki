@@ -6,12 +6,13 @@ ki-project: tools-burndown
 ki-priority: low
 ki-size: m
 ki-assignee: work/ki.tools
-ki-status: triage
+ki-status: cancelled
+ki-resolution: rejected
 ki-blocks: []
 ki-blocked-by: []
 ki-baseline-ref: null
 ki-created-at: 2026-11-26T02:47:03Z
-ki-updated-at: 2026-12-03T07:19:08Z
+ki-updated-at: 2026-12-27T13:03:54Z
 ---
 
 # KI-TOOL-KI-CLI-189: Prune-due and source checks
@@ -28,6 +29,10 @@ Gilder's mechanical checks inventory, ki.guilds' [Mechanical checks inventory (3
 
 - **In:** checks 6 and 7 as the inventory sets them, and the optional shared evidence item 2 offers (the tracked-file list for `ki-engineering:env-files-ignored`) if planning takes it.
 - **Out:** checks 1 to 5, which land in the backpack.
+
+## Cancelled
+
+Declined: this work is not carried forward.
 
 ## Discussion
 
