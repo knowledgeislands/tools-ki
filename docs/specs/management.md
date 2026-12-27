@@ -106,24 +106,6 @@ _Verify:_ `src/tests/cli/manage/completions.test.ts` — `emits loadable scripts
 
 _Evidence:_ The named CLI contract test is part of the passing `bun run test:coverage` gate, which enforces 100% coverage across statements, branches, functions, and lines.
 
-## Retired local editor projections
-
-### MANAGE-011 — ~~VS Code projection diagnosis~~ (deprecated)
-
-Superseded: `ki vscode` is retired, and chezmoi's `workspaces vscode populate` and `workspaces vscode clean` own VS Code workspaces, and the trusted-folder list is maintained by hand in the chezmoi source, which `chezmoi apply` renders for each client.
-
-### MANAGE-012 — ~~Explicit VS Code projection publication~~ (deprecated)
-
-Superseded: `ki vscode` is retired, and chezmoi's `workspaces vscode populate` and `workspaces vscode clean` own VS Code workspaces, and the trusted-folder list is maintained by hand in the chezmoi source, which `chezmoi apply` renders for each client.
-
-### MANAGE-013 — ~~Typed VS Code store projection~~ (deprecated)
-
-Superseded: `ki vscode` is retired, and chezmoi's `workspaces vscode populate` and `workspaces vscode clean` own VS Code workspaces, and the trusted-folder list is maintained by hand in the chezmoi source, which `chezmoi apply` renders for each client.
-
-### MANAGE-018 — ~~Obsolete VS Code project removal~~ (deprecated)
-
-Superseded: `ki vscode` is retired, and chezmoi's `workspaces vscode populate` and `workspaces vscode clean` own VS Code workspaces, and the trusted-folder list is maintained by hand in the chezmoi source, which `chezmoi apply` renders for each client.
-
 ## MCP source releases
 
 ### MANAGE-014 — Exact governed source provenance
@@ -165,6 +147,10 @@ _Conformance:_ conforming
 _Verify:_ `src/tests/cli/manage/mcp.test.ts` — `installs an exact source release and exposes path-free provenance` and `updates from the latest stable release, rolls back without execution, and uninstalls`.
 
 _Evidence:_ The named CLI contract tests are part of the passing `bun run test:coverage` gate, which enforces 100% coverage across statements, branches, functions, and lines.
+
+## Reserved
+
+- MANAGE-011, MANAGE-012, MANAGE-013, MANAGE-018
 
 ## Gaps
 
