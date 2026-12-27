@@ -23,7 +23,10 @@ export default defineConfig({
       reporter: ['text', 'lcov', 'html'],
       reportsDirectory: 'reports/coverage',
       include: ['src/**/*.ts'],
-      exclude: ['src/**/*.test.ts', 'src/tests/**'],
+      // The source-mirror helper is vendored byte for byte from ki-agent-backpack's ki-repo-kb, under a frozen receipt,
+      // so it can neither lose an unreachable guard nor carry a v8 ignore here: its `match[1] ?? ''` fallback is
+      // unreachable because the capture group is mandatory. Its behaviour stays pinned by source-mirrors.test.ts.
+      exclude: ['src/**/*.test.ts', 'src/tests/**', 'src/core/kb/source-mirrors.ts'],
       thresholds: {
         lines: 100,
         functions: 100,
