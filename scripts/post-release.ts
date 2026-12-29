@@ -5,11 +5,16 @@
  *
  *   scripts/post-release.ts [--dry-run] <tool> [<tag>]
  *
- * 1. Tap: advances `Formula/<tool>.rb` in the local homebrew-tap checkout with the tap's own
- *    `scripts/propose-tool-release.rb`, opens the `automation/formula-<tool>-<tag>` pull request, runs the tap's CI on its
- *    branch and squash-merges it with the owner's admin bypass once CI passes. For `ki`, the tap's own
- *    `.github/ki-version` moves to the tag first, on the same branch, since the tap's CI audits with the ki it pins and an
- *    older ki may fail a tap the new one passes.
+ * 1. Tap: advances `Formula/<tool>.rb` with the tap's own `scripts/propose-tool-release.rb` on a scratch worktree of the
+ *    tap's `main`, checks it on this Mac and, only if every check passes, pushes it straight to `main`, with no pull
+ *    request and no CI run. For `ki`, the tap's own `.github/ki-version` moves to the tag first, in its own commit before
+ *    the formula's. The checks are those of the tap's CI workflow: `ki repo audit`, the two Ruby tests and `brew style`
+ *    side by side, then, one at a time, `brew audit --strict --online`, `brew install --build-from-source` and
+ *    `brew test`. For the last three the installed tap's checkout (under Homebrew's Taps folder) is pointed at the new
+ *    commits, and afterwards it is put back on its branch and the formula's kegs and links are put back as they were,
+ *    on every path; a run stopped part-way leaves a record under ki's state folder that the next run restores from
+ *    first. The scratch worktree lives there too, outside every checkout. A failed check leaves `main`, local and remote, untouched and reports the check and the tail
+ *    of its output.
  * 2. Website: advances the tool's entry in the website's project registry with the website's own synchronizer,
  *    `apps/site/scripts/sync-tool-release.ts`, given the full tap commit that carries the formula for the tag, and
  *    commits that registry file alone on the website's default branch and pushes it. A tool without a released-tool
@@ -20,12 +25,14 @@
  *
  * The tool's source repository comes from its formula's release URLs, through the tap's
  * `scripts/tool-release-events.rb`; repository paths come from the local KI registry through `ki`. The default tag is the
- * source repository's latest release, which must be immutable. Every step reads before it writes, so a second run is a
- * no-op, and `--dry-run` prints the same lines as "would" without writing anything.
+ * source repository's latest release, which must be immutable. Every step reads before it writes, so a second run after
+ * success is a no-op and one after a failure starts the tap step afresh from `main`; `--dry-run` prints the same lines
+ * as "would" without writing anything or running the checks.
  */
-import { spawnSync } from 'node:child_process'
-import { existsSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { spawn, spawnSync } from 'node:child_process'
+import { existsSync, mkdirSync, readdirSync, readFileSync, readlinkSync, rmSync, writeFileSync } from 'node:fs'
+import { basename, join } from 'node:path'
+import { resolveKiPaths } from '../src/core/paths.ts'
 
 export interface CommandResult {
   readonly code: number
@@ -42,6 +49,9 @@ export interface CommandOptions {
 
 export type Run = (command: readonly string[], options?: CommandOptions) => CommandResult
 
+/** Starts a command without waiting, so independent checks run side by side. */
+export type Start = (command: readonly string[], options?: CommandOptions) => Promise<CommandResult>
+
 export interface Options {
   readonly tool: string
   readonly tag?: string
@@ -50,9 +60,8 @@ export interface Options {
 
 export interface Context {
   readonly run: Run
+  readonly start: Start
   readonly log: (line: string) => void
-  /** Pause between polls for the dispatched CI run, in milliseconds. */
-  readonly pollMs: number
 }
 
 interface RegistryEntry {
@@ -88,6 +97,25 @@ export const runProcess: Run = (command, options = {}) => {
   if (result.error) return { code: 127, stdout: '', stderr: result.error.message }
   return { code: result.status ?? 1, stdout: result.stdout, stderr: result.stderr }
 }
+
+export const startProcess: Start = (command, options = {}) =>
+  new Promise((resolve) => {
+    const [program, ...rest] = command
+    if (!program) throw new StepError('empty command')
+    const env = options.env ? { ...process.env, ...options.env } : undefined
+    const child = spawn(program, rest, { cwd: options.cwd, env, stdio: ['pipe', 'pipe', 'pipe'] })
+    let stdout = ''
+    let stderr = ''
+    child.stdout.setEncoding('utf8').on('data', (chunk: string) => {
+      stdout += chunk
+    })
+    child.stderr.setEncoding('utf8').on('data', (chunk: string) => {
+      stderr += chunk
+    })
+    child.on('error', (error) => resolve({ code: 127, stdout, stderr: error.message }))
+    child.on('close', (code) => resolve({ code: code ?? 1, stdout, stderr }))
+    child.stdin.end(options.input ?? '')
+  })
 
 export function parseArgs(argv: readonly string[]): Options {
   const dryRun = argv.includes('--dry-run')
@@ -193,88 +221,10 @@ function formulaRelease(context: Context, tap: string, source: string): FormulaR
   return JSON.parse(output) as FormulaRelease
 }
 
-interface PullRequest {
-  readonly number: number
-  readonly state: string
-}
-
-function findPullRequest(context: Context, repo: string, branch: string): PullRequest | undefined {
-  const output = must(context, [
-    'gh',
-    'pr',
-    'list',
-    '-R',
-    repo,
-    '--head',
-    branch,
-    '--state',
-    'all',
-    '--json',
-    'number,state'
-  ])
-  const pulls = JSON.parse(output) as PullRequest[]
-  return pulls.find((pull) => pull.state === 'OPEN') ?? pulls[0]
-}
-
-interface WorkflowRun {
-  readonly databaseId: number
-  readonly headSha: string
-  readonly status: string
-  readonly conclusion: string
-}
-
-function listRuns(context: Context, repo: string, branch: string): WorkflowRun[] {
-  const output = must(context, [
-    'gh',
-    'run',
-    'list',
-    '-R',
-    repo,
-    '--workflow',
-    'ci.yml',
-    '--branch',
-    branch,
-    '--event',
-    'workflow_dispatch',
-    '--limit',
-    '10',
-    '--json',
-    'databaseId,headSha,status,conclusion'
-  ])
-  return JSON.parse(output) as WorkflowRun[]
-}
-
-function sleep(ms: number): void {
-  if (ms > 0) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms)
-}
-
-/** Dispatches the tap's CI on the branch, unless a run for its head already passed or is running, and waits for it. */
-function passCi(context: Context, repo: string, branch: string, head: string, tool: string): void {
-  const forHead = () => listRuns(context, repo, branch).filter((run) => run.headSha === head)
-  let run = forHead().find((candidate) => candidate.conclusion === 'success' || candidate.status !== 'completed')
-  if (run?.conclusion === 'success') {
-    context.log(`tap: CI already passed on ${branch} (run ${run.databaseId})`)
-    return
-  }
-  if (!run) {
-    must(context, ['gh', 'workflow', 'run', 'ci.yml', '-R', repo, '--ref', branch, '-f', `formula=${tool}`])
-    for (let attempt = 0; attempt < 30 && !run; attempt++) {
-      sleep(context.pollMs)
-      run = forHead().find((candidate) => candidate.status !== 'completed' || candidate.conclusion === 'success')
-    }
-    if (!run) throw new StepError(`no CI run appeared on ${branch} after dispatch`)
-    context.log(`tap: dispatched CI on ${branch} (run ${run.databaseId})`)
-  }
-  const watched = context.run(['gh', 'run', 'watch', String(run.databaseId), '-R', repo, '--exit-status'])
-  if (watched.code !== 0)
-    throw new StepError(`CI run ${run.databaseId} on ${branch} failed; the pull request is left open`)
-  context.log(`tap: CI passed on ${branch} (run ${run.databaseId})`)
-}
-
 /**
  * The tap's own ki pin on its default branch when it must move to `tag` with the `ki` formula, or undefined when the tool
- * is not `ki`, the tap carries no pin, or the pin is not older. The tap's CI installs the ki this pin names to audit the
- * tap, so a pin left behind would audit the new formula with an older ki.
+ * is not `ki`, the tap carries no pin, or the pin is not older. The tap's CI workflow installs the ki this pin names to
+ * audit the tap, so the pin moves with the formula it was released beside.
  */
 function tapPinBehind(context: Context, tap: string, base: string, tool: string, tag: string): string | undefined {
   if (tool !== 'ki') return undefined
@@ -285,24 +235,258 @@ function tapPinBehind(context: Context, tap: string, base: string, tool: string,
   return compareVersions(pin, tag) < 0 ? pin : undefined
 }
 
+/** Homebrew settings for every check: no auto-update (it would move the installed tap) and no cleanup of older kegs. */
+const BREW_ENV: Readonly<Record<string, string>> = {
+  HOMEBREW_NO_AUTO_UPDATE: '1',
+  HOMEBREW_NO_INSTALL_CLEANUP: '1',
+  HOMEBREW_NO_ENV_HINTS: '1'
+}
+/** Lines of a failed check's output quoted in the report. */
+const TAIL_LINES = 20
+
+interface Check {
+  readonly command: readonly string[]
+  readonly cwd?: string
+}
+
+/** The Homebrew tap name for a tap repository, such as `knowledgeislands/tap` for `knowledgeislands/homebrew-tap`. */
+export function tapName(identity: string): string {
+  const [owner = '', name = ''] = identity.split('/')
+  return `${owner}/${name.replace(/^homebrew-/, '')}`
+}
+
+const label = (check: Check) => check.command.join(' ')
+
+/** A Ruby backtrace line, as Homebrew prints after a failure's message; left out of the quoted tail. */
+const BACKTRACE = /^\s*\S+\.rb:\d+:in /
+
+function failure(check: Check, result: CommandResult): string {
+  const output = `${result.stdout}\n${result.stderr}`
+    .trim()
+    .split('\n')
+    .filter((line) => !BACKTRACE.test(line))
+    .slice(-TAIL_LINES)
+    .join('\n')
+  return `check failed: ${label(check)} (exit ${result.code})${output ? `\n${output}` : ''}`
+}
+
+/** What Homebrew holds for a formula: its keg versions, the linked one and the one `opt` points at. */
+export interface HomebrewState {
+  readonly kegs: readonly string[]
+  readonly linked?: string
+  readonly opt?: string
+}
+
+function linkTarget(path: string): string | undefined {
+  try {
+    return basename(readlinkSync(path))
+  } catch {
+    return undefined
+  }
+}
+
+export function homebrewState(cellar: string, prefix: string, tool: string): HomebrewState {
+  const rack = join(cellar, tool)
+  const kegs = existsSync(rack) ? readdirSync(rack).filter((name) => !name.startsWith('.')) : []
+  const linked = linkTarget(join(prefix, 'var', 'homebrew', 'linked', tool))
+  const opt = linkTarget(join(prefix, 'opt', tool))
+  return { kegs: kegs.sort(), ...(linked ? { linked } : {}), ...(opt ? { opt } : {}) }
+}
+
+const describeState = (state: HomebrewState) =>
+  state.kegs.length ? `kegs ${state.kegs.join(', ')}, linked ${state.linked ?? 'none'}` : 'not installed'
+
+const sameState = (a: HomebrewState, b: HomebrewState) =>
+  a.kegs.join('\n') === b.kegs.join('\n') && a.linked === b.linked && a.opt === b.opt
+
 /**
- * Writes the advanced formula on a detached worktree of origin/main and pushes it as the proposal branch. When `pin` is
- * given, the tap's own `.github/ki-version` moves to the tag in a commit before the formula's, so the branch's CI audits
- * with the new ki.
+ * What the Homebrew checks change and must put back: the installed tap's checkout, which they point at the new commits,
+ * and the formula's kegs and links, which the install changes. Written to the tap checkout's git directory before the
+ * first change and removed once everything is back, so a run stopped part-way is put right by the next.
  */
-function pushProposal(
+interface HomebrewRecord {
+  readonly tapDir: string
+  readonly branch: string
+  readonly head: string
+  readonly cellar: string
+  readonly prefix: string
+  readonly tool: string
+  readonly before: HomebrewState
+}
+
+/** Puts the installed tap and the formula's kegs back as the record holds them; returns what it could not restore. */
+function restoreHomebrew(context: Context, record: HomebrewRecord): string[] {
+  const problems: string[] = []
+  const { tapDir, branch, head, cellar, prefix, tool, before } = record
+  const git = (...args: string[]) => context.run(['git', ...args], { cwd: tapDir })
+  if (git('symbolic-ref', '--short', 'HEAD').stdout.trim() !== branch) git('checkout', '--quiet', branch)
+  if (
+    git('symbolic-ref', '--short', 'HEAD').stdout.trim() !== branch ||
+    git('rev-parse', 'HEAD').stdout.trim() !== head ||
+    git('status', '--porcelain', '--untracked-files=no').stdout.trim()
+  )
+    problems.push(`the installed tap at ${tapDir} is not back on ${branch} at ${head}`)
+
+  const after = homebrewState(cellar, prefix, tool)
+  if (!sameState(before, after)) {
+    const brew = (...args: string[]) => context.run(['brew', ...args], { env: BREW_ENV })
+    if (before.kegs.length === 0) brew('uninstall', '--force', tool)
+    else {
+      if (after.linked) brew('unlink', tool)
+      for (const keg of after.kegs)
+        if (!before.kegs.includes(keg)) rmSync(join(cellar, tool, keg), { recursive: true, force: true })
+      if (before.linked) brew('link', tool)
+    }
+    const now = homebrewState(cellar, prefix, tool)
+    if (!sameState(before, now))
+      problems.push(`Homebrew ${tool} has ${describeState(now)}, not ${describeState(before)} as before the checks`)
+  }
+  return problems
+}
+
+/**
+ * The run's own folder under ki's state home, outside every checkout and Git directory: it holds the scratch worktree
+ * of the tap and the Homebrew record.
+ */
+function scratchRoot(): string {
+  const root = join(resolveKiPaths(process.env).state, 'post-release')
+  mkdirSync(root, { recursive: true })
+  return root
+}
+
+const recordPath = () => join(scratchRoot(), 'homebrew.json')
+
+/** Restores what a run stopped during its Homebrew checks left behind, before anything else touches Homebrew. */
+function recoverHomebrew(context: Context, dryRun: boolean): void {
+  const path = recordPath()
+  if (!existsSync(path)) return
+  if (dryRun) {
+    context.log('tap: would first restore the Homebrew state a stopped run left')
+    return
+  }
+  const problems = restoreHomebrew(context, JSON.parse(readFileSync(path, 'utf8')) as HomebrewRecord)
+  if (problems.length)
+    throw new StepError(`a stopped run left Homebrew changed and it could not be restored: ${problems.join('; ')}`)
+  rmSync(path, { force: true })
+  context.log('tap: restored the Homebrew state a stopped run left')
+}
+
+interface InstalledTap {
+  readonly name: string
+  readonly tapDir: string
+  readonly branch: string
+  readonly head: string
+}
+
+/** The installed tap's checkout under Homebrew's Taps folder, which must be on a branch with no local changes. */
+function installedTap(context: Context, name: string): InstalledTap {
+  const tapDir = must(context, ['brew', '--repository', name], { env: BREW_ENV }).trim()
+  const git = (...args: string[]) => context.run(['git', ...args], { cwd: tapDir })
+  if (!existsSync(join(tapDir, '.git'))) throw new StepError(`${name} is not tapped on this Mac; brew tap it first`)
+  const branch = git('symbolic-ref', '--short', 'HEAD').stdout.trim()
+  if (!branch) throw new StepError(`the installed tap at ${tapDir} is not on a branch; check out its main first`)
+  if (git('status', '--porcelain', '--untracked-files=no').stdout.trim())
+    throw new StepError(`the installed tap at ${tapDir} has local changes; tidy it first`)
+  return { name, tapDir, branch, head: git('rev-parse', 'HEAD').stdout.trim() }
+}
+
+/**
+ * The checks the tap's CI workflow runs, against the new commits on the scratch worktree. The installed tap's checkout
+ * is pointed at those commits first, so Homebrew reads the new formula, and is put back afterwards with the formula's
+ * kegs and links, whatever happens, interruption included. The KI audit, the two Ruby tests and `brew style` run side
+ * by side, since they change no Homebrew state; then `brew audit`, `brew install` and `brew test` run one at a time.
+ */
+export async function runTapChecks(
+  context: Context,
+  worktree: string,
+  identity: string,
+  tool: string,
+  tag: string
+): Promise<void> {
+  const { name, tapDir, branch, head } = installedTap(context, tapName(identity))
+  const cellar = must(context, ['brew', '--cellar'], { env: BREW_ENV }).trim()
+  const prefix = must(context, ['brew', '--prefix'], { env: BREW_ENV }).trim()
+  const before = homebrewState(cellar, prefix, tool)
+  const formula = `${name}/${tool}`
+  const present = before.kegs.some((keg) => keg === tag.slice(1) || keg.startsWith(`${tag.slice(1)}_`))
+  const side: Check[] = [
+    { command: ['ki', 'repo', 'audit', '--repo', worktree] },
+    { command: ['ruby', 'test/tool-release-events-test.rb'], cwd: worktree },
+    { command: ['ruby', 'test/propose-tool-release-test.rb'], cwd: worktree },
+    // Inside the installed tap, so Homebrew styles it with its tap configuration, as on CI.
+    { command: ['brew', 'style', join(tapDir, 'Formula', `${tool}.rb`)] }
+  ]
+  const serial: Check[] = [
+    { command: ['brew', 'audit', '--strict', '--online', formula] },
+    { command: ['brew', present ? 'reinstall' : 'install', '--build-from-source', formula] },
+    { command: ['brew', 'test', formula] }
+  ]
+
+  const record: HomebrewRecord = { tapDir, branch, head, cellar, prefix, tool, before }
+  const path = recordPath()
+  writeFileSync(path, `${JSON.stringify(record, null, 2)}\n`)
+  let interrupted = false
+  const onSignal = () => {
+    interrupted = true
+    context.log('tap: interrupted; restoring Homebrew before stopping')
+  }
+  const stopIfInterrupted = () => {
+    if (interrupted) throw new StepError('interrupted before the checks finished')
+  }
+  const signals = ['SIGINT', 'SIGTERM', 'SIGHUP'] as const
+  for (const signal of signals) process.on(signal, onSignal)
+  let failed: Error | undefined
+  try {
+    must(context, ['git', 'fetch', '--quiet', worktree, 'HEAD'], { cwd: tapDir })
+    must(context, ['git', 'checkout', '--quiet', '--detach', 'FETCH_HEAD'], { cwd: tapDir })
+    const results = await Promise.all(
+      side.map((check) => context.start(check.command, { ...(check.cwd ? { cwd: check.cwd } : {}), env: BREW_ENV }))
+    )
+    stopIfInterrupted()
+    const failures = side.flatMap((check, index) => {
+      const result = results[index] ?? { code: 1, stdout: '', stderr: 'no result' }
+      return result.code === 0 ? [] : [failure(check, result)]
+    })
+    if (failures.length) throw new StepError(failures.join('\n'))
+    context.log(`tap: checks passed (${side.map(label).join('; ')})`)
+    for (const check of serial) {
+      stopIfInterrupted()
+      const result = context.run(check.command, { env: BREW_ENV })
+      if (result.code !== 0) throw new StepError(failure(check, result))
+    }
+    stopIfInterrupted()
+    context.log(`tap: Homebrew checks passed (${serial.map(label).join('; ')})`)
+  } catch (error) {
+    failed = error instanceof Error ? error : new StepError(String(error))
+  } finally {
+    for (const signal of signals) process.off(signal, onSignal)
+    const problems = restoreHomebrew(context, record)
+    if (problems.length) {
+      for (const problem of problems) context.log(`tap: not restored, ${problem}; the next run tries again`)
+      failed ??= new StepError('the checks passed but Homebrew could not be restored, so nothing was pushed')
+    } else rmSync(path, { force: true })
+  }
+  if (failed) throw failed
+}
+
+/**
+ * Writes the advanced formula on a detached worktree of origin/main, runs the tap's checks against it and, only if they
+ * all pass, pushes it straight to main. When `pin` is given, the tap's own `.github/ki-version` moves to the tag in a
+ * commit before the formula's. A failure leaves main, local and remote, as it was.
+ */
+async function landFormula(
   context: Context,
   tap: string,
+  identity: string,
   formula: string,
   release: Release,
-  branch: string,
   base: string,
   pin: string | undefined
-): void {
-  const worktree = must(context, ['git', 'rev-parse', '--path-format=absolute', '--git-path', 'ki-post-release'], {
-    cwd: tap
-  }).trim()
+): Promise<void> {
+  const tool = formula.slice('Formula/'.length, -'.rb'.length)
+  const worktree = join(scratchRoot(), `${TAP}-${tool}`)
   if (existsSync(worktree)) must(context, ['git', 'worktree', 'remove', '--force', worktree], { cwd: tap })
+  context.run(['git', 'worktree', 'prune'], { cwd: tap })
   must(context, ['git', 'worktree', 'add', '--quiet', '--detach', worktree, `origin/${base}`], { cwd: tap })
   try {
     if (pin !== undefined) {
@@ -315,26 +499,28 @@ function pushProposal(
       cwd: worktree,
       input: JSON.stringify(release)
     })
-    const tool = formula.slice('Formula/'.length, -'.rb'.length)
     must(
       context,
       ['git', 'commit', '--quiet', '-m', `chore(formula): advance ${tool} to ${release.tag_name}`, '--', formula],
-      {
-        cwd: worktree
-      }
+      { cwd: worktree }
     )
-    must(context, ['git', 'push', '--quiet', 'origin', `HEAD:refs/heads/${branch}`], { cwd: worktree })
+    await runTapChecks(context, worktree, identity, tool, release.tag_name)
+    const pushed = context.run(['git', 'push', '--quiet', 'origin', `HEAD:refs/heads/${base}`], { cwd: worktree })
+    if (pushed.code !== 0)
+      throw new StepError(
+        `the checks passed but the push to ${base} was refused, so ${base} is as it was: ${(pushed.stderr || pushed.stdout).trim()}`
+      )
   } finally {
     context.run(['git', 'worktree', 'remove', '--force', worktree], { cwd: tap })
   }
 }
 
-/** Step 1: brings the tap's formula to the release through the formula pull request. */
-export function advanceTap(
+/** Step 1: brings the tap's formula to the release, checked on this Mac and pushed straight to main. */
+export async function advanceTap(
   context: Context,
   options: Options,
   registry: readonly RegistryEntry[]
-): Release | undefined {
+): Promise<Release | undefined> {
   const entry = registry.find((candidate) => candidate.key === TAP)
   const tap = repositoryPath(context, TAP)
   if (!entry || !tap) throw new StepError(`${TAP} is not checked out in the local KI registry`)
@@ -356,60 +542,17 @@ export function advanceTap(
     context.log(`tap: ${formula} at ${current.version} is newer than ${tag}; left as it is`)
     return release
   }
-  const branch = `automation/formula-${options.tool}-${tag}`
-  const pull = findPullRequest(context, repo, branch)
-  if (pull && pull.state !== 'OPEN')
-    throw new StepError(`pull request #${pull.number} for ${branch} is ${pull.state.toLowerCase()}; resolve it by hand`)
   const pin = tapPinBehind(context, tap, base, options.tool, tag)
+  recoverHomebrew(context, options.dryRun)
   if (options.dryRun) {
-    if (pull) context.log(`tap: would run CI on open pull request #${pull.number} (${branch}) and merge it`)
-    else {
-      if (pin) context.log(`tap: would move the tap's ${PIN} ${pin} -> ${tag} on ${branch}, before the formula`)
-      context.log(`tap: would advance ${formula} ${current.version} -> ${tag} on ${branch}`)
-      context.log(`tap: would open the pull request, run CI on ${branch} and merge it`)
-    }
+    if (pin) context.log(`tap: would move the tap's ${PIN} ${pin} -> ${tag}, before the formula`)
+    context.log(`tap: would advance ${formula} ${current.version} -> ${tag}`)
+    context.log(`tap: would run the tap's checks on this Mac and, only if all pass, push to ${base}`)
     return release
   }
-  let number = pull?.number
-  if (number === undefined) {
-    const remote = context.run(['git', 'ls-remote', '--exit-code', '--heads', 'origin', branch], { cwd: tap })
-    if (remote.code === 0) throw new StepError(`branch ${branch} exists without a pull request; resolve it by hand`)
-    pushProposal(context, tap, formula, release, branch, base, pin)
-    if (pin) context.log(`tap: pushed ${branch} moving the tap's ${PIN} ${pin} -> ${tag}`)
-    context.log(`tap: pushed ${branch} advancing ${formula} ${current.version} -> ${tag}`)
-    const url = must(context, [
-      'gh',
-      'pr',
-      'create',
-      '-R',
-      repo,
-      '--base',
-      base,
-      '--head',
-      branch,
-      '--title',
-      `Advance ${options.tool} to ${tag}`,
-      '--body',
-      `Exact formula update for immutable ${current.source_repository}@${tag}, proposed by the local post-release script (tools-ki scripts/post-release.ts).${pin ? ` It first moves the tap's own ${PIN} ${pin} -> ${tag}, so the KI governance job audits with the new ki.` : ''} It merges by squash once the KI governance and Homebrew formula gates jobs pass on this branch.`
-    ]).trim()
-    number = Number(url.split('/').pop())
-    context.log(`tap: opened pull request #${number}`)
-  }
-  const head = must(context, [
-    'gh',
-    'pr',
-    'view',
-    String(number),
-    '-R',
-    repo,
-    '--json',
-    'headRefOid',
-    '--jq',
-    '.headRefOid'
-  ])
-  passCi(context, repo, branch, head.trim(), options.tool)
-  must(context, ['gh', 'pr', 'merge', String(number), '-R', repo, '--squash', '--admin'])
-  context.log(`tap: merged pull request #${number}`)
+  await landFormula(context, tap, repo, formula, release, base, pin)
+  if (pin) context.log(`tap: pushed ${base} moving the tap's ${PIN} ${pin} -> ${tag}`)
+  context.log(`tap: pushed ${base} advancing ${formula} ${current.version} -> ${tag}`)
   must(context, ['git', 'fetch', '--quiet', 'origin'], { cwd: tap })
   const problem = checkoutProblem(context, tap, base, false)
   context.log(
@@ -627,12 +770,12 @@ export function bumpPins(context: Context, tag: string, dryRun: boolean, registr
 }
 
 /** Runs the sweep and returns the process exit code: 0 when everything is done or already current. */
-export function postRelease(context: Context, options: Options): number {
+export async function postRelease(context: Context, options: Options): Promise<number> {
   let registry: RegistryEntry[]
   let release: Release | undefined
   try {
     registry = readRegistry(context)
-    release = advanceTap(context, options, registry)
+    release = await advanceTap(context, options, registry)
   } catch (error) {
     context.log(`tap: failed, ${error instanceof Error ? error.message : String(error)}`)
     context.log('website: not attempted, since the tap step did not finish')
@@ -660,6 +803,10 @@ if (import.meta.main) {
     process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`)
     process.exit(2)
   }
-  const context: Context = { run: runProcess, log: (line) => process.stdout.write(`${line}\n`), pollMs: 5000 }
-  process.exitCode = postRelease(context, options)
+  const context: Context = {
+    run: runProcess,
+    start: startProcess,
+    log: (line) => process.stdout.write(`${line}\n`)
+  }
+  process.exitCode = await postRelease(context, options)
 }

@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, test } from 'vitest'
 import {
@@ -8,16 +8,21 @@ import {
   type CommandResult,
   type Context,
   compareVersions,
+  type HomebrewState,
+  homebrewState,
   parseArgs,
   postRelease,
   type Run,
   runProcess,
+  tapName,
   websiteEntry
 } from '../../scripts/post-release.ts'
 import { tempDir } from './temp-dir.ts'
 
-// The post-release script drives real git against throwaway bare remotes here; `ki`, `gh`, the tap's Ruby scripts and
-// the website's Bun synchronizer are faked, since they reach the local registry, GitHub and release downloads.
+// The post-release script drives real git against throwaway bare remotes here; `ki`, `gh`, `brew`, the tap's Ruby
+// scripts and tests and the website's Bun synchronizer are faked, since they reach the local registry, GitHub, Homebrew
+// and release downloads. The fake Homebrew keeps its Cellar and links in a throwaway folder, and its installed tap is a
+// clone of the tap's bare remote, so the tests can see what the checks read and what they leave behind.
 
 const ENV_KEYS = [
   'GIT_AUTHOR_NAME',
@@ -25,7 +30,8 @@ const ENV_KEYS = [
   'GIT_COMMITTER_NAME',
   'GIT_COMMITTER_EMAIL',
   'GIT_CONFIG_GLOBAL',
-  'GIT_CONFIG_NOSYSTEM'
+  'GIT_CONFIG_NOSYSTEM',
+  'KI_STATE_HOME'
 ] as const
 const saved = new Map<string, string | undefined>()
 
@@ -36,7 +42,9 @@ beforeAll(() => {
     GIT_COMMITTER_NAME: 'post-release test',
     GIT_COMMITTER_EMAIL: 'post-release@ki.invalid',
     GIT_CONFIG_GLOBAL: '/dev/null',
-    GIT_CONFIG_NOSYSTEM: '1'
+    GIT_CONFIG_NOSYSTEM: '1',
+    // The scratch worktree and the Homebrew record live here, never in the real state folder.
+    KI_STATE_HOME: tempDir('ki-post-release-state-')
   }
   for (const key of ENV_KEYS) {
     saved.set(key, process.env[key])
@@ -99,6 +107,84 @@ interface Fakes {
   readonly gh?: (args: readonly string[]) => CommandResult
   /** Stands in for the website's synchronizer; by default it moves the entry's four version pins as the real one does. */
   readonly sync?: (args: readonly string[], cwd: string) => CommandResult
+  readonly brew?: FakeBrew
+  /** Checks that fail, by the start of their command line, such as `brew audit`. */
+  readonly failing?: readonly string[]
+}
+
+/** A fake Homebrew: an installed tap checkout, a Cellar and a prefix holding the `opt` and `linked` links. */
+interface FakeBrew {
+  readonly tapDir: string
+  readonly cellar: string
+  readonly prefix: string
+  /** The formula versions each Homebrew-state check saw in the installed tap, as `<verb> <version>`. */
+  readonly seen: string[]
+  /** When set, `brew install` creates the keg and then fails, as a broken formula would. */
+  installBreaks?: boolean
+}
+
+const keg = (version: string) => version.replace(/^v/, '')
+
+function linkKeg(brew: FakeBrew, tool: string, version: string): void {
+  const linked = join(brew.prefix, 'var/homebrew/linked', tool)
+  const opt = join(brew.prefix, 'opt', tool)
+  for (const path of [linked, opt]) {
+    rmSync(path, { force: true })
+    mkdirSync(join(path, '..'), { recursive: true })
+  }
+  symlinkSync(join('../../../Cellar', tool, version), linked)
+  symlinkSync(join('../Cellar', tool, version), opt)
+}
+
+function fakeBrew(brew: FakeBrew, args: readonly string[]): CommandResult {
+  const [verb, ...rest] = args
+  const target = rest.at(-1) ?? ''
+  const tool = target.split('/').pop() ?? ''
+  const tapVersion = () =>
+    /\/download\/(v\d+\.\d+\.\d+)\//.exec(readFileSync(join(brew.tapDir, 'Formula', `${tool}.rb`), 'utf8'))?.[1] ?? ''
+  const kegs = () => homebrewState(brew.cellar, brew.prefix, tool).kegs
+  switch (verb) {
+    case '--repository':
+      return ok(`${brew.tapDir}\n`)
+    case '--cellar':
+      return ok(`${brew.cellar}\n`)
+    case '--prefix':
+      return ok(`${brew.prefix}\n`)
+    case 'style':
+      brew.seen.push(`style ${/\/download\/(v\d+\.\d+\.\d+)\//.exec(readFileSync(target, 'utf8'))?.[1] ?? ''}`)
+      return ok()
+    case 'audit':
+    case 'test':
+      brew.seen.push(`${verb} ${tapVersion()}`)
+      return ok()
+    case 'install':
+    case 'reinstall': {
+      const version = tapVersion()
+      brew.seen.push(`${verb} ${version}`)
+      mkdirSync(join(brew.cellar, tool, keg(version), 'bin'), { recursive: true })
+      if (brew.installBreaks) return fail('Error: An exception occurred within a child process')
+      linkKeg(brew, tool, keg(version))
+      return ok()
+    }
+    case 'unlink':
+      rmSync(join(brew.prefix, 'var/homebrew/linked', target), { force: true })
+      return ok()
+    case 'link': {
+      const latest = [...kegs()].sort((a, b) => compareVersions(`v${a}`, `v${b}`)).pop()
+      if (latest) linkKeg(brew, target, latest)
+      return ok()
+    }
+    case 'uninstall':
+      for (const path of [
+        join(brew.cellar, target),
+        join(brew.prefix, 'opt', target),
+        join(brew.prefix, 'var/homebrew/linked', target)
+      ])
+        rmSync(path, { recursive: true, force: true })
+      return ok()
+    default:
+      return fail(`unexpected brew ${args.join(' ')}`)
+  }
 }
 
 const REGISTRY = 'apps/site/src/_data/projects.json5'
@@ -127,6 +213,10 @@ function fakeRun(fakes: Fakes, calls: string[][], envs: (Record<string, string> 
       return (fakes.sync ?? syncRegistry)(args, options?.cwd ?? '')
     }
     if (program === 'gh' && args[0] === 'auth') return ok('gho_token\n')
+    const failing = fakes.failing?.find((prefix) => command.join(' ').startsWith(prefix))
+    if (failing) return { code: 1, stdout: `${failing}: first line\n${failing}: the reason`, stderr: '' }
+    if (program === 'brew') return fakes.brew ? fakeBrew(fakes.brew, args) : fail('brew not expected')
+    if (program === 'ki' && args[1] === 'audit') return ok('summary: PASS\n')
     if (program === 'ki') {
       if (args[0] === 'registry') {
         const document = JSON.stringify({
@@ -142,6 +232,7 @@ function fakeRun(fakes: Fakes, calls: string[][], envs: (Record<string, string> 
     }
     if (program === 'gh') return fakes.gh?.(args) ?? fail('gh not expected')
     if (program === 'ruby') {
+      if (args[0]?.startsWith('test/')) return ok('0 failures\n')
       const source = options?.input ?? ''
       if (args[0] === 'scripts/tool-release-events.rb') {
         const match = /github\.com\/([^/]+\/[^/]+)\/releases\/download\/(v\d+\.\d+\.\d+)\//.exec(source)
@@ -157,7 +248,7 @@ function fakeRun(fakes: Fakes, calls: string[][], envs: (Record<string, string> 
 }
 
 function context(run: Run, lines: string[]): Context {
-  return { run, log: (line) => lines.push(line), pollMs: 0 }
+  return { run, start: async (command, options) => run(command, options), log: (line) => lines.push(line) }
 }
 
 const release = (tag: string, immutable = true) =>
@@ -309,144 +400,157 @@ describe('pin bump', () => {
 })
 
 describe('tap', () => {
-  function tapFixture(version: string, files: Record<string, string> = {}) {
+  /** A tap at the given version, its installed Homebrew checkout and a Cellar holding `ki` at `installed`, linked. */
+  function tapFixture(version: string, files: Record<string, string> = {}, installed: string | null = version) {
     const root = tempDir('ki-post-release-tap-')
     const tap = makeRepo(root, 'homebrew-tap', { 'Formula/ki.rb': formula(version), ...files })
     const registry = [
       { key: 'homebrew-tap', identity: 'knowledgeislands/homebrew-tap', state: 'available', path: tap.work }
     ]
-    return { root, tap, registry }
-  }
-
-  /** A GitHub fake whose merge fast-forwards the bare remote's main to the proposal branch. */
-  function github(tap: Repo, latest: CommandResult, ci: 'success' | 'failure' = 'success') {
-    const state = { pulls: [] as { number: number; state: string }[], dispatched: false, merged: false }
-    const branchHead = (branch: string) => git(tap.bare, 'rev-parse', `refs/heads/${branch}`)
-    const gh = (args: readonly string[]): CommandResult => {
-      const joined = args.join(' ')
-      if (joined.startsWith('api repos/knowledgeislands/tools-ki/releases/')) return latest
-      if (joined.startsWith('pr list')) return ok(JSON.stringify(state.pulls))
-      if (joined.startsWith('pr create')) {
-        state.pulls.push({ number: 7, state: 'OPEN' })
-        return ok('https://github.com/knowledgeislands/homebrew-tap/pull/7\n')
-      }
-      if (joined.startsWith('pr view')) return ok(`${branchHead('automation/formula-ki-v0.27.4')}\n`)
-      if (joined.startsWith('workflow run')) {
-        state.dispatched = true
-        return ok()
-      }
-      if (joined.startsWith('run list'))
-        return ok(
-          JSON.stringify(
-            state.dispatched
-              ? [
-                  {
-                    databaseId: 99,
-                    headSha: branchHead('automation/formula-ki-v0.27.4'),
-                    status: 'in_progress',
-                    conclusion: ''
-                  }
-                ]
-              : []
-          )
-        )
-      if (joined.startsWith('run watch')) return ci === 'success' ? ok() : fail('run failed')
-      if (joined.startsWith('pr merge')) {
-        git(tap.bare, 'update-ref', 'refs/heads/main', 'refs/heads/automation/formula-ki-v0.27.4')
-        state.merged = true
-        const pull = state.pulls[0]
-        if (pull) state.pulls[0] = { ...pull, state: 'MERGED' }
-        return ok()
-      }
-      return fail(`unexpected gh ${joined}`)
+    git(root, 'clone', '--quiet', tap.bare, join(root, 'Taps', 'homebrew-tap'))
+    const brew: FakeBrew = {
+      tapDir: join(root, 'Taps', 'homebrew-tap'),
+      cellar: join(root, 'prefix', 'Cellar'),
+      prefix: join(root, 'prefix'),
+      seen: []
     }
-    return { gh, state }
+    if (installed) {
+      mkdirSync(join(brew.cellar, 'ki', keg(installed), 'bin'), { recursive: true })
+      linkKeg(brew, 'ki', keg(installed))
+    }
+    const head = () => git(tap.bare, 'rev-parse', 'main')
+    const state = (): HomebrewState => homebrewState(brew.cellar, brew.prefix, 'ki')
+    const record = () => join(process.env['KI_STATE_HOME'] ?? '', 'post-release', 'homebrew.json')
+    return { root, tap, registry, brew, head, state, record }
   }
 
-  test('opens, checks and merges the formula pull request, then is a no-op', () => {
-    const { tap, registry } = tapFixture('v0.27.2')
-    const { gh, state } = github(tap, release('v0.27.4'))
-    const calls: string[][] = []
-    const lines: string[] = []
-    const run = fakeRun({ registry, gh }, calls)
+  const gh = (latest: CommandResult) => (args: readonly string[]) =>
+    args.join(' ').startsWith('api repos/knowledgeislands/tools-ki/releases/')
+      ? latest
+      : fail(`unexpected gh ${args.join(' ')}`)
 
-    expect(advanceTap(context(run, lines), { tool: 'ki', dryRun: true }, registry)?.tag_name).toBe('v0.27.4')
+  /** The installed tap is back on main at its own head, with no local changes. */
+  function tapRestored(brew: FakeBrew, head: string) {
+    expect(git(brew.tapDir, 'symbolic-ref', '--short', 'HEAD')).toBe('main')
+    expect(git(brew.tapDir, 'rev-parse', 'HEAD')).toBe(head)
+    expect(git(brew.tapDir, 'status', '--porcelain')).toBe('')
+  }
+
+  test('names the Homebrew tap of a tap repository', () => {
+    expect(tapName('knowledgeislands/homebrew-tap')).toBe('knowledgeislands/tap')
+    expect(tapName('owner/homebrew-tools')).toBe('owner/tools')
+  })
+
+  test('checks the new formula on this Mac, pushes straight to main, restores Homebrew, then is a no-op', async () => {
+    const { tap, registry, brew, head, state, record } = tapFixture('v0.27.2')
+    const seed = head()
+    const installedTapHead = git(brew.tapDir, 'rev-parse', 'HEAD')
+    const before = state()
+    const calls: string[][] = []
+    const envs: (Record<string, string> | undefined)[] = []
+    const lines: string[] = []
+    const run = fakeRun({ registry, gh: gh(release('v0.27.4')), brew }, calls, envs)
+
+    expect((await advanceTap(context(run, lines), { tool: 'ki', dryRun: true }, registry))?.tag_name).toBe('v0.27.4')
     expect(lines).toEqual([
-      'tap: would advance Formula/ki.rb v0.27.2 -> v0.27.4 on automation/formula-ki-v0.27.4',
-      'tap: would open the pull request, run CI on automation/formula-ki-v0.27.4 and merge it'
+      'tap: would advance Formula/ki.rb v0.27.2 -> v0.27.4',
+      "tap: would run the tap's checks on this Mac and, only if all pass, push to main"
     ])
-    expect(runProcess(['git', 'ls-remote', '--heads', tap.bare]).stdout).not.toContain('automation/')
+    expect(head()).toBe(seed)
+    expect(calls.filter(([program]) => program === 'brew')).toEqual([])
 
     lines.length = 0
-    advanceTap(context(run, lines), { tool: 'ki', dryRun: false }, registry)
+    await advanceTap(context(run, lines), { tool: 'ki', dryRun: false }, registry)
     expect(lines).toEqual([
-      'tap: pushed automation/formula-ki-v0.27.4 advancing Formula/ki.rb v0.27.2 -> v0.27.4',
-      'tap: opened pull request #7',
-      'tap: dispatched CI on automation/formula-ki-v0.27.4 (run 99)',
-      'tap: CI passed on automation/formula-ki-v0.27.4 (run 99)',
-      'tap: merged pull request #7',
+      expect.stringMatching(
+        /^tap: checks passed \(ki repo audit --repo .*; ruby test\/tool-release-events-test\.rb; ruby test\/propose-tool-release-test\.rb; brew style .*Formula\/ki\.rb\)$/
+      ),
+      'tap: Homebrew checks passed (brew audit --strict --online knowledgeislands/tap/ki; brew install --build-from-source knowledgeislands/tap/ki; brew test knowledgeislands/tap/ki)',
+      'tap: pushed main advancing Formula/ki.rb v0.27.2 -> v0.27.4',
       'tap: local checkout level with origin/main'
     ])
-    expect(state.merged).toBe(true)
-    expect(calls).toContainEqual([
-      'gh',
-      'workflow',
-      'run',
-      'ci.yml',
-      '-R',
-      'knowledgeislands/homebrew-tap',
-      '--ref',
-      'automation/formula-ki-v0.27.4',
-      '-f',
-      'formula=ki'
-    ])
-    expect(calls).toContainEqual([
-      'gh',
-      'pr',
-      'merge',
-      '7',
-      '-R',
-      'knowledgeislands/homebrew-tap',
-      '--squash',
-      '--admin'
-    ])
+    // The Homebrew checks read the new formula through the installed tap, not the copy it held.
+    expect(brew.seen).toEqual(['style v0.27.4', 'audit v0.27.4', 'install v0.27.4', 'test v0.27.4'])
+    for (const [index, call] of calls.entries())
+      if (call[0] === 'brew')
+        expect(envs[index]).toMatchObject({ HOMEBREW_NO_AUTO_UPDATE: '1', HOMEBREW_NO_INSTALL_CLEANUP: '1' })
     expect(git(tap.bare, 'log', '-1', '--format=%s', 'main')).toBe('chore(formula): advance ki to v0.27.4')
+    expect(git(tap.bare, 'rev-list', '--count', `${seed}..main`)).toBe('1')
+    expect(git(tap.bare, 'branch', '--list')).toBe('* main')
     expect(readFileSync(join(tap.work, 'Formula/ki.rb'), 'utf8')).toContain('/v0.27.4/ki-v0.27.4-')
     expect(git(tap.work, 'worktree', 'list').split('\n')).toHaveLength(1)
+    // The scratch worktree sat under ki's state folder, outside the checkout and its Git directory.
+    const added = calls.find(([program, verb, sub]) => program === 'git' && verb === 'worktree' && sub === 'add')
+    expect(added?.[5]).toBe(join(process.env['KI_STATE_HOME'] ?? '', 'post-release', 'homebrew-tap-ki'))
+    tapRestored(brew, installedTapHead)
+    expect(state()).toEqual(before)
+    expect(existsSync(record())).toBe(false)
+    expect(calls.some(([program, verb]) => program === 'gh' && verb !== 'api')).toBe(false)
 
     lines.length = 0
     calls.length = 0
-    advanceTap(context(run, lines), { tool: 'ki', dryRun: false }, registry)
+    await advanceTap(context(run, lines), { tool: 'ki', dryRun: false }, registry)
     expect(lines).toEqual(['tap: Formula/ki.rb already at v0.27.4'])
-    expect(calls.filter(([program, verb]) => program === 'gh' && verb !== 'api')).toEqual([])
+    expect(calls.filter(([program, verb]) => (program === 'gh' && verb !== 'api') || program === 'brew')).toEqual([])
   })
 
-  test("moves the tap's own ki pin before the formula on the branch its CI runs on", () => {
-    const { tap, registry } = tapFixture('v0.27.2', { '.github/ki-version': 'v0.27.2\n' })
-    const seed = git(tap.bare, 'rev-parse', 'main')
-    const { gh, state } = github(tap, release('v0.27.4'))
-    const calls: string[][] = []
-    const lines: string[] = []
-    const run = fakeRun({ registry, gh }, calls)
+  test('runs the audit, Ruby tests and style side by side, and the Homebrew-state checks one at a time after', async () => {
+    const { registry, brew } = tapFixture('v0.27.2')
+    const run = fakeRun({ registry, gh: gh(release('v0.27.4')), brew }, [])
+    const events: string[] = []
+    let running = 0
+    let most = 0
+    const ctx: Context = {
+      run: (command, options) => {
+        if (command[0] === 'brew' && ['audit', 'install', 'test'].includes(command[1] ?? '')) {
+          expect(running).toBe(0)
+          events.push(`run ${command[1]}`)
+        }
+        return run(command, options)
+      },
+      start: async (command, options) => {
+        running++
+        most = Math.max(most, running)
+        events.push(`start ${command[1]}`)
+        await new Promise((resolve) => setTimeout(resolve, 5))
+        running--
+        return run(command, options)
+      },
+      log: () => undefined
+    }
+    await advanceTap(ctx, { tool: 'ki', dryRun: false }, registry)
+    expect(most).toBe(4)
+    expect(events).toEqual([
+      'start repo',
+      'start test/tool-release-events-test.rb',
+      'start test/propose-tool-release-test.rb',
+      'start style',
+      'run audit',
+      'run install',
+      'run test'
+    ])
+  })
 
-    advanceTap(context(run, lines), { tool: 'ki', dryRun: true }, registry)
+  test("moves the tap's own ki pin in its own commit before the formula's", async () => {
+    const { tap, registry, brew, head } = tapFixture('v0.27.2', { '.github/ki-version': 'v0.27.2\n' })
+    const seed = head()
+    const lines: string[] = []
+    const run = fakeRun({ registry, gh: gh(release('v0.27.4')), brew }, [])
+
+    await advanceTap(context(run, lines), { tool: 'ki', dryRun: true }, registry)
     expect(lines).toEqual([
-      "tap: would move the tap's .github/ki-version v0.27.2 -> v0.27.4 on automation/formula-ki-v0.27.4, before the formula",
-      'tap: would advance Formula/ki.rb v0.27.2 -> v0.27.4 on automation/formula-ki-v0.27.4',
-      'tap: would open the pull request, run CI on automation/formula-ki-v0.27.4 and merge it'
+      "tap: would move the tap's .github/ki-version v0.27.2 -> v0.27.4, before the formula",
+      'tap: would advance Formula/ki.rb v0.27.2 -> v0.27.4',
+      "tap: would run the tap's checks on this Mac and, only if all pass, push to main"
     ])
 
     lines.length = 0
-    advanceTap(context(run, lines), { tool: 'ki', dryRun: false }, registry)
-    expect(lines.slice(0, 2)).toEqual([
-      "tap: pushed automation/formula-ki-v0.27.4 moving the tap's .github/ki-version v0.27.2 -> v0.27.4",
-      'tap: pushed automation/formula-ki-v0.27.4 advancing Formula/ki.rb v0.27.2 -> v0.27.4'
+    await advanceTap(context(run, lines), { tool: 'ki', dryRun: false }, registry)
+    expect(lines.slice(2, 4)).toEqual([
+      "tap: pushed main moving the tap's .github/ki-version v0.27.2 -> v0.27.4",
+      'tap: pushed main advancing Formula/ki.rb v0.27.2 -> v0.27.4'
     ])
-    expect(state.merged).toBe(true)
-
-    // The branch CI ran on carries the pin in its own commit, before the formula's, and each commit touches one path.
-    const branch = 'automation/formula-ki-v0.27.4'
-    const commits = git(tap.bare, 'log', '--reverse', '--format=%H %s', `${seed}..${branch}`).split('\n')
+    const commits = git(tap.bare, 'log', '--reverse', '--format=%H %s', `${seed}..main`).split('\n')
     expect(commits.map((line) => line.slice(41))).toEqual([
       'chore(ci): install ki v0.27.4',
       'chore(formula): advance ki to v0.27.4'
@@ -454,16 +558,6 @@ describe('tap', () => {
     const [pinCommit, formulaCommit] = commits.map((line) => line.slice(0, 40))
     expect(git(tap.bare, 'show', '--name-only', '--format=', pinCommit ?? '')).toBe('.github/ki-version')
     expect(git(tap.bare, 'show', '--name-only', '--format=', formulaCommit ?? '')).toBe('Formula/ki.rb')
-    const pushed = calls.findIndex(
-      ([program, verb, , , ref]) => program === 'git' && verb === 'push' && ref?.endsWith(branch)
-    )
-    const dispatched = calls.findIndex(([program, verb]) => program === 'gh' && verb === 'workflow')
-    expect(pushed).toBeGreaterThanOrEqual(0)
-    expect(dispatched).toBeGreaterThan(pushed)
-    expect(git(tap.bare, 'show', `${branch}:.github/ki-version`)).toBe('v0.27.4')
-    expect(
-      calls.find(([program, verb, sub]) => program === 'gh' && verb === 'pr' && sub === 'create')?.at(-1)
-    ).toContain("It first moves the tap's own .github/ki-version v0.27.2 -> v0.27.4")
 
     // The pin step then finds the tap's pin already moved.
     lines.length = 0
@@ -471,54 +565,189 @@ describe('tap', () => {
     expect(lines).toEqual(['pin homebrew-tap: already at v0.27.4'])
   })
 
-  test('leaves the pull request open when CI fails, and stops the sweep before the pins', () => {
-    const { tap, registry } = tapFixture('v0.27.2')
-    const { gh, state } = github(tap, release('v0.27.4'), 'failure')
+  test('a failed side check stops before Homebrew, leaves main untouched and names the check', async () => {
+    const { tap, registry, brew, head, state } = tapFixture('v0.27.2')
+    const seed = head()
+    const installedTapHead = git(brew.tapDir, 'rev-parse', 'HEAD')
     const lines: string[] = []
-    expect(postRelease(context(fakeRun({ registry, gh }, []), lines), { tool: 'ki', dryRun: false })).toBe(1)
-    expect(lines.slice(-3)).toEqual([
-      'tap: failed, CI run 99 on automation/formula-ki-v0.27.4 failed; the pull request is left open',
+    const failing = ['ruby test/propose-tool-release-test.rb']
+    const calls: string[][] = []
+    expect(
+      await postRelease(context(fakeRun({ registry, gh: gh(release('v0.27.4')), brew, failing }, calls), lines), {
+        tool: 'ki',
+        dryRun: false
+      })
+    ).toBe(1)
+    expect(lines).toEqual([
+      'tap: failed, check failed: ruby test/propose-tool-release-test.rb (exit 1)\nruby test/propose-tool-release-test.rb: first line\nruby test/propose-tool-release-test.rb: the reason',
       'website: not attempted, since the tap step did not finish',
       'pin: not attempted, since the tap step did not finish'
     ])
-    expect(state.merged).toBe(false)
+    expect(calls.some(([program, verb]) => program === 'brew' && verb === 'audit')).toBe(false)
+    tapRestored(brew, installedTapHead)
+    expect(head()).toBe(seed)
+    expect(git(tap.work, 'rev-parse', 'main')).toBe(seed)
+    expect(state().linked).toBe('0.27.2')
   })
 
-  test('refuses a mutable release and a pull request closed without merging', () => {
-    const { tap, registry } = tapFixture('v0.27.2')
-    const mutable = github(tap, release('v0.27.4', false))
+  test('a broken install leaves main untouched, puts Homebrew back, and the next run picks up cleanly', async () => {
+    const { tap, registry, brew, head, state, record } = tapFixture('v0.27.2')
+    const seed = head()
+    const installedTapHead = git(brew.tapDir, 'rev-parse', 'HEAD')
+    const before = state()
+    brew.installBreaks = true
+    const run = fakeRun({ registry, gh: gh(release('v0.27.4')), brew }, [])
     const lines: string[] = []
-    expect(postRelease(context(fakeRun({ registry, gh: mutable.gh }, []), lines), { tool: 'rig', dryRun: true })).toBe(
-      1
+    expect(await postRelease(context(run, lines), { tool: 'ki', dryRun: false })).toBe(1)
+    expect(lines[1]).toBe(
+      'tap: failed, check failed: brew install --build-from-source knowledgeislands/tap/ki (exit 1)\nError: An exception occurred within a child process'
     )
-    expect(lines[0]).toContain('tap: failed')
+    expect(head()).toBe(seed)
+    expect(git(tap.work, 'rev-parse', 'main')).toBe(seed)
+    expect(git(tap.work, 'worktree', 'list').split('\n')).toHaveLength(1)
+    tapRestored(brew, installedTapHead)
+    expect(state()).toEqual(before)
+    expect(existsSync(record())).toBe(false)
 
-    const closed = github(tap, release('v0.27.4'))
-    closed.state.pulls.push({ number: 5, state: 'CLOSED' })
+    brew.installBreaks = false
     lines.length = 0
-    expect(postRelease(context(fakeRun({ registry, gh: closed.gh }, []), lines), { tool: 'ki', dryRun: false })).toBe(1)
-    expect(lines[0]).toBe(
-      'tap: failed, pull request #5 for automation/formula-ki-v0.27.4 is closed; resolve it by hand'
-    )
+    expect(await postRelease(context(run, lines), { tool: 'ki', dryRun: false })).toBe(1)
+    // The tap step lands; the website step fails only because this fixture has no website checkout.
+    expect(lines).toContain('tap: pushed main advancing Formula/ki.rb v0.27.2 -> v0.27.4')
+    expect(lines).toContain('website: failed, apps-knowledgeislands.info is not checked out on this machine')
+    expect(git(tap.bare, 'log', '-1', '--format=%s', 'main')).toBe('chore(formula): advance ki to v0.27.4')
+    expect(state()).toEqual(before)
   })
 
-  test('runs the website and pin steps after a current tap and leaves a newer formula alone', () => {
-    const fixture = siteFixture('v0.27.4', 'v0.27.4')
-    const { tap } = fixture
-    const registry = [...fixture.registry, { key: 'away', identity: 'knowledgeislands/away', state: 'unavailable' }]
-    const { gh } = github(tap, release('v0.27.4'))
+  test('a failed Homebrew audit or a refused push leaves main untouched', async () => {
+    const audit = tapFixture('v0.27.2')
     const lines: string[] = []
-    expect(postRelease(context(fakeRun({ registry, gh }, []), lines), { tool: 'ki', dryRun: false })).toBe(0)
+    const failing = ['brew audit']
+    const run = fakeRun({ registry: audit.registry, gh: gh(release('v0.27.4')), brew: audit.brew, failing }, [])
+    expect(await postRelease(context(run, lines), { tool: 'ki', dryRun: false })).toBe(1)
+    expect(lines[1]).toMatch(
+      /^tap: failed, check failed: brew audit --strict --online knowledgeislands\/tap\/ki \(exit 1\)\n/
+    )
+    expect(audit.brew.seen).toEqual(['style v0.27.4'])
+    expect(git(audit.tap.bare, 'log', '-1', '--format=%s', 'main')).toBe('seed')
+
+    const refused = tapFixture('v0.27.2')
+    const real = fakeRun({ registry: refused.registry, gh: gh(release('v0.27.4')), brew: refused.brew }, [])
+    const pushRefused: Run = (command, options) =>
+      command[1] === 'push' ? fail('remote: error: GH013: Repository rule violations found') : real(command, options)
+    lines.length = 0
+    expect(await postRelease(context(pushRefused, lines), { tool: 'ki', dryRun: false })).toBe(1)
+    expect(lines.at(-3)).toBe(
+      'tap: failed, the checks passed but the push to main was refused, so main is as it was: remote: error: GH013: Repository rule violations found'
+    )
+    expect(git(refused.tap.bare, 'log', '-1', '--format=%s', 'main')).toBe('seed')
+    expect(refused.state().linked).toBe('0.27.2')
+  })
+
+  test('reinstalls when the release is already in the Cellar, and uninstalls when nothing was installed', async () => {
+    const same = tapFixture('v0.27.2', {}, 'v0.27.4')
+    const before = same.state()
+    await advanceTap(
+      context(fakeRun({ registry: same.registry, gh: gh(release('v0.27.4')), brew: same.brew }, []), []),
+      { tool: 'ki', dryRun: false },
+      same.registry
+    )
+    expect(same.brew.seen).toContain('reinstall v0.27.4')
+    expect(same.state()).toEqual(before)
+
+    const none = tapFixture('v0.27.2', {}, null)
+    await advanceTap(
+      context(fakeRun({ registry: none.registry, gh: gh(release('v0.27.4')), brew: none.brew }, []), []),
+      { tool: 'ki', dryRun: false },
+      none.registry
+    )
+    expect(none.brew.seen).toContain('install v0.27.4')
+    expect(none.state()).toEqual({ kegs: [] })
+  })
+
+  test('first restores what a stopped run left in Homebrew', async () => {
+    const { registry, brew, state, record } = tapFixture('v0.27.2')
+    const installedTapHead = git(brew.tapDir, 'rev-parse', 'HEAD')
+    const before = state()
+    writeFileSync(
+      record(),
+      JSON.stringify({
+        tapDir: brew.tapDir,
+        branch: 'main',
+        head: installedTapHead,
+        cellar: brew.cellar,
+        prefix: brew.prefix,
+        tool: 'ki',
+        before
+      })
+    )
+    // A stopped run left the installed tap detached and a new keg linked.
+    git(brew.tapDir, 'checkout', '--quiet', '--detach', 'HEAD')
+    mkdirSync(join(brew.cellar, 'ki', '0.27.4'), { recursive: true })
+    linkKeg(brew, 'ki', '0.27.4')
+    const run = fakeRun({ registry, gh: gh(release('v0.27.4')), brew }, [])
+
+    const lines: string[] = []
+    await advanceTap(context(run, lines), { tool: 'ki', dryRun: true }, registry)
+    expect(lines[0]).toBe('tap: would first restore the Homebrew state a stopped run left')
+    expect(state().linked).toBe('0.27.4')
+
+    lines.length = 0
+    await advanceTap(context(run, lines), { tool: 'ki', dryRun: false }, registry)
+    expect(lines[0]).toBe('tap: restored the Homebrew state a stopped run left')
+    expect(lines).toContain('tap: pushed main advancing Formula/ki.rb v0.27.2 -> v0.27.4')
+    expect(brew.seen).toContain('install v0.27.4')
+    tapRestored(brew, installedTapHead)
+    expect(state()).toEqual(before)
+    expect(existsSync(record())).toBe(false)
+  })
+
+  test('refuses an installed tap off its branch or with local changes, before touching Homebrew', async () => {
+    const { registry, brew, state } = tapFixture('v0.27.2')
+    writeFileSync(join(brew.tapDir, 'Formula/ki.rb'), 'local edit\n')
+    const lines: string[] = []
+    expect(
+      await postRelease(context(fakeRun({ registry, gh: gh(release('v0.27.4')), brew }, []), lines), {
+        tool: 'ki',
+        dryRun: false
+      })
+    ).toBe(1)
+    expect(lines[0]).toBe(`tap: failed, the installed tap at ${brew.tapDir} has local changes; tidy it first`)
+    expect(brew.seen).toEqual([])
+    expect(state().linked).toBe('0.27.2')
+  })
+
+  test('refuses a mutable release', async () => {
+    const { registry, brew } = tapFixture('v0.27.2')
+    const lines: string[] = []
+    expect(
+      await postRelease(context(fakeRun({ registry, gh: gh(release('v0.27.4', false)), brew }, []), lines), {
+        tool: 'rig',
+        dryRun: true
+      })
+    ).toBe(1)
+    expect(lines[0]).toContain('tap: failed')
+  })
+
+  test('runs the website and pin steps after a current tap and leaves a newer formula alone', async () => {
+    const fixture = siteFixture('v0.27.4', 'v0.27.4')
+    const registry = [...fixture.registry, { key: 'away', identity: 'knowledgeislands/away', state: 'unavailable' }]
+    const lines: string[] = []
+    expect(
+      await postRelease(context(fakeRun({ registry, gh: gh(release('v0.27.4')) }, []), lines), {
+        tool: 'ki',
+        dryRun: false
+      })
+    ).toBe(0)
     expect(lines).toEqual([
       'tap: Formula/ki.rb already at v0.27.4',
       'website: ki already at v0.27.4',
       'pin away: not checked out on this machine; not checked'
     ])
 
-    const older = github(tap, release('v0.27.1'))
     lines.length = 0
     expect(
-      postRelease(context(fakeRun({ registry, gh: older.gh }, []), lines), {
+      await postRelease(context(fakeRun({ registry, gh: gh(release('v0.27.1')) }, []), lines), {
         tool: 'ki',
         tag: 'v0.27.1',
         dryRun: false
@@ -531,10 +760,10 @@ describe('tap', () => {
     ])
   })
 
-  test('stops when the registry gives no document', () => {
+  test('stops when the registry gives no document', async () => {
     const lines: string[] = []
     const run: Run = (command) => (command[0] === 'ki' ? fail('no registry') : fail('not expected'))
-    expect(postRelease(context(run, lines), { tool: 'ki', dryRun: true })).toBe(1)
+    expect(await postRelease(context(run, lines), { tool: 'ki', dryRun: true })).toBe(1)
     expect(lines).toEqual([
       'tap: failed, ki registry list gave no registry document: no registry',
       'website: not attempted, since the tap step did not finish',
@@ -684,7 +913,7 @@ describe('website', () => {
     expect(versionAt(site)).toBe('v0.27.2')
   })
 
-  test('counts a failed website step and still runs the pins', () => {
+  test('counts a failed website step and still runs the pins', async () => {
     const fixture = siteFixture('v0.27.4', 'v0.27.2')
     const pinned = makeRepo(fixture.root, 'pinned', { '.github/ki-version': 'v0.27.2\n' })
     const registry = [
@@ -695,7 +924,7 @@ describe('website', () => {
     const gh = (args: readonly string[]) =>
       args.join(' ').startsWith('api repos/knowledgeislands/tools-ki/releases/') ? release('v0.27.4') : fail()
     const lines: string[] = []
-    expect(postRelease(context(fakeRun({ registry, gh }, []), lines), { tool: 'ki', dryRun: false })).toBe(1)
+    expect(await postRelease(context(fakeRun({ registry, gh }, []), lines), { tool: 'ki', dryRun: false })).toBe(1)
     expect(lines).toEqual([
       'tap: Formula/ki.rb already at v0.27.4',
       'website: failed, dirty checkout (1 changed tracked file(s))',
