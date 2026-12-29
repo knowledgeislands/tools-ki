@@ -132,16 +132,16 @@ The script prints one line per action and finds each repository's path through `
 
 ### Sweep dependencies across the estate
 
-When `ki repo audit` fails DEPS-1 in several repositories at once, for instance after a Biome release passes the 28-day adoption window, run the dependency sweep from this checkout instead of updating each repository by hand. Read the plan first:
+When `ki repo audit` fails DEPS-1 in several repositories at once, for instance after a Biome release passes the 42-day adoption window, run the dependency sweep from this checkout instead of updating each repository by hand. Read the plan first:
 
 ```sh
 scripts/deps-sweep.ts --dry-run
 scripts/deps-sweep.ts [--ahead-days <n>] [--only <name>]... [--exclude <name>]... [--json]
 ```
 
-For each registered checkout with a `package.json`, one at a time, it skips and names any that is dirty, off `main`, ahead of or diverged from its remote, or mid-rebase or merge; fast-forwards one that only trails; and leaves one as level when DEPS-1 passes and no dependency is within `--ahead-days` (default 3) of the 28-day window, so the estate does not turn red on a date. For the rest it runs `bun run ki:deps:update`, which keeps the holds in `.ki.toml`, then the repository's own `self:typecheck`, `self:lint`, `self:check`, `typecheck`, `lint`, `check`, `test` and `build` scripts. Green checks are committed by explicit path as `chore(deps): update dependencies` and pushed to `main`; a failing check puts the files back and reports the check's name. It ends with a table of updated, level, skipped and failed repositories and the FAILs other than DEPS-1 that remain. The `tn` territory, the FHM sites, Techmedix, the data room and mystory are excluded, `tools-ki` itself goes last (pass `--exclude tools-ki` while its checkout is under edit), and each repository has ten minutes. A second run is a no-op.
+For each registered checkout with a `package.json`, one at a time, it skips and names any that is dirty, off `main`, ahead of or diverged from its remote, or mid-rebase or merge; fast-forwards one that only trails; and leaves one as level when DEPS-1 passes and no dependency is within `--ahead-days` (default 3) of the 42-day window, so the estate does not turn red on a date. For the rest it runs `bun run ki:deps:update`, which keeps the holds in `.ki.toml`, then the repository's own `self:typecheck`, `self:lint`, `self:check`, `typecheck`, `lint`, `check`, `test` and `build` scripts. Green checks are committed by explicit path as `chore(deps): update dependencies` and pushed to `main`; a failing check puts the files back and reports the check's name. It ends with a table of updated, level, skipped and failed repositories and the FAILs other than DEPS-1 that remain. The `tn` territory, the FHM sites, Techmedix, the data room and mystory are excluded, `tools-ki` itself goes last (pass `--exclude tools-ki` while its checkout is under edit), and each repository has ten minutes. A second run is a no-op.
 
-A release is installable at 7 days and late after 28, and the sweep may take updates as soon as they are 7 days old: `ki:deps:update` runs under each repository's `bunfig.toml` release age. A dependency the audit still lists within `--ahead-days` of the window shows as `ahead` in the table; the sweep never overrides the release age or runs `bun update` itself. Hob Sol runs the sweep unattended, and it exits 0 unless a repository failed:
+A release is installable at 7 days and late after 42, and the sweep may take updates as soon as they are 7 days old: `ki:deps:update` runs under each repository's `bunfig.toml` release age. A dependency the audit still lists within `--ahead-days` of the window shows as `ahead` in the table; the sweep never overrides the release age or runs `bun update` itself. Hob Sol runs the sweep unattended, and it exits 0 unless a repository failed:
 
 ```sh
 cd ~/kis/ki/tools-ki && bun scripts/deps-sweep.ts --json

@@ -1,14 +1,14 @@
 #!/usr/bin/env bun
 /**
  * The estate-wide dependency sweep, run by the owner when `ki repo audit` fails DEPS-1 (a dependency has a newer release
- * past the 28-day adoption window) in several repositories at once:
+ * past the 42-day adoption window) in several repositories at once:
  *
  *   scripts/deps-sweep.ts [--dry-run] [--json] [--ahead-days <n>] [--only <name>]... [--exclude <name>]...
  *   scripts/deps-sweep.ts --due [--only <name>]... [--exclude <name>]...
  *
  * `--due` is the fast check an hourly Orca precheck runs: it audits the checkouts the sweep could act on, several at a
  * time, changes nothing, prints each repository whose DEPS-1 fails, and exits 0 when there is one, 1 when none. A daily
- * sweep alone leaves a dependency red for up to a day after its 28-day window closes; the hourly run takes it at once.
+ * sweep alone leaves a dependency red for up to a day after its 42-day window closes; the hourly run takes it at once.
  *
  * For each checkout in the local KI registry that has a `package.json`, one at a time (the machine stays light, and
  * bun's own cache serves the installs):
@@ -17,7 +17,7 @@
  * 2. A checkout that is dirty, off `main`, ahead of or diverged from its remote, or mid-rebase/merge is skipped and
  *    named, untouched. One that only trails `origin/main` is fast-forwarded first.
  * 3. `ki repo audit --skill ki-engineering` decides whether DEPS-1 fails, or whether a dependency is within
- *    `--ahead-days` (default 3) of the 28-day adoption window, so the estate never turns red on a date. Neither is
+ *    `--ahead-days` (default 3) of the 42-day adoption window, so the estate never turns red on a date. Neither is
  *    reported as level and nothing runs.
  * 4. Otherwise `bun run ki:deps:update` (never `bun update`, so declared holds in `.ki.toml` stay) runs, then the
  *    repository's own checks: `self:typecheck`, `self:lint`, `self:check`, `typecheck`, `lint`, `check`, `test`, `build`,
@@ -27,7 +27,7 @@
  *    checks", reverted, nothing left on main); one that is red either way is recorded as `baselineRed` and the update
  *    is committed.
  * 5. The audit runs again and the remaining FAILs other than DEPS-1 are recorded, with any dependency still within
- *    `--ahead-days` of the window. A release is installable at 7 days and late after 28, and
+ *    `--ahead-days` of the window. A release is installable at 7 days and late after 42, and
  *    `ki:deps:update` may take it as soon as it is 7 days old; one still listed is reported as `ahead`, not forced.
  *
  * Each repository has a ten-minute budget, and `tools-ki` itself goes last. `--dry-run` reads and audits but changes

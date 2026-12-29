@@ -223,6 +223,7 @@ This baseline describes the current command surface and behaviour. Domain import
 
 ### Behaviours
 
+- `ki repo audit`'s DEPS-1 counts a dependency update as late 42 days after the first release not adopted, rather than 28, to suit a dependency sweep on the first Monday of each month; the 7-day release age is unchanged. The `ki-engineering` skill in the compatible backpack sets the window, and `scripts/deps-sweep.ts` reads it from the audit's output.
 - `ki territory show` reports each island's declared `ki-repo.maturity` and its health, sound, in decline or in ruin, read from the latest whole-repository `ki repo audit` recorded on this machine under `$XDG_STATE_HOME/ki/audit-health/`; anything undeclared or unrecorded reads as unknown, and `--format json` publishes `ki/territory/v1`.
 - `ki territory audit` and `ki territory show` name each declared member with no registry entry, filtered like the rest, and still check and list the registered members, exiting 1 until the territory is fully registered; `ki territory roots`, `open` and every `--territory` repository selection still refuse an unregistered member before doing anything.
 - `--repo <checkout>` follows a symbolic link to the repository's real location before the repository checks, so a linked checkout such as `~/workspaces/personal/dotfiles` is audited rather than refused.
