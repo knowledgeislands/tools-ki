@@ -10,9 +10,10 @@
  *    `scripts/propose-tool-release.rb`, which downloads each new release URL and writes its checksum. It runs the quick
  *    checks, which touch nothing installed: `ki repo audit`, the two Ruby tests and `brew style` on the formula file.
  *    Only if they pass, it pushes the exact commit it checked straight to `main` as an ordinary fast-forward, with no
- *    pull request and no GitHub run; if `main` moved meanwhile the push is refused and nothing changes. Then it runs a
- *    normal `brew update`, `brew upgrade` (or `brew install`) and `brew test` of the formula on this Mac, and if either
- *    fails says so with the lines that push one more commit reverting the formula's.
+ *    pull request and no GitHub run; if `main` moved meanwhile the push is refused and nothing changes. Then, and also
+ *    when the formula was already at the release, it runs a normal `brew update`, `brew upgrade` (or `brew install`)
+ *    and `brew test` of the formula on this Mac and checks that Homebrew installed the release. A failure names the
+ *    command and the formula commit, and points to the tap's formula releases guide for the revert.
  * 2. Website: advances the tool's entry in the website's project registry with the website's own synchronizer,
  *    `apps/site/scripts/sync-tool-release.ts`, given the full tap commit that carries the formula for the tag, and
  *    commits that registry file alone on the website's default branch and pushes it. A tool without a released-tool
@@ -24,7 +25,8 @@
  * The tool's source repository comes from its formula's release URLs, through the tap's
  * `scripts/tool-release-events.rb`; repository paths come from the local KI registry through `ki`. The default tag is the
  * source repository's latest release, which must be immutable. Every step reads before it writes, so a second run after
- * success is a no-op; `--dry-run` prints the same lines as "would" without writing, checking, pushing or upgrading.
+ * success only checks Homebrew again; `--dry-run` fetches, then prints the same lines as "would" without writing,
+ * checking, pushing or touching Homebrew.
  */
 import { spawnSync } from 'node:child_process'
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
@@ -78,6 +80,7 @@ const WEBSITE = 'apps-knowledgeislands.info'
 const WEBSITE_REGISTRY = 'apps/site/src/_data/projects.json5'
 const SYNCHRONIZER = 'apps/site/scripts/sync-tool-release.ts'
 const SYNCHRONIZER_TEST = 'apps/site/scripts/sync-tool-release.test.ts'
+const GUIDE = 'docs/guides/maintainer/formula-releases.md'
 export const USAGE = 'usage: scripts/post-release.ts [--dry-run] <tool> [<tag>]'
 
 export class StepError extends Error {}
@@ -196,13 +199,13 @@ function formulaRelease(context: Context, tap: string, source: string): FormulaR
 }
 
 /**
- * The tap's own ki pin on its default branch when it must move to `tag` with the `ki` formula, or undefined when the tool
+ * The tap's own ki pin at the base commit when it must move to `tag` with the `ki` formula, or undefined when the tool
  * is not `ki`, the tap carries no pin, or the pin is not older. The tap's CI workflow installs the ki this pin names to
  * audit the tap, so the pin moves with the formula it was released beside.
  */
 function tapPinBehind(context: Context, tap: string, base: string, tool: string, tag: string): string | undefined {
   if (tool !== 'ki') return undefined
-  const remote = context.run(['git', 'show', `origin/${base}:${PIN}`], { cwd: tap })
+  const remote = context.run(['git', 'show', `${base}:${PIN}`], { cwd: tap })
   if (remote.code !== 0) return undefined
   const pin = remote.stdout.trim()
   if (!VERSION.test(pin)) throw new StepError(`the tap's ${PIN} holds ${JSON.stringify(pin)}, not vX.Y.Z`)
@@ -235,15 +238,17 @@ function check(context: Context, command: readonly string[], options: CommandOpt
 }
 
 /**
- * Commits the pin and the formula in a scratch worktree of origin's `base`, runs the quick checks on them and pushes the
- * exact commit checked as a fast-forward of `base`. Returns the formula commit. The scratch folder is the run's own and
- * sits outside every hidden folder, where Homebrew's formula style rules apply; it is removed whatever happens.
+ * Commits the pin and the formula in a scratch worktree of the `base` commit, runs the quick checks on them and pushes
+ * the exact commit checked to `branch`, a fast-forward of `base`. Returns the formula commit. The scratch folder is the
+ * run's own and sits outside every hidden folder, where Homebrew's formula style rules apply; it is removed whatever
+ * happens.
  */
 function landFormula(
   context: Context,
   tap: string,
   formula: string,
   release: Release,
+  branch: string,
   base: string,
   pin: string | undefined
 ): string {
@@ -251,7 +256,7 @@ function landFormula(
   const scratch = mkdtempSync(join(tmpdir(), 'ki-post-release-'))
   const worktree = join(scratch, TAP)
   try {
-    must(context, ['git', 'worktree', 'add', '--quiet', '--detach', worktree, `origin/${base}`], { cwd: tap })
+    must(context, ['git', 'worktree', 'add', '--quiet', '--detach', worktree, base], { cwd: tap })
     const commit = (message: string, path: string) =>
       must(context, ['git', 'commit', '--quiet', '-m', message, '--', path], { cwd: worktree })
     if (pin !== undefined) {
@@ -272,10 +277,10 @@ function landFormula(
     ]
     for (const command of checks) check(context, command, { cwd: worktree })
     context.log(`tap: quick checks passed on ${sha.slice(0, 12)} (ki repo audit, Ruby tests, brew style)`)
-    const pushed = context.run(['git', 'push', '--quiet', 'origin', `${sha}:refs/heads/${base}`], { cwd: worktree })
+    const pushed = context.run(['git', 'push', '--quiet', 'origin', `${sha}:refs/heads/${branch}`], { cwd: worktree })
     if (pushed.code !== 0)
       throw new StepError(
-        `the push of ${sha.slice(0, 12)} to ${base} was refused, so ${base} is as it was; if ${base} moved since this run began, run again: ${(pushed.stderr || pushed.stdout).trim()}`
+        `the push of ${sha.slice(0, 12)} to ${branch} was refused, so ${branch} is as it was; if ${branch} moved since this run began, run again: ${(pushed.stderr || pushed.stdout).trim()}`
       )
     return sha
   } finally {
@@ -285,28 +290,31 @@ function landFormula(
 }
 
 /**
- * After the push: a normal Homebrew update, upgrade (or install) and test of the formula on this Mac. A failure names
- * the command and gives the lines that put a bad formula right with one more push reverting the formula commit.
+ * After the push, or when the formula was already at the release: a normal Homebrew update, upgrade (or install) and
+ * test of the formula on this Mac, all idempotent, then a check that the version Homebrew installed is the release's. A
+ * failure names the command and the formula commit on `branch`, and points to the guide that reverts it.
  */
-function upgradeHomebrew(context: Context, name: string, tap: string, base: string, sha: string): void {
+function upgradeHomebrew(context: Context, name: string, tag: string, branch: string, formulaCommit: string): void {
   const installed = context.run(['brew', 'list', '--versions', name], { env: BREW_ENV }).code === 0
   try {
     check(context, ['brew', 'update', '--quiet'])
     check(context, ['brew', installed ? 'upgrade' : 'install', name])
     check(context, ['brew', 'test', name])
+    const info = context.run(['brew', 'info', '--json=v2', name], { env: BREW_ENV })
+    const linked = (JSON.parse(info.stdout || '{}') as { formulae?: { linked_keg?: string }[] }).formulae?.[0]
+      ?.linked_keg
+    const version = linked?.replace(/_\d+$/, '')
+    if (`v${version}` !== tag)
+      throw new StepError(`brew info ${name} reports ${version ?? 'no linked version'}, not ${tag}`)
   } catch (error) {
     throw new StepError(
       [
-        `the formula is on ${base}, but ${error instanceof Error ? error.message : String(error)}`,
-        'If the formula is at fault, put it right with one more push that reverts it:',
-        `  git -C ${tap} pull --ff-only origin ${base}`,
-        `  git -C ${tap} revert --no-edit ${sha}`,
-        `  git -C ${tap} push origin HEAD:refs/heads/${base}`,
-        "A release's assets cannot be changed, so the other mend is a new release."
+        `the formula is on ${branch} at ${formulaCommit}, but ${error instanceof Error ? error.message : String(error)}`,
+        `If the formula is at fault, revert that commit as the tap's ${GUIDE} sets; the other mend is a new release.`
       ].join('\n')
     )
   }
-  context.log(`tap: ${installed ? 'upgraded' : 'installed'} and tested ${name} on this Mac`)
+  context.log(`tap: ${installed ? 'upgraded' : 'installed'}, tested and found ${name} at ${tag} on this Mac`)
 }
 
 /** Step 1: brings the tap's formula to the release, checked, pushed straight to main, then upgraded on this Mac. */
@@ -316,38 +324,37 @@ export function advanceTap(context: Context, options: Options, registry: readonl
   if (!entry || !tap) throw new StepError(`${TAP} is not checked out in the local KI registry`)
   const formula = `Formula/${options.tool}.rb`
   const name = `${tapName(entry.identity)}/${options.tool}`
-  const base = defaultBranch(context, tap)
+  const branch = defaultBranch(context, tap)
   must(context, ['git', 'fetch', '--quiet', 'origin'], { cwd: tap })
-  const onMain = context.run(['git', 'show', `origin/${base}:${formula}`], { cwd: tap })
-  if (onMain.code !== 0) throw new StepError(`${entry.identity} has no ${formula} on ${base}`)
+  const base = must(context, ['git', 'rev-parse', `origin/${branch}`], { cwd: tap }).trim()
+  const onMain = context.run(['git', 'show', `${base}:${formula}`], { cwd: tap })
+  if (onMain.code !== 0) throw new StepError(`${entry.identity} has no ${formula} on ${branch}`)
   const current = formulaRelease(context, tap, onMain.stdout)
   const release = resolveRelease(context, current.source_repository, options.tag)
   const tag = release.tag_name
   const order = compareVersions(current.version, tag)
-  if (order === 0) {
-    context.log(`tap: ${formula} already at ${tag}`)
-    return release
-  }
   if (order > 0) {
     context.log(`tap: ${formula} at ${current.version} is newer than ${tag}; left as it is`)
     return release
   }
-  const pin = tapPinBehind(context, tap, base, options.tool, tag)
+  const pin = order < 0 ? tapPinBehind(context, tap, base, options.tool, tag) : undefined
+  if (order === 0) context.log(`tap: ${formula} already at ${tag}`)
   if (options.dryRun) {
     if (pin) context.log(`tap: would move the tap's ${PIN} ${pin} -> ${tag}, before the formula`)
-    context.log(`tap: would advance ${formula} ${current.version} -> ${tag}`)
-    context.log(`tap: would run the quick checks, push to ${base}, then upgrade and test ${name} on this Mac`)
+    if (order < 0)
+      context.log(`tap: would advance ${formula} ${current.version} -> ${tag}, check and push to ${branch}`)
+    context.log(`tap: would upgrade, test and check ${name} on this Mac`)
     return release
   }
-  const sha = landFormula(context, tap, formula, release, base, pin)
-  if (pin) context.log(`tap: pushed ${base} moving the tap's ${PIN} ${pin} -> ${tag}`)
-  context.log(`tap: pushed ${base} at ${sha.slice(0, 12)} advancing ${formula} ${current.version} -> ${tag}`)
-  must(context, ['git', 'fetch', '--quiet', 'origin'], { cwd: tap })
-  const problem = checkoutProblem(context, tap, base, false)
-  context.log(
-    problem ? `tap: local checkout not fast-forwarded: ${problem}` : `tap: local checkout level with origin/${base}`
-  )
-  upgradeHomebrew(context, name, tap, base, sha)
+  let formulaCommit: string
+  if (order < 0) {
+    formulaCommit = landFormula(context, tap, formula, release, branch, base, pin)
+    if (pin) context.log(`tap: pushed ${branch} moving the tap's ${PIN} ${pin} -> ${tag}`)
+    context.log(
+      `tap: pushed ${branch} at ${formulaCommit.slice(0, 12)} advancing ${formula} ${current.version} -> ${tag}`
+    )
+  } else formulaCommit = must(context, ['git', 'log', '-1', '--format=%H', base, '--', formula], { cwd: tap }).trim()
+  upgradeHomebrew(context, name, tag, branch, formulaCommit)
   return release
 }
 
@@ -435,7 +442,7 @@ export function advanceWebsite(
   if (problem) throw new StepError(problem)
   if (atTap.version !== tag) {
     if (dryRun && compareVersions(atTap.version, tag) < 0) {
-      context.log(`website: would advance ${tool} ${listed} -> ${tag} once the tap merge lands, commit and push`)
+      context.log(`website: would advance ${tool} ${listed} -> ${tag} once the tap push lands, commit and push`)
       return
     }
     throw new StepError(`${formula} on the tap's ${tapBase} is at ${atTap.version}, not ${tag}`)
