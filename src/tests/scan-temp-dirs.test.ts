@@ -5,12 +5,18 @@ import { expect, test } from 'vitest'
 /**
  * Source scan (clean-up rule: a test or tool removes the temporary folders it makes, by their exact paths). No test, source
  * or script makes a temp folder or a Chrome profile except through `src/tests/temp-dir.ts` (`tempDir`, removed on exit and
- * on a signal) or through an owner that removes the exact folder it made. The only owner is the helper itself. A file that
+ * on a signal) or through an owner that removes the exact folder it made: the helper itself and the post-release script's
+ * scratch folder. A file that
  * names `--user-data-dir` must make its folder with `tempDir`. Anything else that says `mkdtemp` fails here.
  */
 const root = resolve(import.meta.dirname, '..', '..')
 const OWNERS: Record<string, RegExp[]> = {
-  'src/tests/temp-dir.ts': [/process\.on\('exit', removeAllTempDirs\)/, /rmSync\(dir, \{ recursive: true/]
+  'src/tests/temp-dir.ts': [/process\.on\('exit', removeAllTempDirs\)/, /rmSync\(dir, \{ recursive: true/],
+  // The run's own scratch folder, removed in the `finally` of the function that made it.
+  'scripts/post-release.ts': [
+    /const scratch = mkdtempSync\(/,
+    /finally \{[\s\S]{0,200}rmSync\(scratch, \{ recursive: true/
+  ]
 }
 const TOP = ['src', 'scripts', 'tooling']
 const SELF = 'src/tests/scan-temp-dirs.test.ts'
