@@ -578,6 +578,16 @@ describe('tap', () => {
     )
   })
 
+  test('names a failed brew info and its diagnostic before reading its output', () => {
+    const { registry } = tapFixture('v0.27.4')
+    const lines: string[] = []
+    const run = fakeRun({ registry, gh: gh(release('v0.27.4')), brew: brewAt('0.27.4'), failing: ['brew info'] }, [])
+    expect(postRelease(context(run, lines), { tool: 'ki', dryRun: false })).toBe(1)
+    expect(lines[1]).toContain(
+      'but brew info --json=v2 knowledgeislands/tap/ki failed (exit 1)\nbrew info: first line\nbrew info: the reason'
+    )
+  })
+
   test('refuses a mutable release', () => {
     const { registry, brew } = tapFixture('v0.27.2')
     const lines: string[] = []
@@ -586,7 +596,7 @@ describe('tap', () => {
     expect(lines[0]).toContain('tap: failed')
   })
 
-  test('runs the website and pin steps after a current tap and leaves a newer formula alone', () => {
+  test('runs the website and pin steps after a current tap, and stops the sweep for a tag older than the formula', () => {
     const fixture = siteFixture('v0.27.4', 'v0.27.4')
     const registry = [...fixture.registry, { key: 'away', identity: 'knowledgeislands/away', state: 'unavailable' }]
     const lines: string[] = []
@@ -604,19 +614,29 @@ describe('tap', () => {
       'pin away: not checked out on this machine; not checked'
     ])
 
+    // A retry of an older release, such as one that failed its Homebrew check, after a newer formula landed: no
+    // Homebrew, no website and no pins, so an eligible older pin is left untouched.
+    const older = makeRepo(fixture.root, 'older', { '.github/ki-version': 'v0.27.0\n' })
+    const withPin = [
+      ...registry,
+      { key: 'older', identity: 'knowledgeislands/older', state: 'available', path: older.work }
+    ]
+    const calls: string[][] = []
     lines.length = 0
     expect(
-      postRelease(context(fakeRun({ registry, gh: gh(release('v0.27.1')) }, []), lines), {
+      postRelease(context(fakeRun({ registry: withPin, gh: gh(release('v0.27.1')), brew }, calls), lines), {
         tool: 'ki',
         tag: 'v0.27.1',
         dryRun: false
       })
-    ).toBe(0)
+    ).toBe(1)
     expect(lines).toEqual([
-      'tap: Formula/ki.rb at v0.27.4 is newer than v0.27.1; left as it is',
-      'website: ki at v0.27.4 is newer than v0.27.1; left as it is',
-      'pin away: not checked out on this machine; not checked'
+      'tap: failed, Formula/ki.rb is at v0.27.4, newer than v0.27.1, so nothing is swept for v0.27.1',
+      'website: not attempted, since the tap step did not finish',
+      'pin: not attempted, since the tap step did not finish'
     ])
+    expect(git(older.bare, 'show', 'main:.github/ki-version')).toBe('v0.27.0')
+    expect(calls.some(([program, verb]) => program === 'brew' || verb === 'push')).toBe(false)
   })
 
   test('stops when the registry gives no document', () => {

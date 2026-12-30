@@ -25,8 +25,8 @@
  * The tool's source repository comes from its formula's release URLs, through the tap's
  * `scripts/tool-release-events.rb`; repository paths come from the local KI registry through `ki`. The default tag is the
  * source repository's latest release, which must be immutable. Every step reads before it writes, so a second run after
- * success only checks Homebrew again; `--dry-run` fetches, then prints the same lines as "would" without writing,
- * checking, pushing or touching Homebrew.
+ * success only checks Homebrew again; a tag older than the tap's formula ends the sweep before the website and pins.
+ * `--dry-run` fetches, then prints the same lines as "would" without writing, checking, pushing or touching Homebrew.
  */
 import { spawnSync } from 'node:child_process'
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
@@ -224,10 +224,10 @@ const BREW_ENV: Readonly<Record<string, string>> = { HOMEBREW_NO_AUTO_UPDATE: '1
 /** A Ruby backtrace line, as Homebrew prints after a failure's message; left out of the quoted tail. */
 const BACKTRACE = /^\s*\S+\.rb:\d+:in /
 
-/** Runs a command and throws on failure, naming it and quoting the last 20 lines of its output. */
-function check(context: Context, command: readonly string[], options: CommandOptions = {}): void {
+/** Runs a command and returns its output, or throws naming it and quoting the last 20 lines of its output. */
+function check(context: Context, command: readonly string[], options: CommandOptions = {}): string {
   const result = context.run(command, { ...options, env: BREW_ENV })
-  if (result.code === 0) return
+  if (result.code === 0) return result.stdout
   const tail = `${result.stdout}\n${result.stderr}`
     .trim()
     .split('\n')
@@ -300,9 +300,8 @@ function upgradeHomebrew(context: Context, name: string, tag: string, branch: st
     check(context, ['brew', 'update', '--quiet'])
     check(context, ['brew', installed ? 'upgrade' : 'install', name])
     check(context, ['brew', 'test', name])
-    const info = context.run(['brew', 'info', '--json=v2', name], { env: BREW_ENV })
-    const linked = (JSON.parse(info.stdout || '{}') as { formulae?: { linked_keg?: string }[] }).formulae?.[0]
-      ?.linked_keg
+    const info = check(context, ['brew', 'info', '--json=v2', name])
+    const linked = (JSON.parse(info || '{}') as { formulae?: { linked_keg?: string }[] }).formulae?.[0]?.linked_keg
     const version = linked?.replace(/_\d+$/, '')
     if (`v${version}` !== tag)
       throw new StepError(`brew info ${name} reports ${version ?? 'no linked version'}, not ${tag}`)
@@ -333,10 +332,8 @@ export function advanceTap(context: Context, options: Options, registry: readonl
   const release = resolveRelease(context, current.source_repository, options.tag)
   const tag = release.tag_name
   const order = compareVersions(current.version, tag)
-  if (order > 0) {
-    context.log(`tap: ${formula} at ${current.version} is newer than ${tag}; left as it is`)
-    return release
-  }
+  if (order > 0)
+    throw new StepError(`${formula} is at ${current.version}, newer than ${tag}, so nothing is swept for ${tag}`)
   const pin = order < 0 ? tapPinBehind(context, tap, base, options.tool, tag) : undefined
   if (order === 0) context.log(`tap: ${formula} already at ${tag}`)
   if (options.dryRun) {
